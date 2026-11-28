@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.1.10" data-cache="workfloh-pdf-v115">
+<meta name="wfp-version" content="1.1.11" data-cache="workfloh-pdf-v116">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -23,7 +23,7 @@
      Nur der Worker nimmt sie an; fehlt er, antwortet GitHub Pages mit 405. Deshalb wird er hier SOFORT angemeldet,
      nicht erst am Ende von app.js (nach allen Skripten) — wie Mein-WorkFloh #253 und Kim-sync #17. -->
 <!-- Familienbüro Pro: kein eigener Service Worker im Klon -->
-<link rel="stylesheet" href="assets/style.css?v=48">
+<link rel="stylesheet" href="assets/style.css?v=49">
 <!-- Lighthouse 2026-10-11: Skripte laufen mit defer, die Seite malt vorher. Wer eine andere Sprache als Deutsch
      gewählt hat, sieht die Seite erst nach der Übersetzung (sprache.js nimmt die Marke weg) — kein deutsches Aufblitzen. -->
 <script>try{var l=JSON.parse(localStorage.getItem('wfpdf_sprache_v1')||'{}').lang;if(l&&l!=='de'){var h=document.documentElement;h.setAttribute('data-ue-wartet','');if(l==='ar')h.dir='rtl';setTimeout(function(){h.removeAttribute('data-ue-wartet')},4000)}}catch(e){}</script>
@@ -168,14 +168,14 @@
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=1"></script>
 <script defer src="assets/briefkopf-ansicht.js?v=1"></script>
-<script defer src="assets/bildbeschreibung.js?v=2"></script>
+<script defer src="assets/bildbeschreibung.js?v=3"></script>
 <script defer src="assets/schieber.js?v=1"></script>
 <script defer src="assets/eingang.js?v=5"></script>
 <script defer src="assets/reinigung.js?v=1"></script>
 <script defer src="assets/schluesseltresor.js?v=1"></script>
 <script defer src="assets/sicherung.js?v=3"></script>
 <script defer src="assets/netz.js?v=1"></script>
-<script defer src="assets/app.js?v=78"></script>
+<script defer src="assets/app.js?v=79"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- SBKIM-Knoten (2026-10-13): Lampen, Siegel, Mycel-Blase. Die Module lädt sbkim-init.js erst nach dem Laden in einer Leerlauf-Pause; beim Laden geht nichts ins Netz. -->
