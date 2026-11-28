@@ -412,13 +412,19 @@
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=1');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
   }
+  // ⓘ-Hilfen: anfangs ZU (Klaus 2026-11-28), die Wahl wird je Stelle gemerkt. Eigener Schlüssel v2 — unter v1 war die Vorgabe „offen“.
+  const HILFE_V2 = 'wfpdf_hilfe_v2';
+  function hilfeOffen(wo) { try { return JSON.parse(localStorage.getItem(HILFE_V2) || '{}')[wo] === true; } catch (_) { return false; } }
+  function hilfeMerken(wo, offen) { try { const o = JSON.parse(localStorage.getItem(HILFE_V2) || '{}'); o[wo] = !!offen; localStorage.setItem(HILFE_V2, JSON.stringify(o)); } catch (_) {} }
   // Die Zustandsanzeige unter dem Suchfeld: aus · lädt (Balken, Prozent, MB) · ordnet ein · bereit · Fehler
   function bedeutungZeichnen() {
     const l = $('bedeutungLeiste'); if (!l) return;
     l.dataset.bedZustand = BED.zustand;
     const z = BED.zustand, st = BED.stand;
     let html = '';
-    if (z === 'aus') html = `<button class="knopf klein" type="button" data-bed-an>🧠 Suche nach Bedeutung einschalten</button><span class="bed-t">findet auch Dokumente, in denen andere Wörter stehen</span>`;
+    // Klaus 2026-11-28: Erklärtexte stehen hinter ⓘ (anfangs zu, die Wahl wird gemerkt) — sie nahmen oben zu viel Platz weg
+    if (z === 'aus') { const offen = hilfeOffen('bed');
+      html = `<button class="knopf klein" type="button" data-bed-an>🧠 Suche nach Bedeutung einschalten</button><button class="bild-info" type="button" data-bed-hilfe aria-expanded="${offen}" aria-controls="bedHilfe" title="${offen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'}" aria-label="Suche nach Bedeutung: Hilfe">ℹ</button><span class="bed-t bed-hilfe" id="bedHilfe"${offen ? '' : ' hidden'}>findet auch Dokumente, in denen andere Wörter stehen</span>`; }
     else if (z === 'laedt') {
       const p = st.prozent;
       html = `<span class="bed-t" data-bed-text>${h(p == null ? 'Sprachmodell wird geladen …' : 'Sprachmodell wird geladen … ' + Math.floor(p) + ' %')}</span>`
@@ -446,6 +452,7 @@
     l.innerHTML = html;
     const b = sel => l.querySelector(sel);
     if (b('[data-bed-an]')) b('[data-bed-an]').onclick = bedeutungDialog;
+    if (b('[data-bed-hilfe]')) b('[data-bed-hilfe]').onclick = () => { hilfeMerken('bed', !hilfeOffen('bed')); bedeutungZeichnen(); };
     if (b('[data-bed-mehr]')) b('[data-bed-mehr]').onclick = bedeutungDialog;
     if (b('[data-bed-nochmal]')) b('[data-bed-nochmal]').onclick = () => bedeutungStarten({ einordnen: !!BED.frei });
     if (b('[data-bed-stopp]')) b('[data-bed-stopp]').onclick = einordnenStopp;

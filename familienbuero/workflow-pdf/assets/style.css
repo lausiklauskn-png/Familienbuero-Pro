@@ -645,3 +645,6 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 .pruef-alle progress{accent-color:var(--rot)}
 .dok-akt button .ic-strich,.marke-klein .ic-strich{width:1em;height:1em}
 @media (min-width:521px){.kopf .knopf.klein{min-height:32px;min-width:32px}}
+/* Klaus 2026-11-28: Erklärtexte hinter ⓘ. Der ⓘ-Knopf in der Bedeutungs-Leiste so hoch wie der Knopf daneben; der Text darunter, wenn offen. */
+.bedeutung-leiste .bild-info{min-height:0;height:32px;width:32px;padding:3px}
+.bedeutung-leiste .bed-hilfe{flex:1 1 100%;font-size:.82rem}

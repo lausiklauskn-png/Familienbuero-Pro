@@ -46,7 +46,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   der Offline-KI; Bilder als WebP (Datei 0,7 MB, damit die Vorschau im Chat sie lädt).
 - **Workflow PDF als eigener Teil (Klaus 17.11.: „Als eigener Teil daneben“):** Kachel „PDF“ auf der Startseite
   öffnet `workflow-pdf/index.html` – byte-gleicher Klon des Repos `lausiklauskn-png/Workflow-PDF` unter
-  `familienbuero/workflow-pdf/` (Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
+  `familienbuero/workflow-pdf/` (seit 28.11.2026 Workflow PDF 1.1.11 @ 40d0bc9, Erklärtexte hinter ⓘ; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
   getrenntes Programm, nicht mit dem Büro-Kern verwoben). **Nie von Hand ändern, nur
   `node bin/wfpdf-nachziehen.mjs`** (`--pruefen` vergleicht; läuft im Bau). Eigen: Brücke und Farben in
   `familienbuero/wfpdf/` (eigene Datenbank `FamilienbueroWFPDF1`, kein eigener Worker, „⟳“ ohne fremde
