@@ -116,6 +116,42 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 0.1.4 / Code 104, nicht veröffentlicht)
+
+Klaus 30.11.: „Familienbüro mit einer Spracheingabe versehen … zum Briefe schreiben im Word-Dokument oder in Excel oder in
+PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
+
+- **Mikrofon im Editor** (`lib/sprache/editor-mikro.ts`, eingesetzt aus `guards/chrome.ts` wie der Farbknopf): rechts in der Kopfleiste
+  von Text, Tabelle, Folien (nicht im PDF-Betrachter) ein Mikrofon und die Sprachmarke „DE“ (Tipp: Sprache wählen, gemerkt
+  `fb-diktat-sprache`). Tipp aufs Mikrofon hört zu (Knopf rot), noch ein Tipp beendet. Text kommt über `editor.pluginMethod_InputText`
+  (Tabelle: `Asc.editor`) an die Cursorstelle wie getippt; geht das nicht, in die Zwischenablage mit Meldung. Kein Knopf, wenn weder
+  Google noch ein Modell da ist. Kern unverändert.
+- **Einstellungen** `sprache.html` (Zahnrad der Startseite, `lib/sprache/einstellungen-seite.ts`): Gruppe „Spracherkennung“ – Google (ab Werk)
+  oder „Auf dem Gerät“ (erst mit Stufe), Stufen Klein/Mittel/Groß (Herunterladen, Größe, Mülleimer, Mittel „empfohlen“), „Dieses Gerät“,
+  Sprache des Diktats (je Sprache umschaltbar), Testfeld (Beispielsatz, Anderer/Eigener Satz, Knöpfe Google und Whisper, jeder bis
+  „Fertig“, Karten mit Dauer, Trefferquote, Kerne, Platz, „nehmen“). Erklärungen hinter ⓘ, anfangs zu. Wahl `fb-spracherkennung`.
+- **Google** geht immer über `lib/sprache/google.ts` (Editor und Testfeld derselbe Weg). In der APK: Androids Sprachfenster (Plugin
+  `ProSpeech`, `handy/android/SprachfensterPlugin.java.vorlage` aus Datei-Organizer DoSpeechPlugin), einmal je Tipp.
+- **Whisper** aus dem Sprachkern `familienbuero/sprachkern/` (Mein-Rezeptbuch @ 43f935b, Kern 0.36.0; Pins `familienbuero/sprachkern.herkunft.json`,
+  **nur** `node bin/sprachkern-nachziehen.mjs [--quelle …] [--stand …]`, `--pruefen` im Bau und in `test/unit/spracheingabe.test.ts`; die `.d.mts` daneben
+  sind unsere Typen). Stille geht nie ans Modell; Laden/Erkennen zeigt „Modell lädt/erkennt … N s“ mit drehenden Punkten (`lib/sprache/denkt.ts`);
+  scheitert Whisper, weiter mit Google. Editor-CSP erlaubt dafür `https://cdn.jsdelivr.net/npm/` (transformers.js, onnxruntime-web).
+- **Gemeinsame Ablage** nur in der APK: `handy/plugins-einbauen.mjs` (im Ablauf nach `cap add android`) setzt `ModellAblagePlugin`
+  (Vorlage byte-gleich aus Mein Mixarium @ 76326c5, `handy/android/HERKUNFT.json`), `SprachfensterPlugin`, RECORD_AUDIO,
+  MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH, `androidx.webkit`. „Ablage wählen“ mit dem Satz „Lege einen Ordner ‚KI-Modelle‘ an …“,
+  vor jedem Download erst dort nachsehen, Umzug aus dem App-Speicher, Mülleimer fragt nach anderen Apps. Mikrofon-Erlaubnis vorab (`mikroErlaubnis`).
+- ⚠ **Benannte Abweichung:** COOP/COEP des Plugins bleiben aus (`false &&` in der erzeugten Java-Datei). Mit COEP auf der Editor-Seite
+  bräuchte jeder Rahmen darin COEP, sonst blockiert Chrome den Editor-Rahmen. Whisper rechnet darum auf einem Kern.
+- **Benannte Grenzen:** kein Bedeutungsmodell in dieser App (nichts erfunden) · Windows: keine Ordnerwahl, Whisper im Speicher der WebView
+  wie in der PWA; ob WebView2 Google-Erkennung und Mikrofon zulässt, ist nicht gemessen · echtes Whisper hier nicht gelaufen (jsDelivr aus der
+  Sitzung nicht erreichbar) · Probesätze aus der Küche (der Kern hat keine Briefsätze; „Eigener Satz“ geht) · am Tab S6 nicht gemessen.
+- **Signiert ohne Veröffentlichen:** `android.yml` mit `signieren = ja` (nur `main`) signiert mit der dauerhaften Identität und legt die APK
+  nur als Lauf-Anhang `familienbuero-android-signiert` ab – kein Release, kein Server.
+- Proben: `test/unit/spracheingabe.test.ts` 14 (Pin + Gegenprobe ein Byte, Einfügen + Gegenprobe ohne Schnittstelle, kein Knopf ohne Weg,
+  Sprachfenster + Gegenprobe Browser, Android-Paket + Gegenprobe veränderte MainActivity) · `test/probe/editor-mikro-probe.mjs` 19 grün
+  (echter Editor Text/Tabelle/Folien, 1280 und 360 px, Gegenprobe ohne Erkennung) · `test/probe/sprache-probe.mjs` 16 grün (360 px, Kontrast,
+  Testfeld mit gestelltem Google; Gegenprobe Kontrast von Hand rot) · `pnpm run test` 7225 grün · Lint, Format, tsc grün.
+
 ## Dauerhafte Android-Signatur (Klaus 27.11.2026: „Eins mit festem Schlüssel“)
 
 - Signier-Bausteine aus dem Datei-Organizer übernommen, nur Namen und Kennung geändert: `tools/signing/` (`cli.mjs` init/check/sign-apk,

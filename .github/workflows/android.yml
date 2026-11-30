@@ -6,6 +6,8 @@ name: Familienbüro Pro für Android
 # veroeffentlichen = ja entsteht zusätzlich ein Release android-v<Fassung>-test.
 #
 # Ohne „ja“: Test-APK (Debug, Wegwerf-Schlüssel) nur als Lauf-Anhang.
+# Mit signieren = ja (nur von main, Nachtsitzung 01.12.2026): Release-APK mit der dauerhaften Identität signiert, nur als
+# Lauf-Anhang „familienbuero-android-signiert“ -- kein Release, kein Server. Updatefähig über eine installierte signierte Fassung.
 # Mit „ja“ (nur von main, Klaus 27.11.2026): Release-APK, signiert mit der dauerhaften
 # Identität (signing/, angelegt über signing-identity.yml, Freigabe FB_SIGNING_UNLOCK der
 # Umgebung android-production), veröffentlicht als Release android-v<Fassung>. Von dort holt sie
@@ -24,6 +26,10 @@ on:
     inputs:
       veroeffentlichen:
         description: "Als Release veröffentlichen (ja/nein)"
+        required: false
+        default: "nein"
+      signieren:
+        description: "Signierte APK nur als Lauf-Anhang, ohne Release (ja/nein)"
         required: false
         default: "nein"
 
@@ -67,6 +73,8 @@ jobs:
           node capacitor-anpassen.mjs
           npx cap add android
           node manifest-anpassen.mjs android/app/src/main/AndroidManifest.xml
+          # Familienbüro Pro: Spracheingabe (Sprachfenster, Modell-Ablage, Mikrofon, androidx.webkit).
+          node plugins-einbauen.mjs android
           # Familienbüro Pro: Fassung aus handy/package.json in die APK (sonst 1.0 / Code 1). Code = x*10000 + y*100 + z.
           fassung=$(node -p "require('./package.json').version")
           IFS=. read -r a b c <<<"$fassung"
@@ -83,12 +91,12 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Unsignierte Release-APK bauen
-        if: inputs.veroeffentlichen == 'ja'
+        if: inputs.veroeffentlichen == 'ja' || inputs.signieren == 'ja'
         working-directory: handy/android
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Unsignierte Release-APK weitergeben
-        if: inputs.veroeffentlichen == 'ja'
+        if: inputs.veroeffentlichen == 'ja' || inputs.signieren == 'ja'
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-release-apk
@@ -116,9 +124,9 @@ jobs:
           retention-days: 14
 
   veroeffentlichen:
-    name: Signieren und veröffentlichen
+    name: Signieren (und veröffentlichen)
     needs: apk
-    if: inputs.veroeffentlichen == 'ja' && github.ref == 'refs/heads/main'
+    if: (inputs.veroeffentlichen == 'ja' || inputs.signieren == 'ja') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: android-production
@@ -141,7 +149,7 @@ jobs:
             test -f "$f" || { echo "::error::Fehlt: $f – erst „Dauerhafte Familienbüro-Pro-Signieridentität“ mit initialize laufen lassen"; exit 1; }
           done
           fassung=$(node -p "require('./handy/package.json').version")
-          if gh release view "android-v$fassung" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "${{ inputs.veroeffentlichen }}" = "ja" ] && gh release view "android-v$fassung" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::android-v$fassung ist schon veröffentlicht – Fassung erhöhen"; exit 1
           fi
           echo "FASSUNG=$fassung" >> "$GITHUB_ENV"
@@ -170,7 +178,14 @@ jobs:
           export FB_RELEASE_TAG="v$FASSUNG"
           mkdir release-files
           node tools/signing/cli.mjs sign-apk unsigned-apk/app-release-unsigned.apk "release-files/Familienbuero-Pro-$FASSUNG.apk"
+      - name: Signierte APK als Lauf-Anhang
+        uses: actions/upload-artifact@v4
+        with:
+          name: familienbuero-android-signiert
+          path: release-files/
+          retention-days: 30
       - name: Als Release veröffentlichen
+        if: inputs.veroeffentlichen == 'ja'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
