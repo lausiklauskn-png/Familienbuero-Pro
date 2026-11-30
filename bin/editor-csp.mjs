@@ -12,7 +12,9 @@ export function secureEditorHtml(html) {
   const policy = [
     "default-src 'self'",
     // Cloudflare Pages injects its analytics beacon into this HTML at the edge.
-    `script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com ${[...new Set(hashes)].join(' ')}`,
+    // Familienbüro Pro: Whisper auf dem Gerät lädt transformers.js und onnxruntime-web von jsDelivr (feste Fassung im
+    // Sprachkern, familienbuero/sprachkern/spracherkennung.mjs) -- nur der npm-Pfad, kein anderes fremdes Skript.
+    `script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com https://cdn.jsdelivr.net/npm/ ${[...new Set(hashes)].join(' ')}`,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",

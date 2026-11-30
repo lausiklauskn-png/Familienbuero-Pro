@@ -1,0 +1,13 @@
+{
+  "ModellAblagePlugin.java.vorlage": {
+    "quelle": "lausiklauskn-png/Mein-Mixarium paket/android/ModellAblagePlugin.java.vorlage",
+    "commit": "76326c51eb15a399fcef3fbc56d195ddc83f270c",
+    "sha256": "f4c0ebc3378d11a2f65fc64d7084d7e8a5caac15eb2690e478f7c9611905c71b",
+    "abweichung": "keine in der Vorlage; handy/plugins-einbauen.mjs setzt das Paket ein und schaltet COOP/COEP ab"
+  },
+  "SprachfensterPlugin.java.vorlage": {
+    "quelle": "lausiklauskn-png/Datei-Organizer android/app/src/main/java/de/familyprojekt/dateiorganizer/DoSpeechPlugin.java",
+    "commit": "b0009b6d99824e4d9c20102a9754b620b53cfd4b",
+    "abweichung": "Paket als {appId}, Klassenname SprachfensterPlugin, eine Kommentarzeile"
+  }
+}

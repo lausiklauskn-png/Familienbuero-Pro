@@ -222,6 +222,8 @@ export default defineConfig(({ command }) => {
           main: resolve(__dirname, 'index.html'),
           editor: resolve(__dirname, 'editor.html'),
           history: resolve(__dirname, 'history.html'),
+          // Familienbüro Pro: Einstellungen der Spracheingabe (Zahnrad der Startseite).
+          sprache: resolve(__dirname, 'sprache.html'),
         },
       },
     },

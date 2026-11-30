@@ -201,3 +201,7 @@ packages/agent-core/vendor/wllama-count/
 # Familienbüro Pro: byte-gleicher Klon von Workflow PDF (bin/wfpdf-nachziehen.mjs) -- nie umformatieren.
 familienbuero/workflow-pdf/
 familienbuero/workflow-pdf.herkunft.json
+
+# Familienbüro Pro: gepinnter Sprachkern (bin/sprachkern-nachziehen.mjs) -- nie umformatieren.
+familienbuero/sprachkern/*.mjs
+familienbuero/sprachkern.herkunft.json

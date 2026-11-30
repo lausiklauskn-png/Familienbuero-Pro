@@ -93,6 +93,9 @@ if [ -f "familienbuero/workflow-pdf/index.html" ]; then
     cp "familienbuero/wfpdf/fb-wfpdf-bruecke.js" "familienbuero/wfpdf/fb-wfpdf-thema.css" "$DIST_DIR/"
 fi
 
+# Familienbüro Pro: gepinnter Sprachkern (Whisper, gemeinsame Ablage) -- nur über bin/sprachkern-nachziehen.mjs.
+node bin/sprachkern-nachziehen.mjs --pruefen
+
 # Hash exact inline bootstrap bytes after Vite transforms the editor entry.
 # The meta policy travels with the cached shell on every static host.
 node bin/editor-csp.mjs "$DIST_DIR"

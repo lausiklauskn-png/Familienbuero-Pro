@@ -49,6 +49,8 @@ it('permits the Cloudflare analytics script without permitting arbitrary externa
     "'self'",
     "'wasm-unsafe-eval'",
     'https://static.cloudflareinsights.com',
+    // Familienbüro Pro: Whisper auf dem Gerät (transformers.js, onnxruntime-web).
+    'https://cdn.jsdelivr.net/npm/',
   ]);
   expect(directives.get('connect-src')).toContain("'self'");
   expect(directives.get('connect-src')).toContain('https:');

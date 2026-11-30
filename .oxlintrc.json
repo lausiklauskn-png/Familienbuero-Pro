@@ -18,7 +18,8 @@
     "public/changelog/**",
     "public/convert/**",
     "public/document_editor_service_worker.js",
-    "packages/agent-core/vendor/wllama-count/**"
+    "packages/agent-core/vendor/wllama-count/**",
+    "familienbuero/sprachkern/*.mjs"
   ],
   "rules": {
     "no-debugger": "error",

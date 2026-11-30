@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/document-light-32.png" />
+    <link rel="manifest" href="./manifest.json" />
+    <title>Familienbüro Pro – Spracheingabe</title>
+    <!-- Familienbüro Pro: Einstellungen der Spracheingabe (Nachtsitzung 01.12.2026). Erreicht über das Zahnrad der
+         Startseite. Inhalt baut lib/sprache/einstellungen-seite.ts. -->
+    <style>
+      :root {
+        --navy: #0b3154;
+        --ink: #14273a;
+        --muted: #4f5e6e;
+        --akzent: #1a5aa8;
+        --rand: rgba(11, 49, 84, 0.12);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, Roboto, Arial, sans-serif;
+      }
+      body {
+        min-height: 100svh;
+        background:
+          radial-gradient(60vw 46vh at 8% -6%, rgba(63, 143, 208, 0.3), transparent 62%),
+          radial-gradient(70vw 50vh at 50% 112%, rgba(11, 49, 84, 0.16), transparent 62%), #f3f6fb;
+        overflow-x: hidden;
+      }
+      .kopf {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        padding-top: calc(10px + env(safe-area-inset-top));
+        background: rgba(255, 255, 255, 0.72);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+        border-bottom: 1px solid var(--rand);
+      }
+      .kopf a {
+        color: var(--navy);
+        text-decoration: none;
+        font-weight: 600;
+        padding: 6px 8px;
+        border-radius: 8px;
+      }
+      .kopf b {
+        color: var(--navy);
+        font-size: 16px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      .karte {
+        background: rgba(255, 255, 255, 0.86);
+        border: 1px solid var(--rand);
+        border-radius: 16px;
+        padding: 14px 16px;
+        box-shadow: 0 6px 24px rgba(11, 49, 84, 0.08);
+      }
+      .karte h2 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 10px;
+        font-size: 17px;
+        color: var(--navy);
+      }
+      .info-knopf {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1.5px solid var(--akzent);
+        background: #fff;
+        color: var(--akzent);
+        font:
+          700 13px/1 Georgia,
+          serif;
+        cursor: pointer;
+      }
+      .info-knopf[aria-expanded='true'] {
+        background: var(--akzent);
+        color: #fff;
+      }
+      .info-text {
+        margin: 0 0 10px;
+        font-size: 14px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+      .zeile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-top: 1px solid var(--rand);
+        min-width: 0;
+      }
+      .zeile > span:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .zeile small {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 2px;
+      }
+      .marke {
+        font-style: normal;
+        font-size: 13px;
+        color: #0f6a3a;
+      }
+      .marke.warn {
+        color: #8a4b00;
+      }
+      .knoepfe {
+        flex: none;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      button,
+      select {
+        font: inherit;
+      }
+      .knopf {
+        white-space: nowrap;
+        min-height: 34px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #2f7fd0, #1a5aa8);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .knopf.hell {
+        background: #e6eef8;
+        color: #0b3154;
+      }
+      .knopf:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .rund {
+        width: 34px;
+        height: 34px;
+        border: 0;
+        border-radius: 50%;
+        background: #f6e3e1;
+        color: #8c1d18;
+        cursor: pointer;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .chip {
+        white-space: nowrap;
+        min-height: 32px;
+        padding: 0 14px;
+        border: 1px solid #b8c8da;
+        border-radius: 999px;
+        background: #fff;
+        color: var(--navy);
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .chip[aria-checked='true'],
+      .chip[aria-pressed='true'] {
+        background: #0b3154;
+        border-color: #0b3154;
+        color: #fff;
+      }
+      .chip:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .hin {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .an {
+        font-size: 13px;
+        color: #0f6a3a;
+        font-weight: 600;
+      }
+      select {
+        min-height: 34px;
+        max-width: 100%;
+        border: 1px solid #b8c8da;
+        border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
+        padding: 0 8px;
+      }
+      #test {
+        margin-top: 6px;
+        padding: 12px;
+        border-radius: 12px;
+        background: #f2f6fb;
+      }
+      .satz {
+        margin: 8px 0;
+        font-size: 15px;
+      }
+      textarea {
+        width: 100%;
+        font: inherit;
+        border: 1px solid #b8c8da;
+        border-radius: 8px;
+        padding: 8px;
+      }
+      .los {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .ergebnis {
+        display: grid;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .erg {
+        background: #fff;
+        border: 1px solid var(--rand);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .erg b {
+        color: var(--navy);
+      }
+      .erg p {
+        margin: 6px 0;
+        overflow-wrap: anywhere;
+      }
+      .zahlen {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .meldung {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        max-width: calc(100vw - 32px);
+        padding: 10px 16px;
+        border-radius: 12px;
+        background: #0b3154;
+        color: #fff;
+        font-size: 14px;
+      }
+      .meldung[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="kopf">
+      <a href="./" id="zurueck">‹</a>
+      <b id="titel">Spracheingabe</b>
+    </div>
+    <main id="seite"></main>
+    <div class="meldung" id="meldung" role="status" hidden></div>
+    <script type="module" src="./lib/sprache/einstellungen-seite.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,103 @@
+// Familienbüro Pro: Spracheingabe in der Android-App (Nachtsitzung 01.12.2026). Läuft im Ablauf nach `cap add android`,
+// vor `cap sync`. Das Android-Projekt entsteht bei jedem Lauf frisch; hier kommen dazu:
+//   1. SprachfensterPlugin.java („ProSpeech“): Androids Sprachfenster für die Erkennung „Google“ -- die WebView hat keine
+//      eigene Spracherkennung. Aus handy/vorlagen/SprachfensterPlugin.java.vorlage.
+//   2. ModellAblagePlugin.java („ModellAblage“): gemeinsame Ablage der Sprachmodelle (Ordnerwahl, Lesen unter
+//      https://localhost/_modellablage/, Schreibkanal MxAblageSchreiben, Prüfsumme, Mikrofon-Erlaubnis). Byte-gleiche Vorlage
+//      aus Mein Mixarium (handy/vorlagen/HERKUNFT.json), eingesetzt wird nur das Paket -- und EINE benannte Abweichung:
+//      die Kopfzeilen COOP/COEP für die Hauptseite bleiben aus. Mit COEP auf der Seite des Editors bräuchte jeder Rahmen
+//      darin (der Editor-Rahmen von ONLYOFFICE, seine Hilfsrahmen) ebenfalls COEP, sonst blockiert Chrome ihn. Whisper
+//      rechnet darum auf einem Kern (am Tab S6 lässt die WebView ohnehin nur einen zu, Bauregel Sage).
+//   3. MainActivity meldet beide an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
+//      Gradle: androidx.webkit (für den Schreibkanal).
+// Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
+//   node plugins-einbauen.mjs [android-Ordner]      (Aufruf aus handy/)
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HIER = dirname(fileURLToPath(import.meta.url));
+export const ISOLATION_ALT = 'if (w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) {';
+export const ISOLATION_NEU =
+  'if (false && w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) { // Familienbüro Pro: ohne COOP/COEP (Editor-Rahmen)';
+
+function einmal(text, alt, neu, was) {
+  const n = text.split(alt).length - 1;
+  if (n !== 1) throw new Error(`${was}: die Stelle trifft ${n}-mal statt einmal -- nicht geraten.`);
+  return text.replace(alt, neu);
+}
+
+/** Baut die Dateien; gibt { dateien: {pfad: inhalt} } zurück, ohne zu schreiben (für die Probe). */
+export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) {
+  const java = join(projekt, 'app', 'src', 'main', 'java', ...appId.split('.'));
+  const aktivitaet = join(java, 'MainActivity.java');
+  const manifestPfad = join(projekt, 'app', 'src', 'main', 'AndroidManifest.xml');
+  const gradlePfad = join(projekt, 'app', 'build.gradle');
+  const leer = `package ${appId};\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n`;
+  if (lies(aktivitaet).replace(/\r\n/g, '\n') !== leer)
+    throw new Error('MainActivity.java ist nicht die leere Vorlage von Capacitor -- plugins-einbauen.mjs anpassen.');
+  let manifest = lies(manifestPfad);
+  if (!manifest.includes('android.permission.RECORD_AUDIO'))
+    manifest = einmal(
+      manifest,
+      '<uses-permission android:name="android.permission.INTERNET" />',
+      '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+      'Mikrofon-Erlaubnis',
+    );
+  if (!manifest.includes('android.speech.action.RECOGNIZE_SPEECH'))
+    manifest = einmal(
+      manifest,
+      '</manifest>',
+      '    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n    </queries>\n</manifest>',
+      'Abfrage Sprachfenster',
+    );
+  let gradle = lies(gradlePfad);
+  if (!gradle.includes('androidx.webkit:webkit'))
+    gradle = einmal(
+      gradle,
+      '\ndependencies {\n',
+      `\ndependencies {\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"\n`,
+      'androidx.webkit',
+    );
+  const ablage = einmal(
+    lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
+    ISOLATION_ALT,
+    ISOLATION_NEU,
+    'ModellAblage: COOP/COEP',
+  ).replaceAll('{appId}', appId);
+  const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const main = `package ${appId};
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SprachfensterPlugin.class);
+        registerPlugin(ModellAblagePlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`;
+  return {
+    dateien: {
+      [manifestPfad]: manifest,
+      [gradlePfad]: gradle,
+      [aktivitaet]: main,
+      [join(java, 'ModellAblagePlugin.java')]: ablage,
+      [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
+    },
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const projekt = resolve(process.argv[2] || 'android');
+  const { appId } = JSON.parse(readFileSync(join(HIER, 'capacitor.config.json'), 'utf8'));
+  if (!existsSync(projekt)) throw new Error(`fehlt: ${projekt}`);
+  const { dateien } = einbauen(projekt, appId);
+  for (const [p, inhalt] of Object.entries(dateien)) writeFileSync(p, inhalt);
+  console.log(
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Modell-Ablage (ohne COOP/COEP) · Mikrofon · androidx.webkit`,
+  );
+}
