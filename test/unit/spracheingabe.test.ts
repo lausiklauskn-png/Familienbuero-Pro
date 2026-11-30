@@ -210,9 +210,9 @@ describe('Android-Paket', () => {
   });
   it('Vorlage der Modell-Ablage ist byte-gleich mit dem Pin', async () => {
     const { createHash } = await import('node:crypto');
-    const pins = JSON.parse(readFileSync('handy/android/HERKUNFT.json', 'utf8'));
+    const pins = JSON.parse(readFileSync('handy/vorlagen/HERKUNFT.json', 'utf8'));
     const ist = createHash('sha256')
-      .update(readFileSync('handy/android/ModellAblagePlugin.java.vorlage'))
+      .update(readFileSync('handy/vorlagen/ModellAblagePlugin.java.vorlage'))
       .digest('hex');
     expect(ist).toBe(pins['ModellAblagePlugin.java.vorlage'].sha256);
   });

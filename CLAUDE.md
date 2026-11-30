@@ -131,13 +131,13 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   Sprache des Diktats (je Sprache umschaltbar), Testfeld (Beispielsatz, Anderer/Eigener Satz, Knöpfe Google und Whisper, jeder bis
   „Fertig“, Karten mit Dauer, Trefferquote, Kerne, Platz, „nehmen“). Erklärungen hinter ⓘ, anfangs zu. Wahl `fb-spracherkennung`.
 - **Google** geht immer über `lib/sprache/google.ts` (Editor und Testfeld derselbe Weg). In der APK: Androids Sprachfenster (Plugin
-  `ProSpeech`, `handy/android/SprachfensterPlugin.java.vorlage` aus Datei-Organizer DoSpeechPlugin), einmal je Tipp.
+  `ProSpeech`, `handy/vorlagen/SprachfensterPlugin.java.vorlage` aus Datei-Organizer DoSpeechPlugin), einmal je Tipp.
 - **Whisper** aus dem Sprachkern `familienbuero/sprachkern/` (Mein-Rezeptbuch @ 43f935b, Kern 0.36.0; Pins `familienbuero/sprachkern.herkunft.json`,
   **nur** `node bin/sprachkern-nachziehen.mjs [--quelle …] [--stand …]`, `--pruefen` im Bau und in `test/unit/spracheingabe.test.ts`; die `.d.mts` daneben
   sind unsere Typen). Stille geht nie ans Modell; Laden/Erkennen zeigt „Modell lädt/erkennt … N s“ mit drehenden Punkten (`lib/sprache/denkt.ts`);
   scheitert Whisper, weiter mit Google. Editor-CSP erlaubt dafür `https://cdn.jsdelivr.net/npm/` (transformers.js, onnxruntime-web).
 - **Gemeinsame Ablage** nur in der APK: `handy/plugins-einbauen.mjs` (im Ablauf nach `cap add android`) setzt `ModellAblagePlugin`
-  (Vorlage byte-gleich aus Mein Mixarium @ 76326c5, `handy/android/HERKUNFT.json`), `SprachfensterPlugin`, RECORD_AUDIO,
+  (Vorlage byte-gleich aus Mein Mixarium @ 76326c5, `handy/vorlagen/HERKUNFT.json`), `SprachfensterPlugin`, RECORD_AUDIO,
   MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH, `androidx.webkit`. „Ablage wählen“ mit dem Satz „Lege einen Ordner ‚KI-Modelle‘ an …“,
   vor jedem Download erst dort nachsehen, Umzug aus dem App-Speicher, Mülleimer fragt nach anderen Apps. Mikrofon-Erlaubnis vorab (`mikroErlaubnis`).
 - ⚠ **Benannte Abweichung:** COOP/COEP des Plugins bleiben aus (`false &&` in der erzeugten Java-Datei). Mit COEP auf der Editor-Seite
@@ -147,6 +147,7 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   Sitzung nicht erreichbar) · Probesätze aus der Küche (der Kern hat keine Briefsätze; „Eigener Satz“ geht) · am Tab S6 nicht gemessen.
 - **Signiert ohne Veröffentlichen:** `android.yml` mit `signieren = ja` (nur `main`) signiert mit der dauerhaften Identität und legt die APK
   nur als Lauf-Anhang `familienbuero-android-signiert` ab – kein Release, kein Server.
+- ⚠ `handy/android/` ist ignoriert (entsteht frisch): Vorlagen liegen darum in `handy/vorlagen/`. Der erste Lauf scheiterte genau daran.
 - Proben: `test/unit/spracheingabe.test.ts` 14 (Pin + Gegenprobe ein Byte, Einfügen + Gegenprobe ohne Schnittstelle, kein Knopf ohne Weg,
   Sprachfenster + Gegenprobe Browser, Android-Paket + Gegenprobe veränderte MainActivity) · `test/probe/editor-mikro-probe.mjs` 19 grün
   (echter Editor Text/Tabelle/Folien, 1280 und 360 px, Gegenprobe ohne Erkennung) · `test/probe/sprache-probe.mjs` 16 grün (360 px, Kontrast,

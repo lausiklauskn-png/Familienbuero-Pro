@@ -5,7 +5,7 @@
  * Browser (Chrome, Edge): die Spracherkennung des Browsers (Ton geht zu Google). Sie hört, bis „Fertig“ getippt wird;
  * endet sie von selbst (Atempause), startet sie neu.
  * Android-App: die WebView hat keine Spracherkennung. Dort hört das Sprachfenster des Systems zu (Plugin „ProSpeech“,
- * handy/android/SprachfensterPlugin.java) -- einmal je Tipp, die App nimmt dabei nichts selbst auf.
+ * handy/vorlagen/SprachfensterPlugin.java) -- einmal je Tipp, die App nimmt dabei nichts selbst auf.
  */
 
 interface Treffer {

@@ -1,10 +1,10 @@
 // Familienbüro Pro: Spracheingabe in der Android-App (Nachtsitzung 01.12.2026). Läuft im Ablauf nach `cap add android`,
 // vor `cap sync`. Das Android-Projekt entsteht bei jedem Lauf frisch; hier kommen dazu:
 //   1. SprachfensterPlugin.java („ProSpeech“): Androids Sprachfenster für die Erkennung „Google“ -- die WebView hat keine
-//      eigene Spracherkennung. Aus handy/android/SprachfensterPlugin.java.vorlage.
+//      eigene Spracherkennung. Aus handy/vorlagen/SprachfensterPlugin.java.vorlage.
 //   2. ModellAblagePlugin.java („ModellAblage“): gemeinsame Ablage der Sprachmodelle (Ordnerwahl, Lesen unter
 //      https://localhost/_modellablage/, Schreibkanal MxAblageSchreiben, Prüfsumme, Mikrofon-Erlaubnis). Byte-gleiche Vorlage
-//      aus Mein Mixarium (handy/android/HERKUNFT.json), eingesetzt wird nur das Paket -- und EINE benannte Abweichung:
+//      aus Mein Mixarium (handy/vorlagen/HERKUNFT.json), eingesetzt wird nur das Paket -- und EINE benannte Abweichung:
 //      die Kopfzeilen COOP/COEP für die Hauptseite bleiben aus. Mit COEP auf der Seite des Editors bräuchte jeder Rahmen
 //      darin (der Editor-Rahmen von ONLYOFFICE, seine Hilfsrahmen) ebenfalls COEP, sonst blockiert Chrome ihn. Whisper
 //      rechnet darum auf einem Kern (am Tab S6 lässt die WebView ohnehin nur einen zu, Bauregel Sage).
@@ -60,12 +60,12 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       'androidx.webkit',
     );
   const ablage = einmal(
-    lies(join(HIER, 'android', 'ModellAblagePlugin.java.vorlage')),
+    lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
     ISOLATION_ALT,
     ISOLATION_NEU,
     'ModellAblage: COOP/COEP',
   ).replaceAll('{appId}', appId);
-  const sprachfenster = lies(join(HIER, 'android', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const main = `package ${appId};
 
 import android.os.Bundle;
