@@ -1,0 +1,12 @@
+{
+  "quelle": "lausiklauskn-png/Datei-Organizer",
+  "pfad": "android/app/src/main/java/de/familyprojekt/dateiorganizer/",
+  "commit": "ef6b9839f1193fdc9bb57c6e64255d642f24c820",
+  "dateien": {
+    "DoUpdatesPlugin.java": "7d9b7a103e701cb5bfb650e2da0876995000a8bc17b65daf96fbd67fbd644d00",
+    "UpdateFeed.java": "c7ad0757f2b63900f945afc206f3e338fa429e601d2a4c412c9ae0f1bf044b7e",
+    "Json.java": "c2eb2b62d57092772d2c2d8804688d5839c7cd4b87e10b3ca66ec47dca066521",
+    "PluginWorker.java": "54ba6f4fce25a4ea908c94147214d8420a1b9d654b9121924015b62b252f57f5",
+    "NativeUtil.java": "1e3432929e5e99f96992ad93cea4995e869c1ad8eaee6cbf11639c50594c8631"
+  }
+}

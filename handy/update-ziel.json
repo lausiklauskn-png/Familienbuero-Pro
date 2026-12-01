@@ -1,0 +1,7 @@
+{
+  "hinweis": "Ziel des Update-Fähnchens (Klaus 01.12.2026). schluessel = öffentlicher Ed25519-Schlüssel (SPKI, Base64), trägt Klaus ein – leer heißt: Updates nicht eingerichtet (kein Fähnchen, Feed-Schritt übersprungen).",
+  "basis": "https://family-projekt.de/updates/familienbuero/",
+  "app": "familienbuero",
+  "datei": "Familienbuero-Pro",
+  "schluessel": ""
+}
