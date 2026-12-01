@@ -59,11 +59,15 @@ Gelesen: `ccr-bd258e98-qxamn7` @ `b7c09ca` (PR #279) und `main` @ `e86ba09`.
 12. **Was ihr am Gerät gelernt habt** und im Familienbüro gleich richtig sein sollte (Fenster immer vorn, Tastatur am Handy,
     „Claude rechnet“ groß, Schlüssel bleibt über Neustart): gibt es eine Liste, die ich lesen soll?
 
-## An Klaus (seine Entscheidung, nicht die der Familienakte)
+## Von Klaus entschieden (01.12.2026 nachts)
 
-- Gesundheit im Familienbüro (Frage 9): mit Sperre und „Ja je Auftrag“ oder ohne.
-- Bilder ins Fenster (F6): gleich mitbauen oder später.
-- „Meine Angaben“: dasselbe Profil-Format wie in der Familienakte, vorerst nur auf dem Gerät, später über den Pro-Tresor geteilt.
+- **Gesundheit:** beides. Bei einem Dokument, das nach Gesundheit aussieht, fragt das Familienbüro je Auftrag nach einem Ja; wer
+  ohne Sperre arbeiten will, stellt wie bisher auf „offen“. Frage 9 bleibt: woran erkennt man es bei freiem Text am besten?
+- **Hinter die Maske sehen:** Verdecktes ist gelb; ein Tipp darauf – am Rechner auch das Darüberfahren mit der Maus – zeigt nur
+  auf dem Gerät, was dahinter steht (F5).
+- **Bilder ins Fenster (F6):** gleich mitbauen, wie in den anderen Apps. Frage 11 ist damit dringend.
+- **„Meine Angaben“:** dasselbe Profil-Format wie in der Familienakte. Was darin steht, wird bei der Arbeit mit der KI verdeckt
+  und in der Antwort wieder eingesetzt.
 
 ## Stand im Familienbüro
 
