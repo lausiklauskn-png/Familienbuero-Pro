@@ -32,4 +32,7 @@ Familienakte geholt, wenn dort PR #279 (enge Maske F1, Funde 1–3) angekommen i
   (es gibt hier nichts zu löschen); ein ausgeschaltetes Werkzeug bekommt eine eigene Antwort (`WERKZEUG_AUS`), damit die KI sagen
   kann, was einzuschalten ist. Ein Stück behält seine Zeilen bis zur Maske (Fund 3 der Familienakte).
 
-Probe: `test/unit/kikern.test.ts` (ohne Browser, ohne Netz; Bote, Tor und Ausführer gestellt) – **steht noch aus** (Baustopp 01.12.2026).
+- **Bilder zur Frage (F6):** `Bild`, `bildGueltig`, `MAX_BILDER` wie in der Familienakte (dort PR #279): höchstens vier, sie gehen
+  unverdeckt hinaus, das Protokoll zählt sie.
+
+Probe: `test/unit/kikern.test.ts` (ohne Browser, ohne Netz; Bote, Tor und Ausführer gestellt; je Zusicherung eine Gegenprobe).
