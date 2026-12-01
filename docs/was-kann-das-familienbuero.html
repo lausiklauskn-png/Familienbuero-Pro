@@ -1,0 +1,85 @@
+<title>Was kann das Familienbüro?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Layout: ein Baum je Ast – Wurzel „Familienakte“, vier Äste (ohne KI · KI mit Maske · KI offen · mit anderen Apps), Blätter mit Haken. */
+:root {
+  --bg: #f3f6f8; --flaeche: #ffffff; --tinte: #142433; --leise: #50606d; --linie: #c9d6de;
+  --navy: #0b3154; --petrol: #2a7f86; --gruen: #1c7448; --gruen-hell: #e3f3ea; --kommt: #8a5a00; --kommt-hell: #fff3cf; --plan: #6b7781; --plan-hell: #eef1f3;
+  --ocker: #a0620a;
+  --display: "Fraunces", Georgia, "Times New Roman", serif; --text: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1820; --flaeche: #13222d; --tinte: #e6eef3; --leise: #a5b6c2; --linie: #2b4150;
+  --navy: #9cc6ea; --petrol: #6cc3c9; --gruen: #6fd19c; --gruen-hell: #173326; --kommt: #f2c46b; --kommt-hell: #33290f; --plan: #a3b0ba; --plan-hell: #1c2a34; --ocker: #f0b35a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0d1820; --flaeche: #13222d; --tinte: #e6eef3; --leise: #a5b6c2; --linie: #2b4150;
+  --navy: #9cc6ea; --petrol: #6cc3c9; --gruen: #6fd19c; --gruen-hell: #173326; --kommt: #f2c46b; --kommt-hell: #33290f; --plan: #a3b0ba; --plan-hell: #1c2a34; --ocker: #f0b35a; color-scheme: dark; }
+body { background: var(--bg); color: var(--tinte); font-family: var(--text); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 22px; }
+header h1 { font-family: var(--display); font-weight: 700; font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.1; margin: 0; color: var(--navy); text-wrap: balance; }
+header p { margin: 8px 0 0; max-width: 62ch; color: var(--leise); font-size: 1.05rem; }
+.legende { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .9rem; align-items: center; }
+.marke { display: inline-flex; align-items: center; gap: 6px; }
+.haken, .uhr, .punkt { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-size: 13px; font-weight: 700; flex: none; }
+.haken { background: var(--gruen-hell); color: var(--gruen); }
+.uhr { background: var(--kommt-hell); color: var(--kommt); }
+.punkt { background: var(--plan-hell); color: var(--plan); }
+.knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+.knoepfe button { font: inherit; font-size: .9rem; color: var(--navy); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 999px; padding: 6px 14px; cursor: pointer; min-height: 36px; }
+.knoepfe button:focus-visible, summary:focus-visible { outline: 2px solid var(--petrol); outline-offset: 2px; }
+.wurzel { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 14px; padding: 16px 18px 18px; }
+.wurzel > .kopf { font-family: var(--display); font-size: 1.25rem; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 10px; }
+.wurzel > .kopf small { font-family: var(--text); font-weight: 400; font-size: .9rem; color: var(--leise); }
+/* Baum: senkrechte Linie links, waagrechte Ästchen zu jedem Eintrag */
+.ast { list-style: none; margin: 8px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--linie); display: flex; flex-direction: column; gap: 2px; }
+.ast > li { position: relative; padding-left: 14px; min-width: 0; }
+.ast > li::before { content: ""; position: absolute; left: -14px; top: 1.05em; width: 22px; border-top: 2px solid var(--linie); }
+details > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-weight: 600; color: var(--navy); }
+details > summary::-webkit-details-marker { display: none; }
+details > summary .pfeil { display: inline-block; width: 1em; color: var(--petrol); transition: transform .15s; flex: none; }
+details[open] > summary .pfeil { transform: rotate(90deg); }
+summary .zahl { font-weight: 400; color: var(--leise); font-size: .85rem; }
+.blatt { display: flex; gap: 9px; align-items: flex-start; padding: 3px 0; }
+.blatt span:last-child { min-width: 0; }
+.blatt b { font-weight: 600; }
+.ast-farbe-ohne > .kopf { color: var(--gruen); }
+.ast-farbe-maske > .kopf { color: var(--petrol); }
+.ast-farbe-offen > .kopf { color: var(--ocker); }
+.hinweis { font-size: .92rem; color: var(--leise); margin: 6px 0 0; max-width: 70ch; }
+.drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.drei > div { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.drei h3 { margin: 0 0 4px; font-size: 1rem; }
+.drei p { margin: 0; font-size: .92rem; color: var(--leise); }
+.drei .t-ohne { color: var(--gruen); } .drei .t-maske { color: var(--petrol); } .drei .t-offen { color: var(--ocker); }
+@media (max-width: 640px) { .drei { grid-template-columns: 1fr; } }
+footer { font-size: .85rem; color: var(--leise); }
+@media (prefers-reduced-motion: reduce) { details > summary .pfeil { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header><h1>Was kann das Familienbüro?</h1><p>Ein Büropaket für zu Hause: Word-, Excel- und PowerPoint-Dateien öffnen und bearbeiten – ohne Konto, ohne Server.</p></header>
+  <div class="drei" aria-label="Drei Arten zu arbeiten">
+    <div><h3 class="t-ohne">Ohne KI</h3><p>Schreiben, Tabellen, Folien, PDF – alles auf dem Gerät.</p></div>
+    <div><h3 class="t-maske">KI mit Maske</h3><p>Gibt es hier noch nicht.</p></div>
+    <div><h3 class="t-offen">KI offen</h3><p>KI-Assistent im Editor mit eigenem Schlüssel.</p></div>
+  </div>
+  <div class="legende" aria-label="Zeichen">
+    <span class="marke"><span class="haken" aria-hidden="true">✓</span>kann sie heute</span>
+    <span class="marke"><span class="uhr" aria-hidden="true">◷</span>gebaut, kommt mit der nächsten Fassung</span>
+    <span class="marke"><span class="punkt" aria-hidden="true">○</span>geplant</span>
+  </div>
+  <div class="knoepfe"><button type="button" id="alle-auf">Alles aufklappen</button><button type="button" id="alle-zu">Alles zuklappen</button></div>
+<section class="wurzel ast-farbe-ohne"><div class="kopf">1 · Ohne KI <small>alles auf dem Gerät</small></div><ul class="ast"><li><details open><summary><span class="pfeil">▸</span>Schreiben, Tabellen, Folien</summary><ul class="ast"><li class="blatt"><span class="haken">✓</span><span>Word-, Excel- und PowerPoint-Dateien öffnen, bearbeiten, speichern</span></li><li class="blatt"><span class="haken">✓</span><span>Deutsche Vorlagen: A4, Zentimeter</span></li><li class="blatt"><span class="haken">✓</span><span>„Zuletzt bearbeitet“ auf der Startseite</span></li><li class="blatt"><span class="haken">✓</span><span>Eigene Farbe je Programm</span></li></ul></details></li><li><details open><summary><span class="pfeil">▸</span>PDF</summary><ul class="ast"><li class="blatt"><span class="haken">✓</span><span>Workflow PDF als eigener Teil: scannen, bearbeiten, ausfüllen</span></li><li class="blatt"><span class="haken">✓</span><span>PDF im Schreibprogramm bearbeiten</span></li><li class="blatt"><span class="haken">✓</span><span>PDF als Folien einlesen</span></li></ul></details></li><li><details><summary><span class="pfeil">▸</span>Bedienen</summary><ul class="ast"><li class="blatt"><span class="haken">✓</span><span>Mikrofon im Editor: Google oder Whisper auf dem Gerät</span></li><li class="blatt"><span class="haken">✓</span><span>„Öffnen mit“ am Handy</span></li><li class="blatt"><span class="haken">✓</span><span>Updates über die Versionsnummer</span></li></ul></details></li></ul></section>
+<section class="wurzel ast-farbe-maske"><div class="kopf">2 · Mit KI, durch die Maske</div><ul class="ast"><li class="blatt"><span class="punkt">○</span><span>Namen und Nummern vor der KI verdecken, wie in der Familienakte</span></li></ul></section>
+<section class="wurzel ast-farbe-offen"><div class="kopf">3 · Mit KI, offen</div><ul class="ast"><li class="blatt"><span class="haken">✓</span><span>KI-Assistent im Editor: OpenAI, Claude, Gemini mit eigenem Schlüssel oder lokal (Ollama)</span></li><li class="blatt"><span class="haken">✓</span><span>Link „API-Schlüssel holen“ direkt am Feld</span></li><li class="blatt"><span class="haken">✓</span><span>Der Text geht so hinaus, wie er ist</span></li></ul></section>
+<section class="wurzel "><div class="kopf">4 · Zusammen mit anderen Apps</div><ul class="ast"><li class="blatt"><span class="haken">✓</span><span><b>Private Akte:</b> ruft das Familienbüro als eigene App auf</span></li><li class="blatt"><span class="punkt">○</span><span><b>Pro-Tresor:</b> eigene Ablage und Eingangsfach im gemeinsamen Tresor</span></li></ul></section>
+<section class="wurzel "><div class="kopf">Wo sie läuft</div><ul class="ast"><li class="blatt"><span class="haken">✓</span><span>Web-App im Browser</span></li><li class="blatt"><span class="haken">✓</span><span>Android und Windows</span></li></ul></section>
+  <footer>Stand 01.12.2026, Fassung 0.1.5. Alle Beispiele erfunden.</footer>
+</div>
+
+<script>
+document.getElementById("alle-auf").addEventListener("click", function () { document.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
+document.getElementById("alle-zu").addEventListener("click", function () { document.querySelectorAll("details").forEach(function (d) { d.open = false; }); });
+</script>
