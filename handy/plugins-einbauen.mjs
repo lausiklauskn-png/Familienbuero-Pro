@@ -8,11 +8,14 @@
 //      die Kopfzeilen COOP/COEP für die Hauptseite bleiben aus. Mit COEP auf der Seite des Editors bräuchte jeder Rahmen
 //      darin (der Editor-Rahmen von ONLYOFFICE, seine Hilfsrahmen) ebenfalls COEP, sonst blockiert Chrome ihn. Whisper
 //      rechnet darum auf einem Kern (am Tab S6 lässt die WebView ohnehin nur einen zu, Bauregel Sage).
-//   3. MainActivity meldet beide an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
+//   4. Update-Fähnchen (Klaus 01.12.2026, Muster Private Akte): DoUpdatesPlugin, UpdateFeed, Json, PluginWorker, NativeUtil byte-gleich
+//      aus dem Datei-Organizer (handy/vorlagen/update/, Pin HERKUNFT.json) unter de/familyprojekt/dateiorganizer/; das Ziel aus
+//      handy/update-ziel.json als vier Meta-Daten, REQUEST_INSTALL_PACKAGES, Ed25519-Bibliothek, Cache-Ordner update/ im FileProvider.
+//   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
 // Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
 //   node plugins-einbauen.mjs [android-Ordner]      (Aufruf aus handy/)
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,7 +54,47 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       '    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n    </queries>\n</manifest>',
       'Abfrage Sprachfenster',
     );
+  const ziel = JSON.parse(lies(join(HIER, 'update-ziel.json')));
+  if (!manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'))
+    manifest = einmal(
+      manifest,
+      '<uses-permission android:name="android.permission.INTERNET" />',
+      '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
+      'Update-Erlaubnis',
+    );
+  if (!manifest.includes('de.familyprojekt.update.basis'))
+    manifest = einmal(
+      manifest,
+      '</application>',
+      ['basis', 'schluessel', 'app', 'datei']
+        .map((k) => `    <meta-data android:name="de.familyprojekt.update.${k}" android:value="${ziel[k]}" />\n`)
+        .join('') + '    </application>',
+      'Update-Ziel',
+    );
+  const pfadePfad = join(projekt, 'app', 'src', 'main', 'res', 'xml', 'file_paths.xml');
+  let pfade = lies(pfadePfad);
+  if (!pfade.includes('path="update/"'))
+    pfade = einmal(
+      pfade,
+      '</paths>',
+      '    <cache-path name="update" path="update/" />\n</paths>',
+      'FileProvider update/',
+    );
+  const updOrdner = join(projekt, 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'dateiorganizer');
+  const update = Object.fromEntries(
+    Object.keys(JSON.parse(lies(join(HIER, 'vorlagen', 'update', 'HERKUNFT.json'))).dateien).map((d) => [
+      join(updOrdner, d),
+      lies(join(HIER, 'vorlagen', 'update', d)),
+    ]),
+  );
   let gradle = lies(gradlePfad);
+  if (!gradle.includes('net.i2p.crypto:eddsa'))
+    gradle = einmal(
+      gradle,
+      '\ndependencies {\n',
+      '\ndependencies {\n    implementation "net.i2p.crypto:eddsa:0.3.0"\n',
+      'Ed25519',
+    );
   if (!gradle.includes('androidx.webkit:webkit'))
     gradle = einmal(
       gradle,
@@ -76,6 +119,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SprachfensterPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
+        registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
@@ -87,6 +131,8 @@ public class MainActivity extends BridgeActivity {
       [aktivitaet]: main,
       [join(java, 'ModellAblagePlugin.java')]: ablage,
       [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
+      [pfadePfad]: pfade,
+      ...update,
     },
   };
 }
@@ -96,7 +142,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { appId } = JSON.parse(readFileSync(join(HIER, 'capacitor.config.json'), 'utf8'));
   if (!existsSync(projekt)) throw new Error(`fehlt: ${projekt}`);
   const { dateien } = einbauen(projekt, appId);
-  for (const [p, inhalt] of Object.entries(dateien)) writeFileSync(p, inhalt);
+  for (const [p, inhalt] of Object.entries(dateien)) {
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, inhalt);
+  }
   console.log(
     `Spracheingabe eingebaut: ${appId} · Sprachfenster · Modell-Ablage (ohne COOP/COEP) · Mikrofon · androidx.webkit`,
   );

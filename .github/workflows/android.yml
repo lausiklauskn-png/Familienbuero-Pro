@@ -199,3 +199,34 @@ jobs:
           # Gegenprobe: der Download ist bytegleich
           mkdir geholt && gh release download "android-v$FASSUNG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir geholt
           cmp "geholt/Familienbuero-Pro-$FASSUNG.apk" "$apk"
+      - name: Update-Server (Fähnchen) – Feed bauen, unterschreiben, prüfen, hochladen, von außen prüfen
+        if: inputs.veroeffentlichen == 'ja'
+        env:
+          SIGNIERSCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
+          HOCHLADESCHLUESSEL: ${{ secrets.UPDATE_UPLOAD_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PUB=$(node -p "require('./handy/update-ziel.json').schluessel"); APP=$(node -p "require('./handy/update-ziel.json').app")
+          if [ -z "$PUB" ]; then echo "::warning::Update-Fähnchen nicht eingerichtet (kein Schlüssel in handy/update-ziel.json) – Update-Server übersprungen"; exit 0; fi
+          test -n "$SIGNIERSCHLUESSEL" || { echo "::error::Geheimnis UPDATE_SIGNING_KEY fehlt (Umgebung android-production)"; exit 1; }
+          test -n "$HOCHLADESCHLUESSEL" || { echo "::error::Geheimnis UPDATE_UPLOAD_KEY fehlt (Umgebung android-production)"; exit 1; }
+          IFS=. read -r a b c <<<"$FASSUNG"; code=$((a * 10000 + b * 100 + c))
+          mkdir -p hoch && cp "release-files/Familienbuero-Pro-$FASSUNG.apk" hoch/
+          node tools/update-feed-android.mjs "hoch/Familienbuero-Pro-$FASSUNG.apk" hoch/aktuell-android.json --fassung "$FASSUNG" --nummer "$code"
+          umask 077; printf '%s\n' "$SIGNIERSCHLUESSEL" > "$RUNNER_TEMP/sig.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/sig.pem" -in hoch/aktuell-android.json -out "$RUNNER_TEMP/sig.bin"
+          base64 -w0 "$RUNNER_TEMP/sig.bin" > hoch/aktuell-android.json.sig; echo >> hoch/aktuell-android.json.sig
+          rm -f "$RUNNER_TEMP/sig.pem"
+          { echo '-----BEGIN PUBLIC KEY-----'; echo "$PUB"; echo '-----END PUBLIC KEY-----'; } > "$RUNNER_TEMP/pub.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/pub.pem" -in hoch/aktuell-android.json -sigfile "$RUNNER_TEMP/sig.bin"
+          mkdir -p ~/.ssh; printf '%s\n' "$HOCHLADESCHLUESSEL" > ~/.ssh/upload
+          echo '167.233.204.72 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhzSmN0kY2Vk2oem2u6dH8rq04A8UXVZyay2WWRjOmR' > ~/.ssh/known_hosts
+          rsync -rt --delete-after --delay-updates --include='aktuell-android.json' --include='aktuell-android.json.sig' --include='Familienbuero-Pro-*.apk' --exclude='*' \
+            -e "ssh -i ~/.ssh/upload -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" hoch/ "root@167.233.204.72:$APP/"
+          rm -f ~/.ssh/upload
+          B="https://family-projekt.de/updates/$APP"
+          curl -fsS "$B/aktuell-android.json" | cmp - hoch/aktuell-android.json
+          curl -fsS "$B/aktuell-android.json.sig" | cmp - hoch/aktuell-android.json.sig
+          curl -fsS "$B/Familienbuero-Pro-$FASSUNG.apk" | sha256sum | grep -q "$(sha256sum "hoch/Familienbuero-Pro-$FASSUNG.apk" | cut -d' ' -f1)"
+          echo "Auch auf dem Update-Server: $B/Familienbuero-Pro-$FASSUNG.apk"

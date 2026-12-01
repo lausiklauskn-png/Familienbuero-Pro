@@ -186,6 +186,7 @@ describe('Android-Paket', () => {
     '/p/app/src/main/AndroidManifest.xml':
       '<manifest>\n    <application></application>\n    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>\n',
     '/p/app/build.gradle': 'android {}\n\ndependencies {\n    implementation fileTree()\n}\n',
+    '/p/app/src/main/res/xml/file_paths.xml': '<paths>\n    <cache-path name="my_cache_images" path="." />\n</paths>\n',
   };
   const lies = (p: string) => dateien[p] ?? readFileSync(p, 'utf8');
   it('trägt Plugins, Erlaubnisse und androidx.webkit ein', () => {
@@ -207,6 +208,32 @@ describe('Android-Paket', () => {
   it('Gegenprobe: eine veränderte MainActivity bricht ab, statt zu raten', () => {
     const anders = { ...dateien, [`${java}/MainActivity.java`]: leer.replace('{}', '{ }') };
     expect(() => einbauen('/p', appId, (p: string) => anders[p] ?? readFileSync(p, 'utf8'))).toThrow(/MainActivity/);
+  });
+  it('Update-Fähnchen: DoUpdates byte-gleich, angemeldet, Ziel als Meta-Daten, Erlaubnis, Ed25519, update/ (Klaus 01.12.2026)', async () => {
+    const { createHash } = await import('node:crypto');
+    const r = einbauen('/p', appId, lies).dateien as Record<string, string>;
+    const m = r['/p/app/src/main/AndroidManifest.xml'];
+    const ziel = JSON.parse(readFileSync('handy/update-ziel.json', 'utf8'));
+    for (const k of ['basis', 'schluessel', 'app', 'datei'])
+      expect(m).toContain(`<meta-data android:name="de.familyprojekt.update.${k}" android:value="${ziel[k]}" />`);
+    expect(m.indexOf('de.familyprojekt.update.basis')).toBeLessThan(m.indexOf('</application>'));
+    expect(m.split('REQUEST_INSTALL_PACKAGES').length - 1).toBe(1);
+    expect(r['/p/app/build.gradle'].split('net.i2p.crypto:eddsa').length - 1).toBe(1);
+    expect(r['/p/app/src/main/res/xml/file_paths.xml']).toContain('<cache-path name="update" path="update/" />');
+    expect(r[`${java}/MainActivity.java`]).toContain(
+      'registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class)',
+    );
+    const pin = JSON.parse(readFileSync('handy/vorlagen/update/HERKUNFT.json', 'utf8'));
+    for (const [d, sha] of Object.entries(pin.dateien)) {
+      expect(
+        createHash('sha256')
+          .update(readFileSync(`handy/vorlagen/update/${d}`))
+          .digest('hex'),
+      ).toBe(sha);
+      expect(r[`/p/app/src/main/java/de/familyprojekt/dateiorganizer/${d}`]).toBe(
+        readFileSync(`handy/vorlagen/update/${d}`, 'utf8'),
+      );
+    }
   });
   it('Vorlage der Modell-Ablage ist byte-gleich mit dem Pin', async () => {
     const { createHash } = await import('node:crypto');

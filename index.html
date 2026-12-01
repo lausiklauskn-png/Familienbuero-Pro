@@ -395,7 +395,7 @@
       <img src="./icons/document-192.png" alt="" />
       <div class="kopf-name">
         <button type="button" class="fassung" id="fassung" title="Fassung – antippen prüft, ob es eine neuere gibt">
-          0.1.4
+          0.1.5
         </button>
         <b>Familienbüro Pro</b>
       </div>
@@ -636,7 +636,90 @@
             if (!bereit) fassung.textContent = nummer;
           }, 1800);
         }
+        // Familienbüro Pro: Update-Fähnchen in der Android-App (Klaus 01.12.2026, Muster Private Akte). Das Plugin DoUpdates
+        // (byte-gleich aus dem Datei-Organizer) fragt family-projekt.de/updates/familienbuero/, prüft Unterschrift, Größe,
+        // SHA-256, Paket, Zertifikat und versionCode. Still beim Start, beim Zurückholen, höchstens alle 15 Minuten.
+        var cap = window.Capacitor;
+        var updPlugin = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.DoUpdates;
+        var upd = { neu: '', ruhe: 0, laeuft: false };
+        var updFahne = document.createElement('button');
+        updFahne.type = 'button';
+        updFahne.className = 'fassung neu';
+        updFahne.id = 'update-fahne';
+        updFahne.hidden = true;
+        fassung.after(updFahne);
+        function updZeigen(text) {
+          updFahne.textContent = text || (upd.neu ? 'Update ' + upd.neu : '');
+          updFahne.hidden = !updFahne.textContent;
+        }
+        function updPruefen(laut) {
+          if (!updPlugin || upd.laeuft || (!laut && Date.now() < upd.ruhe)) return Promise.resolve();
+          upd.laeuft = true;
+          return updPlugin
+            .pruefen()
+            .then(function (r) {
+              upd.ruhe = Date.now() + 15 * 60000;
+              upd.neu = (r && r.neu) || '';
+              updZeigen();
+              if (laut && !upd.neu) kurzZeigen(nummer + ' ✓ aktuell');
+            })
+            .catch(function (e) {
+              upd.ruhe = Date.now() + 2 * 60000;
+              if (laut)
+                kurzZeigen(
+                  nummer +
+                    (String((e && (e.code || e.message)) || e) === 'UPDATE_NICHT_EINGERICHTET'
+                      ? ' – Updates nicht eingerichtet'
+                      : ' – kein Netz'),
+                );
+            })
+            .finally(function () {
+              upd.laeuft = false;
+            });
+        }
+        updFahne.addEventListener('click', function () {
+          if (!updPlugin || !upd.neu) return;
+          updZeigen('Lädt …');
+          var h = null;
+          Promise.resolve(
+            updPlugin.addListener
+              ? updPlugin.addListener('stand', function (s) {
+                  if (s && s.groesse) updZeigen(Math.round((s.geladen * 100) / s.groesse) + ' %');
+                })
+              : null,
+          )
+            .then(function (x) {
+              h = x;
+              return updPlugin.installieren();
+            })
+            .then(function (r) {
+              if (r && r.erlaubnis) updZeigen('„Apps installieren“ erlauben, dann noch einmal tippen');
+              else updZeigen();
+            })
+            .catch(function () {
+              upd.neu = '';
+              upd.ruhe = 0;
+              updZeigen('Update nicht geladen');
+              setTimeout(updZeigen, 4000);
+            })
+            .finally(function () {
+              if (h && h.remove) h.remove();
+            });
+        });
+        if (updPlugin) {
+          setTimeout(function () {
+            updPruefen(false);
+          }, 4000);
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) updPruefen(false);
+          });
+        }
         fassung.addEventListener('click', function () {
+          if (updPlugin) {
+            kurzZeigen(nummer + ' …');
+            updPruefen(true);
+            return;
+          }
           if (bereit) {
             location.reload();
             return;

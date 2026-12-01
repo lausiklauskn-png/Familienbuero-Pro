@@ -153,6 +153,16 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   (echter Editor Text/Tabelle/Folien, 1280 und 360 px, Gegenprobe ohne Erkennung) · `test/probe/sprache-probe.mjs` 16 grün (360 px, Kontrast,
   Testfeld mit gestelltem Google; Gegenprobe Kontrast von Hand rot) · `pnpm run test` 7225 grün · Lint, Format, tsc grün.
 
+## Update-Fähnchen in der Android-App (Klaus 01.12.2026, Fassung 0.1.5 – nicht veröffentlicht)
+
+- Muster Private Akte. Startseite: in der APK prüft die Versionsnummer beim Plugin `DoUpdates`; liegt ein Update bereit, steht daneben „Update X.Y.Z“
+  (`#update-fahne`), Tipp lädt, prüft und öffnet Androids Installieren-Fenster. Still beim Start, beim Zurückholen, höchstens alle 15 min. PWA unverändert.
+- Plugin byte-gleich aus dem Datei-Organizer unter `handy/vorlagen/update/` (Pin `HERKUNFT.json`; nie von Hand), eingesetzt von `handy/plugins-einbauen.mjs`
+  (Schritt 4: Meta-Daten aus `handy/update-ziel.json`, REQUEST_INSTALL_PACKAGES, eddsa, `update/` im FileProvider). Feed `tools/update-feed-android.mjs`,
+  Schritt „Update-Server“ in `android.yml` nur mit `veroeffentlichen = ja`; ohne öffentlichen Schlüssel übersprungen.
+- **Wartet auf Klaus:** öffentlicher Schlüssel in `handy/update-ziel.json`, Server-Ordner `familienbuero`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY`
+  in `android-production`. Proben `test/unit/spracheingabe.test.ts` (Gegenprobe ohne Anmeldung rot), Startseite mit gestellter Brücke. Gerät und Gradle ungeprüft.
+
 ## Dauerhafte Android-Signatur (Klaus 27.11.2026: „Eins mit festem Schlüssel“)
 
 - Signier-Bausteine aus dem Datei-Organizer übernommen, nur Namen und Kennung geändert: `tools/signing/` (`cli.mjs` init/check/sign-apk,
