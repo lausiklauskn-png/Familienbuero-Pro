@@ -186,6 +186,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - Rechtschreibprüfung ist im Kern abgeschaltet. Cambria, Segoe UI, Aptos fehlen im Katalog (Ersatzschrift).
 - Noch nicht gebaut: Markieren und Notizen beim Lesen, eigene Schriften importieren, Post über Private Brain
   Pro, Anschluss an die Familienakte (Unterlagen öffnen, als neue Fassung zurücklegen).
+- **Pro-Tresor (Klaus 01.12.2026, nur Plan):** eigene Ablage und Eingangsfach im gemeinsamen Tresor `Family_Projekt_de`, Rundweg Akte →
+  Familienbüro → Akte als neue Fassung. Plan: `docs/plans/PLAN_PRO-TRESOR.md`.
 - „Besser als das Vorbild“: direkt auf dem Blatt ziehen statt Eingabefelder; was besser ist, hervorheben.
 
 ## Feste Regeln
