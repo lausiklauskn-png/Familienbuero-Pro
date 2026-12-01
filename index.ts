@@ -14,7 +14,7 @@ import { initEmbedApi } from './lib/embed-api';
 import { initEvents, setEventUICallbacks } from './lib/events';
 import { onCreateNew, onOpenDocument, openDocumentFromUrl, openLocalFile, setUICallbacks } from './lib/document';
 import { parseReadonly } from '@ranuts/shared/document-utils';
-import { applyDocumentLanguage } from '@ranuts/shared/i18n';
+import { applyDocumentLanguage, getLanguage } from '@ranuts/shared/i18n';
 import { getDocmentObj } from '@ranuts/shared/store';
 import { initAnalytics } from './lib/analytics';
 import { createControlPanel, hideControlPanel, hideLanding, showControlPanel } from './lib/ui';
@@ -22,6 +22,8 @@ import 'ranui/button';
 import 'ranui/card';
 import { initWebMcp } from './lib/web-mcp';
 import { createAgentEntry } from './lib/agent-entry';
+import { copilotEinstieg } from './lib/copilot/einstieg';
+import { isEmbedMode } from './lib/embed-mode';
 import { hasUnsavedChanges, installUnsavedChangesGuard } from './lib/unsaved-guard';
 import { initDocumentHistory } from './lib/history';
 import './styles/base.css';
@@ -114,7 +116,9 @@ const documentUrl = file || src;
 // Opens the document with editing/download disabled (#25, #85, #87).
 const isReadonly = parseReadonly(readonly);
 // A discoverable product entry; shared URL flags never opt a user in.
-const agentEntry = createAgentEntry();
+// Familienbüro Pro: bei deutscher Oberfläche ist der Co-Pilot „Mit KI arbeiten“ der einzige KI-Eingang (mit Maske, eigener
+// Kern, lib/copilot/); der Assistent der Vorlage sendet ohne Maske und wird dort nicht angelegt. Sonst gilt die Vorlage.
+const agentEntry = getLanguage() === 'de' && !isEmbedMode() ? copilotEinstieg() : createAgentEntry();
 const toggleAgentPanelLazy = (): void => agentEntry.toggle();
 (window as unknown as { __toggleAgentPanel?: () => void }).__toggleAgentPanel = toggleAgentPanelLazy;
 window.addEventListener('message', (event: MessageEvent) => {
