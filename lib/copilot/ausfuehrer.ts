@@ -28,24 +28,31 @@ export type AusfuehrerLage = {
   /** Sieht das nach Gesundheit aus? Kommt mit der Maske aus der Familienakte; fehlt sie, gibt es keine Sperre dieser Art
    *  (ohne Maske geht ohnehin nichts hinaus). */
   gesundheit?: (...texte: string[]) => boolean;
-  /** Hat die Person Gesundheit für diesen Auftrag freigegeben? */
-  gesundheitFrei?: () => boolean;
+  /** Fragt die Person, ob dieses Dokument für diesen Auftrag gelesen werden darf. Gefragt wird höchstens einmal je Auftrag
+   *  (ein Ausführer gilt für einen Auftrag); ohne Frage oder ohne Antwort: nein. */
+  gesundheitFragen?: (titel: string) => Promise<boolean>;
 };
 
 export function baueAusfuehrer(o: AusfuehrerLage): Ausfuehrer {
   const titel = () => o.quelle.dokumentName() || 'Dokument ohne Namen';
+  let antwort: Promise<boolean> | null = null;
+  const darf = () =>
+    (antwort ||= (async () => {
+      try {
+        return Boolean(await o.gesundheitFragen?.(titel()));
+      } catch {
+        return false;
+      }
+    })());
   /** Ein Stück geht nur weiter, wenn weder der Name des Dokuments noch der Text nach Gesundheit aussieht – oder die Person
    *  es für diesen Auftrag freigegeben hat. Geprüft wird der ganze Text des Stücks, nicht nur sein Anfang. */
-  const pruefen = (stuecke: Stueck[]): WerkzeugErgebnis => {
-    if (!o.gesundheit || o.gesundheitFrei?.()) return { stuecke, gesperrt: [] };
-    const frei: Stueck[] = [],
-      gesperrt: WerkzeugErgebnis['gesperrt'] = [];
-    for (const s of stuecke) {
-      if (o.gesundheit(o.quelle.dokumentName(), s.titel, s.text))
-        gesperrt.push({ kennung: s.kennung, titel: s.titel, grund: GESUNDHEIT_GRUND });
-      else frei.push(s);
-    }
-    return { stuecke: frei, gesperrt };
+  const pruefen = async (stuecke: Stueck[]): Promise<WerkzeugErgebnis> => {
+    const heikel = o.gesundheit ? stuecke.filter((s) => o.gesundheit!(o.quelle.dokumentName(), s.titel, s.text)) : [];
+    if (!heikel.length || (await darf())) return { stuecke, gesperrt: [] };
+    return {
+      stuecke: stuecke.filter((s) => !heikel.includes(s)),
+      gesperrt: heikel.map((s) => ({ kennung: s.kennung, titel: s.titel, grund: GESUNDHEIT_GRUND })),
+    };
   };
 
   return {

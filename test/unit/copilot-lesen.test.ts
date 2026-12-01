@@ -150,10 +150,11 @@ describe('Gesundheit: Ja je Auftrag', () => {
   });
 
   it('sperrt ein Dokument, das nach Gesundheit aussieht, bis die Person es freigibt', async () => {
-    const r = await baueAusfuehrer({ quelle: befund, gesundheit: gesund, gesundheitFrei: () => false }).dokument_lesen(
-      {},
-      lage,
-    );
+    const r = await baueAusfuehrer({
+      quelle: befund,
+      gesundheit: gesund,
+      gesundheitFragen: async () => false,
+    }).dokument_lesen({}, lage);
     expect(r.stuecke).toEqual([]);
     expect(r.gesperrt).toEqual([{ kennung: 'DOK', titel: 'Brief.docx', grund: GESUNDHEIT_GRUND }]);
   });
@@ -164,17 +165,42 @@ describe('Gesundheit: Ja je Auftrag', () => {
   });
 
   it('Gegenprobe: mit dem Ja für diesen Auftrag geht dasselbe Dokument weiter', async () => {
-    const r = await baueAusfuehrer({ quelle: befund, gesundheit: gesund, gesundheitFrei: () => true }).dokument_lesen(
-      {},
-      lage,
-    );
+    const r = await baueAusfuehrer({
+      quelle: befund,
+      gesundheit: gesund,
+      gesundheitFragen: async () => true,
+    }).dokument_lesen({}, lage);
     expect(r.gesperrt).toEqual([]);
     expect(r.stuecke[0].text).toContain('Befund');
   });
 
-  it('Gegenprobe: ein gewöhnlicher Brief wird nicht gesperrt', async () => {
-    const r = await baueAusfuehrer({ quelle: quelle(), gesundheit: gesund }).dokument_lesen({}, lage);
+  it('Gegenprobe: ein gewöhnlicher Brief wird nicht gesperrt und löst keine Frage aus', async () => {
+    let gefragt = 0;
+    const fragen = async () => {
+      gefragt++;
+      return false;
+    };
+    const r = await baueAusfuehrer({ quelle: quelle(), gesundheit: gesund, gesundheitFragen: fragen }).dokument_lesen(
+      {},
+      lage,
+    );
     expect(r.gesperrt).toEqual([]);
     expect(r.stuecke).toHaveLength(1);
+    expect(gefragt).toBe(0);
+  });
+
+  it('fragt je Auftrag höchstens einmal, auch wenn mehrmals gelesen wird', async () => {
+    let gefragt = 0;
+    const a = baueAusfuehrer({
+      quelle: befund,
+      gesundheit: gesund,
+      gesundheitFragen: async () => {
+        gefragt++;
+        return true;
+      },
+    });
+    await a.dokument_lesen({}, lage);
+    await a.zaehlen({ suche: 'Befund', art: 'wort' }, lage);
+    expect(gefragt).toBe(1);
   });
 });
