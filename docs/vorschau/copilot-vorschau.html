@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Vorschau: Co-Pilot im Familienbüro</title>
+    <!-- Familienbüro Pro: Vorschau „Mit KI arbeiten“ (Brief Private Akte 02.12.2026). Nur ein Bild zum Ansehen – nichts davon ist gebaut.
+     Ohne ?z= die Übersicht (Handy und Tablet nebeneinander), mit ?z=zu|klein|normal|text|tabelle ein einzelner Zustand.
+     Alle Namen und Angaben im Beispielbrief sind erfunden. Stil des Fensters: copilot.css der Privaten Akte. -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: #14273a;
+        background: #eef2f6;
+      }
+
+      /* ---------- Übersicht ---------- */
+      .ueb {
+        padding: 20px;
+        display: grid;
+        gap: 26px;
+      }
+      .ueb section {
+        width: fit-content;
+      }
+      .ueb h1 {
+        font-size: 19px;
+        margin: 0;
+        color: #0b3154;
+      }
+      .ueb h2 {
+        font-size: 15px;
+        margin: 0 0 10px;
+        color: #0b3154;
+      }
+      .reihe {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .geraet {
+        display: grid;
+        gap: 6px;
+      }
+      .geraet span {
+        font-size: 13px;
+        color: #5d6c7c;
+        max-width: var(--b);
+      }
+      .geraet b {
+        color: #0b3154;
+      }
+      .geraet iframe {
+        border: 0;
+        border-radius: 22px;
+        box-shadow:
+          0 0 0 7px #1c2530,
+          0 14px 34px rgba(11, 49, 84, 0.3);
+        background: #fff;
+        display: block;
+        margin: 7px;
+      }
+
+      /* ---------- gestellter Editor ---------- */
+      .ed {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        background: #e9edf1;
+      }
+      .ed-kopf {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        min-height: 44px;
+        background: linear-gradient(100deg, #9fc9ea, #c5e0f3 45%, #e3f0f9 80%, #cfe6f5);
+        border-bottom: 1px solid rgba(11, 49, 84, 0.14);
+        flex: none;
+      }
+      .tab .ed-kopf {
+        background: linear-gradient(100deg, #a4d9b4, #c9ead2 45%, #e4f4e8 80%, #d0ecd8);
+      }
+      .ed-kopf img,
+      .ed-kopf .zeichen {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: #185abd;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 14px;
+        flex: none;
+      }
+      .tab .zeichen {
+        background: #1e7a44;
+      }
+      .ed-kopf .name {
+        font-size: 13.5px;
+        color: #0b3154;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        flex: 1;
+      }
+      .ed-kopf .rund {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.75);
+        border: 1px solid rgba(11, 49, 84, 0.16);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: #0b3154;
+        flex: none;
+      }
+      .ed-kopf .rund.farbe {
+        background: conic-gradient(#8fc4ea, #9ad8ab, #f3e08c, #f1a48f, #8fc4ea);
+      }
+      .ed-kopf .rund svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+      }
+      .ed-reiter {
+        display: flex;
+        gap: 2px;
+        padding: 0 8px;
+        background: #f6f8fa;
+        border-bottom: 1px solid #d8dee5;
+        overflow: hidden;
+        flex: none;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .ed-reiter span {
+        padding: 8px 10px;
+        color: #3b4b5c;
+      }
+      .ed-reiter span.an {
+        color: #185abd;
+        font-weight: 600;
+        border-bottom: 2px solid #185abd;
+      }
+      .tab .ed-reiter span.an {
+        color: #1e7a44;
+        border-color: #1e7a44;
+      }
+      .ed-leiste {
+        display: flex;
+        gap: 8px;
+        padding: 7px 10px;
+        background: #f6f8fa;
+        border-bottom: 1px solid #d8dee5;
+        flex: none;
+        overflow: hidden;
+      }
+      .ed-leiste i {
+        width: 28px;
+        height: 26px;
+        border-radius: 6px;
+        background: #e3e8ee;
+        flex: none;
+      }
+      .ed-leiste i.br {
+        width: 92px;
+      }
+      .ed-blatt {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        padding: 14px 10px;
+        display: flex;
+        justify-content: center;
+      }
+      .blatt {
+        background: #fff;
+        width: min(100%, 720px);
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.18);
+        padding: 34px 38px;
+        font:
+          13.5px/1.55 Calibri,
+          Carlito,
+          'Segoe UI',
+          sans-serif;
+        color: #1b1b1b;
+      }
+      .blatt p {
+        margin: 0 0 11px;
+      }
+      .blatt .mark {
+        background: #cfe2fb;
+      }
+      .gitter {
+        background: #fff;
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.18);
+        font:
+          13px/1 Calibri,
+          Carlito,
+          sans-serif;
+        border-collapse: collapse;
+        align-self: flex-start;
+      }
+      .gitter th {
+        background: #f1f3f5;
+        color: #5d6c7c;
+        font-weight: 400;
+        border: 1px solid #d5dbe1;
+        padding: 6px;
+        min-width: 34px;
+      }
+      .gitter td {
+        border: 1px solid #e1e5ea;
+        padding: 7px 9px;
+        min-width: 92px;
+        height: 28px;
+      }
+      .gitter td.z {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .gitter td.wahl {
+        outline: 2px solid #1e7a44;
+        outline-offset: -2px;
+      }
+      .ed-fuss {
+        flex: none;
+        height: 26px;
+        background: #f6f8fa;
+        border-top: 1px solid #d8dee5;
+        font-size: 11.5px;
+        color: #5d6c7c;
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        gap: 14px;
+      }
+      @media (max-width: 700px) {
+        .ed-kopf .name {
+          font-size: 12.5px;
+        }
+        .blatt {
+          padding: 20px 18px;
+          font-size: 12.5px;
+        }
+        .ed-reiter span {
+          padding: 8px 8px;
+        }
+      }
+
+      /* ---------- Co-Pilot: aus copilot.css der Privaten Akte ---------- */
+      .cp-stern {
+        position: fixed;
+        z-index: 10040;
+        right: 14px;
+        bottom: 44px;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-size: 24px;
+        line-height: 1;
+        background: radial-gradient(circle at 32% 28%, #2f8f9a, #0b3154 72%);
+        box-shadow:
+          0 8px 22px rgba(11, 49, 84, 0.4),
+          inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        border: 0;
+      }
+      .cp {
+        --navy: #0b3154;
+        --ink: #14273a;
+        --muted: #5d6c7c;
+        --line: rgba(11, 49, 84, 0.14);
+        --cpa: #0b6f7a;
+        position: fixed;
+        z-index: 10050;
+        display: flex;
+        flex-direction: column;
+        background: #f8fafd;
+        color: var(--ink);
+        border: 1px solid rgba(11, 49, 84, 0.22);
+        border-radius: 18px;
+        box-shadow:
+          0 18px 48px rgba(11, 49, 84, 0.34),
+          0 2px 8px rgba(11, 49, 84, 0.2);
+        overflow: hidden;
+        font-size: 15px;
+        line-height: 1.4;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        height: 66svh;
+        max-height: calc(100svh - 16px);
+      }
+      .cp.klein {
+        height: auto;
+      }
+      @media (min-width: 900px) {
+        .cp {
+          left: auto;
+          right: 18px;
+          bottom: 18px;
+          width: 440px;
+          height: 610px;
+          max-height: calc(100svh - 36px);
+        }
+        .cp.klein {
+          height: auto;
+        }
+      }
+      .cp button {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+        padding: 0;
+        text-align: left;
+      }
+      .cp svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .cp-kopf {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 10px;
+        background: linear-gradient(90deg, #a8dde0, #c8ebec 55%, #e0f3f0);
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .cp-kopf b {
+        font-size: 14px;
+        color: var(--navy);
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .cp-ort {
+        font-size: 11.5px;
+        border-radius: 99px;
+        padding: 2px 8px;
+        background: rgba(255, 255, 255, 0.8);
+        color: var(--navy);
+        border: 1px solid var(--line);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .cp-kopf .cp-r {
+        margin-left: auto;
+        display: flex;
+        gap: 5px;
+        flex: none;
+      }
+      .cp .cp-kb {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid var(--line);
+        color: var(--navy);
+        flex: none;
+      }
+      .cp .cp-kb[aria-pressed='true'] {
+        background: var(--navy);
+        color: #fff;
+      }
+      .cp-reihe {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 10px 0;
+        flex: none;
+      }
+      .cp-zwei {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        overflow: hidden;
+        background: #fff;
+        font-size: 12.5px;
+      }
+      .cp .cp-zwei button {
+        padding: 6px 10px;
+      }
+      .cp .cp-zwei button[aria-pressed='true'] {
+        background: var(--navy);
+        color: #fff;
+        font-weight: 600;
+      }
+      .cp .cp-zwei.maske button[aria-pressed='true'] {
+        background: #0b6f7a;
+      }
+      .cp .cp-pille {
+        font-size: 12.5px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 6px 10px;
+        background: #fff;
+        color: var(--navy);
+      }
+      .cp-modell {
+        font: inherit;
+        font-size: 12.5px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 5px 8px;
+        background: #fff;
+        color: var(--navy);
+        max-width: 170px;
+      }
+      .cp-gespraech {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .cp-gespraech > * {
+        flex: none;
+      }
+      /* Am Handy: Zahnrad in die zweite Reihe, Modellwahl hinter das Zahnrad – sonst bleibt für die Karte kein Platz. */
+      @media (max-width: 700px) {
+        .cp .nur-breit,
+        .cp-frage,
+        .cp-spur {
+          display: none;
+        }
+      }
+      @media (min-width: 701px) {
+        .cp .nur-schmal {
+          display: none;
+        }
+      }
+      .cp-frage {
+        align-self: flex-end;
+        max-width: 86%;
+        background: var(--navy);
+        color: #fff;
+        border-radius: 14px 14px 4px 14px;
+        padding: 7px 11px;
+        font-size: 14px;
+      }
+      .cp-spur {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .cp-antw {
+        align-self: flex-start;
+        max-width: 94%;
+        background: #eef4f9;
+        border-radius: 14px 14px 14px 4px;
+        padding: 8px 11px;
+        font-size: 14px;
+      }
+      .cp-karte {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--cpa);
+        border-radius: 12px;
+        padding: 9px 11px;
+        display: grid;
+        gap: 6px;
+      }
+      .cp-karte h4 {
+        margin: 0;
+        font-size: 11px;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--cpa);
+        font-weight: 700;
+      }
+      .cp-karte dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 0;
+        font-size: 13.5px;
+      }
+      .cp-karte dt {
+        color: var(--muted);
+      }
+      .cp-karte dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .cp-kn {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .cp .cp-k {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        border-radius: 99px;
+        padding: 6px 14px;
+        font-size: 13.5px;
+        font-weight: 600;
+        background: linear-gradient(180deg, #0b6f7a, #09595f);
+        color: #fff;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.3),
+          0 3px 10px rgba(11, 111, 122, 0.3);
+      }
+      .cp .cp-k.hell {
+        background: #fff;
+        color: var(--navy);
+        border: 1px solid var(--line);
+        box-shadow: none;
+        font-weight: 500;
+      }
+      .cp-wege {
+        display: flex;
+        gap: 6px;
+        padding: 0 10px 6px;
+        overflow: hidden;
+        flex: none;
+      }
+      .cp .cp-wege button {
+        flex: none;
+        font-size: 12.5px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 6px 11px;
+        background: #fff;
+        color: var(--navy);
+        white-space: nowrap;
+      }
+      .cp .cp-stand {
+        margin: 8px 10px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #eef4f9;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 7px 10px;
+        font-size: 13.5px;
+        min-width: 0;
+        flex: none;
+      }
+      .cp-stand span {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cp-eing {
+        display: flex;
+        gap: 7px;
+        align-items: flex-end;
+        padding: 8px 10px;
+        flex: none;
+      }
+      .cp-eing .feld {
+        flex: 1;
+        min-height: 42px;
+        border: 1px solid rgba(11, 49, 84, 0.28);
+        border-radius: 14px;
+        background: #fffdf0;
+        padding: 10px 12px;
+        color: #7b8794;
+        font-size: 15px;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cp .cp-eing .cp-m,
+      .cp .cp-eing .cp-s {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .cp .cp-eing .cp-m {
+        background: #fff;
+        border: 1px solid var(--line);
+        color: var(--navy);
+      }
+      .cp .cp-eing .cp-s {
+        background: linear-gradient(180deg, #0b6f7a, #09595f);
+        color: #fff;
+      }
+      .cp-fuss {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 0 12px 8px;
+        font-size: 11.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        flex: none;
+      }
+      code.cp-ph {
+        font: inherit;
+        background: #fff0a3;
+        color: #4a3a00;
+        border-radius: 5px;
+        padding: 0 5px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      (() => {
+        const z = new URLSearchParams(location.search).get('z');
+        const I = {
+          min: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+          norm: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+          voll: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
+          zu: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+          rad: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
+          auge: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+          mik: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+          send: '<svg viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>',
+        };
+
+        if (!z) {
+          const g = (zu, b, h, titel, text) =>
+            `<div class="geraet" style="--b:${b}px"><iframe src="?z=${zu}" width="${b}" height="${h}" title="${titel}"></iframe><span><b>${titel}</b> – ${text}</span></div>`;
+          document.body.innerHTML = `<div class="ueb">
+      <h1>Vorschau: „Mit KI arbeiten“ im Familienbüro – nichts davon ist gebaut</h1>
+      <section id="handy"><h2>Handy (360 breit)</h2><div class="reihe">
+        ${g('zu', 360, 780, 'Zu', 'nur der ✦-Knopf über dem Editor, mit dem Finger verschiebbar.')}
+        ${g('klein', 360, 780, 'Klein', 'nur die Eingabe mit Sprache; der Brief bleibt zu sehen.')}
+        ${g('normal', 360, 780, 'Normal', 'die Karte (Gespräch nach oben gerollt); eingefügt wird erst nach dem Tipp.')}
+      </div></section>
+      <section id="tablet"><h2>Tablet quer (1180 breit)</h2><div class="reihe">
+        ${g('text', 1180, 740, 'Schreibprogramm', 'das Fenster liegt vorn, lässt sich schieben und in der Größe ziehen.')}
+        ${g('tabelle', 1180, 740, 'Tabelle', 'derselbe Co-Pilot; die Karte nennt die Zelle.')}
+      </div></section></div>`;
+          return;
+        }
+
+        const tab = z === 'tabelle';
+        const datei = tab ? 'Nebenkosten 2026.xlsx' : 'Brief an die Hausverwaltung.docx';
+        const blatt = tab
+          ? `<table class="gitter"><tr><th></th><th>A</th><th>B</th><th>C</th></tr>
+        <tr><th>1</th><td><b>Posten</b></td><td class="z"><b>Betrag</b></td><td></td></tr>
+        <tr><th>2</th><td>Heizung</td><td class="z">612,40 €</td><td></td></tr>
+        <tr><th>3</th><td>Wasser</td><td class="z">238,15 €</td><td></td></tr>
+        <tr><th>4</th><td>Müll</td><td class="z">144,00 €</td><td></td></tr>
+        <tr><th>5</th><td>Hausstrom</td><td class="z">58,90 €</td><td></td></tr>
+        <tr><th>6</th><td>Versicherung</td><td class="z">197,30 €</td><td></td></tr>
+        <tr><th>7</th><td><b>Summe</b></td><td class="z wahl"></td><td></td></tr>
+        <tr><th>8</th><td></td><td></td><td></td></tr><tr><th>9</th><td></td><td></td><td></td></tr></table>`
+          : `<div class="blatt"><p>Erika Beispiel<br>Musterweg 12<br>12345 Beispielstadt</p>
+        <p>Hausverwaltung Muster GmbH<br>Beispielallee 4<br>12345 Beispielstadt</p>
+        <p><b>Nebenkostenabrechnung 2025 – Bitte um Prüfung</b></p><p>Sehr geehrte Damen und Herren,</p>
+        <p class="mark">ich habe Ihre Abrechnung bekommen und muss sagen, dass ich mich sehr geärgert habe, weil die Heizkosten schon wieder viel höher sind als letztes Jahr und mir das keiner erklärt hat, obwohl ich schon zweimal angerufen habe.</p>
+        <p>Bitte schicken Sie mir die Ablesewerte und die Belege zu den Heizkosten.</p><p>Mit freundlichen Grüßen<br>Erika Beispiel</p></div>`;
+        const editor = `<div class="ed${tab ? ' tab' : ''}">
+    <div class="ed-kopf"><span class="zeichen">${tab ? 'T' : 'S'}</span><span class="name">${datei}</span>
+      <span class="rund">${I.mik}</span><span class="rund">DE</span><span class="rund farbe"></span></div>
+    <div class="ed-reiter"><span>Datei</span><span class="an">Startseite</span><span>Einfügen</span><span>Layout</span><span>${tab ? 'Formel' : 'Verweise'}</span><span>Ansicht</span></div>
+    <div class="ed-leiste"><i></i><i></i><i class="br"></i><i></i><i></i><i></i><i class="br"></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="ed-blatt">${blatt}</div>
+    <div class="ed-fuss"><span>${tab ? 'Tabelle1' : 'Seite 1 von 1'}</span><span>100 %</span></div></div>`;
+
+        const kopf = (
+          g,
+        ) => `<div class="cp-kopf"><b>✦ Mit KI arbeiten</b><span class="cp-ort">${datei}</span><span class="cp-r">
+    <button class="cp-kb" aria-pressed="${g === 'klein'}">${I.min}</button><button class="cp-kb" aria-pressed="${g === 'normal'}">${I.norm}</button>
+    <button class="cp-kb" aria-pressed="false">${I.voll}</button><button class="cp-kb">${I.zu}</button></span></div>`;
+        const eing = `<div class="cp-eing"><div class="feld">Frag oder sag, was zu tun ist …</div><button class="cp-m">${I.mik}</button><button class="cp-s">${I.send}</button></div>`;
+        const reihen = `<div class="cp-reihe"><div class="cp-zwei"><button aria-pressed="false">Kopieren und einfügen</button><button aria-pressed="true">✦ Direkt mit Claude</button></div><button class="cp-kb nur-breit">${I.rad}</button></div>
+    <div class="cp-reihe"><div class="cp-zwei maske"><button aria-pressed="true"><span class="nur-breit">durch die </span>Maske</button><button aria-pressed="false">offen</button></div>
+    <button class="cp-pille">Wer ist wer?</button><button class="cp-kb">${I.auge}</button><button class="cp-kb nur-schmal">${I.rad}</button><select class="cp-modell nur-breit"><option>Haiku · schnell</option></select></div>`;
+        const fuss = `<div class="cp-fuss"><span>Dieser Auftrag: 0,004 €</span><span>heute: 0,03 €</span><span>Grenze: 0,25 €</span></div>`;
+
+        let fenster = '';
+        if (z === 'zu') fenster = `<button class="cp-stern">✦</button>`;
+        else if (z === 'klein')
+          fenster = `<div class="cp klein">${kopf('klein')}<button class="cp-stand"><span>Bereit.</span>›</button>${eing}</div>`;
+        else if (tab)
+          fenster = `<div class="cp">${kopf('normal')}${reihen}<div class="cp-gespraech">
+      <div class="cp-frage">Rechne mir die Summe aus.</div>
+      <div class="cp-spur">Gelesen: A1 bis B7 · durch die Maske</div>
+      <div class="cp-antw">Die fünf Beträge ergeben 1.250,75 €. In B7 fehlt die Formel.</div>
+      <div class="cp-karte"><h4>Vorschlag für die Tabelle</h4><dl><dt>Zelle</dt><dd>B7</dd><dt>Eintrag</dt><dd>=SUMME(B2:B6)</dd></dl>
+        <div class="cp-kn"><button class="cp-k">Eintragen</button><button class="cp-k hell">Verwerfen</button></div></div></div>
+      <div class="cp-wege"><button>Summe</button><button>Erklär die Formel</button><button>Sortieren nach Betrag</button></div>${eing}${fuss}</div>`;
+        else
+          fenster = `<div class="cp">${kopf('normal')}${reihen}<div class="cp-gespraech">
+      <div class="cp-frage">Mach den markierten Absatz höflicher und kürzer.</div>
+      <div class="cp-spur">Gelesen: markierter Absatz · durch die Maske · <code class="cp-ph">Person 1</code></div>
+      <div class="cp-karte"><h4>Textvorschlag</h4><dl><dt>Stelle</dt><dd>markierter Absatz</dd><dt>Neu</dt><dd>vielen Dank für Ihre Abrechnung. Die Heizkosten liegen deutlich über denen des Vorjahres. Bitte erläutern Sie mir, wie der Betrag zustande kommt.</dd></dl>
+        <div class="cp-kn"><button class="cp-k">Markierung ersetzen</button><button class="cp-k hell">Darunter einfügen</button><button class="cp-k hell">Verwerfen</button></div></div></div>
+      <div class="cp-wege"><button>Kürzer</button><button>Höflicher</button><button>Rechtschreibung prüfen</button><button>Zusammenfassen</button></div>${eing}${fuss}</div>`;
+        document.body.innerHTML = editor + fenster;
+      })();
+    </script>
+  </body>
+</html>
