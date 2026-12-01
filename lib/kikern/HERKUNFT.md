@@ -22,7 +22,7 @@ Familienakte geholt, wenn dort PR #279 (enge Maske F1, Funde 1–3) angekommen i
 ## Was gegenüber dem Ausgangsstand geändert ist
 
 - **`kosten.ts`, `anbieter.ts`:** unverändert bis auf den Kopf.
-- **`schluessel.ts`:** eigenes Ablage-Format `familyprojekt-ki-ablage-familienbuero`. Ein Eintrag gilt für Schreiben, Tabellen
+- **`schluessel.ts`:** eigenes Ablage-Format `familyprojekt-ki-ablage-familienbuero`. Die Prüfung des Anfangs „sk-ant-“ steht als `startsWith` (Lint-Regel dieses Repos; gleiches Verhalten). Ein Eintrag gilt für Schreiben, Tabellen
   und Folien (Klaus 01.12.2026: „einmal eingeben“).
 - **`werkzeuge.ts`:** die Liste des Familienbüros – 5 lesende (`dokument_lesen`, `markierung_lesen`, `bereich_lesen`, `zaehlen`,
   `suchen`) und 5 Vorschläge (`text_vorschlagen`, `zellen_vorschlagen`, `hervorheben_vorschlagen`, `kommentar_vorschlagen`,

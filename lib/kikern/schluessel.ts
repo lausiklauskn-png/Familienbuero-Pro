@@ -33,7 +33,7 @@ export function schluesselForm(roh: string): { ok: true; wert: string } | { ok: 
       ok: false,
       grund: 'Im Schlüssel stehen Leerzeichen oder Zeilenumbrüche. Bitte nur den Schlüssel einfügen.',
     };
-  if (!/^sk-ant-/.test(s)) return { ok: false, grund: 'Ein Schlüssel von Anthropic beginnt mit „sk-ant-“.' };
+  if (!s.startsWith('sk-ant-')) return { ok: false, grund: 'Ein Schlüssel von Anthropic beginnt mit „sk-ant-“.' };
   if (s.length < 40 || s.length > 400)
     return { ok: false, grund: 'Die Länge passt nicht zu einem Schlüssel von Anthropic.' };
   if (!/^[A-Za-z0-9_-]+$/.test(s))
