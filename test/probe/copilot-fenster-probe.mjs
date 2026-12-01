@@ -48,15 +48,6 @@ const BOTE = `export function boteFuer(anbieter, schluessel) {
     const a = (window.__antworten || []).shift(); if (!a) throw new Error('keine Antwort gestellt'); return a; } };
 }`;
 const PRUEFLISTE = 'window.PrueferMail = { pruefeMail: () => ({ stellen: [] }) };';
-const antwort = (content, stop = 'end_turn') => ({
-  id: 'm',
-  type: 'message',
-  role: 'assistant',
-  model: 'claude-opus-5-5',
-  content,
-  stop_reason: stop,
-  usage: { input_tokens: 1200, output_tokens: 80 },
-});
 
 async function oeffnen(ctx, art = 'docx', locale = 'de') {
   const p = await ctx.newPage();
