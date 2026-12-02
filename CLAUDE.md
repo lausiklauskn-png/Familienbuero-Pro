@@ -160,7 +160,7 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
 
 **Veröffentlicht 02.12.2026** (Klaus: „APK und Windows-App online stellen“): Web-App über Pages (PR #41), Android `android-v0.1.7` (signiert,
 Update-Server mit Feed – das Fähnchen meldet sich bei installierter 0.1.6), Windows `windows-v0.1.7` – **nicht erneut ausgeben; nächste Fassung 0.1.8.**
-Private Brain Pro hat dieselbe Spracheingabe in derselben Sitzung bekommen (dort PR #188, nicht veröffentlicht).
+Private Brain Pro hat dieselbe Spracheingabe bekommen (dort PR #186 einer anderen Sitzung, nach dieser Bauanleitung mit Pin; nicht veröffentlicht).
 
 Klaus nach dem Tablet-Test: das Diktat der Tastatur „ging wirklich sehr gut … kein Fenster … längere Pausen“. Dritte Wahl neben Google und
 Whisper, unter Windows keine Windows-Spracheingabe; Mikrofon wählbar (Bluetooth über den Hub).

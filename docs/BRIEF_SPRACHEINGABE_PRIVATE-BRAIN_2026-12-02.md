@@ -10,8 +10,8 @@ Bauanleitung mit Pins: `Familienbuero-Pro/docs/BAUANLEITUNG_SPRACHEINGABE.md`. A
 
 ## Stand (02.12.2026, gleiche Sitzung)
 
-**Private Brain Pro ist gebaut** (Klaus: „mach bitte gleich die Änderungen selber“): PR #188 dort – Wahl „Android“, ein Mikrofon oben im
-Mail-Schreiben, „Spracherkennung und Mikrofon“ im Co-Piloten, Plugin mit Pin, Probe `test-android-diktat` 30. Offen dort: Windows nutzt
+**Private Brain Pro ist gebaut** (Klaus: „mach bitte gleich die Änderungen selber“): PR #186 dort (eine andere Sitzung, nach dieser Bauanleitung) – Wahl „Android“, ein Mikrofon oben im
+Mail-Schreiben, „Spracherkennung und Mikrofon“ im Co-Piloten, Plugin mit Pin, Probe `test-android-diktat` 28. Offen dort: Windows nutzt
 weiter SAPI (Klaus' Entscheidung), Version nicht erhöht und nicht veröffentlicht. **Offen bleibt:** die Private Akte (Klon nachziehen, Abfrage
 `android.speech.RecognitionService` im Manifest der Akte ergänzen) und der Co-Pilot-Umbau nach dem Bild des Familienbüros.
 
