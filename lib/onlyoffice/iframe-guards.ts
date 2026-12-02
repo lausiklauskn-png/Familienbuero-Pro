@@ -1,4 +1,5 @@
 import { installOpenFailureGuard } from './open-failure';
+import { sperreUebersetzung } from './guards/nicht-uebersetzen';
 import { injectLocalChromeCss } from './guards/chrome';
 import { shadowSharedWorker } from './guards/shared-worker';
 import { installFetchFontsGuard } from './guards/fetch-fonts';
@@ -46,6 +47,7 @@ export function prepareEditorIframe(): boolean {
 
       installOpenFailureGuard(win);
       injectLocalChromeCss(doc);
+      sperreUebersetzung(doc, document.documentElement.getAttribute('lang') || '');
       const assistantFocusGuarded = installAssistantFocusGuard(win);
 
       const sharedWorkerShadowed = shadowSharedWorker(win);
