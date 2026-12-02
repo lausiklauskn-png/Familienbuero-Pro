@@ -18,7 +18,28 @@ Geschrieben 02.12.2026 am Ende der Co-Pilot-Sitzung. Ausgegeben ist **0.1.6** (W
 - Das Bild der Karte ist an Familienbüro @ `145b7e6` gepinnt (`assets/spezial/HERKUNFT.json`, SHA-256 `27fea4e2…`); das heutige
   `windows/src-tauri/icons/icon.png` hat einen anderen Hash (`1a672412…`). Ob das neue Zeichen hinein soll, entscheidet Klaus.
 
-## Aufgaben, der Reihe nach
+## Klaus' Antworten (02.12.2026) und was davon schon erledigt ist
+
+Klaus: _„Zu 1 ja. Text und Bild auffrischen. Drei mache ich später. Vier mache ich auch später. Weitere KI-Anbieter einfügen. Das ist in
+Ordnung. Auch 6 ist in Ordnung. Ja. 7 auch, soll geprüft werden von der Privaten Akte."_
+
+1. ✅ **Familienbüro im Regal beider Märkte** – erledigt 02.12.: PWA Toolpoint #207 (Cache v126), family-project #410 (Cache v190),
+   Kennung `eigen-familienbuero`, Büro, Sichttest ausstehend. Dazu Familienbüro #38: `sw-register.js` steht jetzt als erstes Skript mit
+   Adresse, sonst hätte der Prüfer der Märkte (`MAX_SKRIPTE = 4`) die App für nicht installierbar gehalten. Messwerte kommen nachts.
+2. ✅ **Spezial-Karte** – Text in beiden Märkten neu. **Das Bild blieb:** es ist schon das heutige Zeichen, nur auf 128 px verkleinert
+   wie alle Spezial-Bilder; der „andere Hash“ oben kam allein vom Verkleinern (Fehlschluss dieser Sitzung).
+3. **APK-Test 0.1.6** – macht Klaus später. Rückmeldungen gehen dann vor allem anderen.
+4. **Ungeprüftes** (echte Anfrage, Windows, Mikrofon) – macht Klaus später.
+5. **Weitere KI-Anbieter: Ja** – jetzt bauen (siehe unten, Aufgabe 5). Reihenfolge der Anbieter hat Klaus nicht genannt: vorschlagen
+   und fragen, bevor gebaut wird.
+6. **Pro-Tresor, „Meine Angaben“ teilen: Ja** – bauen nach `docs/plans/PLAN_PRO-TRESOR.md`.
+7. ✅ **An die Private Akte übergeben** – Prüfauftrag dort auf `main` (PR #145): `docs/BRIEF_PRUEFAUFTRAG_2026-12-02_ZEILEN-VOR-DER-MASKE.md`.
+   Der Auszug ist dort schon behoben; offen sind Notiz, Notizenliste und Termine in `src/ki.ts`. Nicht hier bauen.
+
+⚠ Nebenbefund in family-project (nicht von hier): `smoke_knoepfe`, `smoke_start`, `smoke_uebersetzung` sind auf `main` rot, weil
+↻, Thema und Sprache seit dem ☰-Kopf-Menü im Menü liegen und die Proben es nicht öffnen (dort in der `CLAUDE.md` benannt).
+
+## Aufgaben, wie sie ursprünglich standen
 
 1. **Familienbüro als Web-App in beide Regale** (wie Private Akte und Familienakte am 26.11., siehe `CLAUDE.md` in PWA-Toolpoint,
    Abschnitt „Meine Familienakte und Private Akte im Regal“): je eine Karte `eigen-familienbuero` am Ende von
@@ -46,8 +67,10 @@ Geschrieben 02.12.2026 am Ende der Co-Pilot-Sitzung. Ausgegeben ist **0.1.6** (W
 ## Startauftrag
 
 ```
-Repo Familienbuero-Pro. Lies CLAUDE.md und docs/BRIEF_SITZUNG_2026-12-03_OFFENE-PUNKTE.md.
-Frag Klaus zuerst: Familienbüro als freie Web-App in beide Regale (PWA Toolpoint, family-project)? Neues Zeichen für die
-Spezial-Karte? Dann die Aufgaben der Reihe nach; Rückmeldungen aus seinem APK-Test gehen vor.
-0.1.6 ist ausgegeben – nächste Fassung 0.1.7. Keine Daten und kein Schlüssel in ein Repo. Proben mit erfundenen Daten.
+Repo Familienbuero-Pro. Lies CLAUDE.md und docs/BRIEF_SITZUNG_2026-12-03_OFFENE-PUNKTE.md (Abschnitt „Klaus' Antworten“).
+Hat Klaus Rückmeldungen aus dem APK-Test? Die gehen vor (Fassung 0.1.7).
+Sonst: weitere KI-Anbieter (Aufgabe 5) – erst Reihenfolge vorschlagen und fragen, dann je Anbieter ein Bote in lib/copilot/bote.ts
+hinter lib/kikern/anbieter.ts, Maske und Prüfliste unverändert davor, Proben mit gestellter Antwort und erfundenen Daten.
+Danach Pro-Tresor „Meine Angaben“ (Aufgabe 6) nach docs/plans/PLAN_PRO-TRESOR.md.
+0.1.6 ist ausgegeben – nächste Fassung 0.1.7. Keine Daten und kein Schlüssel in ein Repo.
 ```
