@@ -317,7 +317,35 @@ export function vorschlagPruefen(v: Vorschlag): VorschlagUrteil {
 
 /** Führt einen bestätigten Vorschlag aus – die einzige Stelle, an der der Co-Pilot das Dokument ändert. Gibt den Satz
  *  zurück, der danach an der Karte steht. Wirft mit einem Satz für die Person, wenn es nicht (mehr) geht. */
+/** Die Bausteine der Vorlage melden auf Englisch; die Karte spricht Deutsch (Klaus 02.12.2026, Bild: „The change could not be
+ *  verified …“ unter einem deutschen Fenster). */
+const DEUTSCH: Array<[RegExp, string]> = [
+  [
+    /could not be verified/i,
+    'Das ließ sich nicht sicher einfügen. Bitte im Dokument nachsehen; „Rückgängig“ im Editor nimmt es zurück, falls etwas hineingekommen ist.',
+  ],
+  [/expired/i, 'Das Dokument hat sich inzwischen geändert. Bitte den Auftrag noch einmal stellen.'],
+  [/still loading/i, 'Der Editor lädt noch. Bitte gleich noch einmal tippen.'],
+  [/read-only/i, 'Das Dokument ist nur zum Lesen geöffnet.'],
+  [/timed out/i, 'Der Editor hat nicht rechtzeitig geantwortet. Bitte im Dokument nachsehen und noch einmal tippen.'],
+  [/paste API is unavailable|requires a Word document/i, 'Das geht in diesem Editor gerade nicht.'],
+  [/No text selection/i, 'Es ist nichts markiert.'],
+];
+export function aufDeutsch(e: unknown): Error {
+  const m = e instanceof Error ? e.message : String(e);
+  const t = DEUTSCH.find(([r]) => r.test(m));
+  return t ? new Error(t[1]) : e instanceof Error ? e : new Error(m);
+}
+
 export async function anwenden(v: Vorschlag, signal?: AbortSignal): Promise<string> {
+  try {
+    return await anwendenRoh(v, signal);
+  } catch (e) {
+    throw aufDeutsch(e);
+  }
+}
+
+async function anwendenRoh(v: Vorschlag, signal?: AbortSignal): Promise<string> {
   const urteil = vorschlagPruefen(v);
   if (!urteil.ok) throw new Error(urteil.grund);
   if (v.art === 'text') {
