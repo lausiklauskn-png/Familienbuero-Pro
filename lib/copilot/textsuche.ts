@@ -77,7 +77,21 @@ export function zaehlungText(z: Zaehlung, suche: string, art: SuchArt): string {
 
 export type Fundstelle = { ort: string; ausschnitt: string };
 export const FUNDSTELLEN_MAX = 12,
-  UMGEBUNG = 90;
+  UMGEBUNG = 90,
+  ZEILE_GANZ = 400;
+/** Wo der Ausschnitt um eine Fundstelle beginnt und endet. Liegt der Anfang der Zeile nah genug, beginnt er dort (und nie
+ *  mitten in ihr): Regeln der Maske greifen am Zeilenanfang („An Mara Testfeld, …“ – Fund 2/3 der Familienakte). Ein
+ *  Ausschnitt, der „… Mara Testfeld“ begänne, nähme der Regel ihr „An“. */
+export function ausschnittGrenzen(text: string, start: number, laenge: number): { von: number; bis: number } {
+  const zeileAnfang = text.lastIndexOf('\n', start - 1) + 1;
+  const zeileEnde = (() => {
+    const e = text.indexOf('\n', start + laenge);
+    return e < 0 ? text.length : e;
+  })();
+  const von = start - zeileAnfang <= ZEILE_GANZ ? zeileAnfang : start - UMGEBUNG;
+  const bis = zeileEnde - (start + laenge) <= ZEILE_GANZ ? zeileEnde : start + laenge + UMGEBUNG;
+  return { von, bis };
+}
 /** Die ersten Fundstellen mit etwas Umgebung. Der Ausschnitt behält seine Zeilen (die Maske liest am Zeilenanfang). */
 export function fundstellen(
   teile: Teil[],
@@ -91,11 +105,11 @@ export function fundstellen(
     for (const f of treffer(t.text, suche, art)) {
       gesamt++;
       if (stellen.length >= max) continue;
-      const von = Math.max(0, f.start - UMGEBUNG),
-        bis = Math.min(t.text.length, f.start + f.laenge + UMGEBUNG);
+      const { von, bis } = ausschnittGrenzen(t.text, f.start, f.laenge);
+      const mitte = t.text.slice(von, bis).trim();
       stellen.push({
         ort: t.ort,
-        ausschnitt: `${von > 0 ? '… ' : ''}${t.text.slice(von, bis).trim()}${bis < t.text.length ? ' …' : ''}`,
+        ausschnitt: `${von > 0 && t.text[von - 1] !== '\n' ? '… ' : ''}${mitte}${bis < t.text.length && t.text[bis] !== '\n' ? ' …' : ''}`,
       });
     }
   }
@@ -116,5 +130,6 @@ export function kuerzen(teile: Teil[], max: number): { teile: Teil[]; fehlen: nu
   return { teile: aus, fehlen: teile.length - aus.length };
 }
 
-/** Teile als Text: je Teil eine Zeile „Ort: Text“. Mehrzeilige Teile behalten ihre Zeilen. */
-export const teileText = (teile: Teil[]) => teile.map((t) => `${t.ort}: ${t.text}`).join('\n');
+/** Teile als Text: der Ort auf einer eigenen Zeile, darunter der Text mit seinen Zeilen. Nie „Ort: Text“ in einer Zeile –
+ *  sonst stünde vor „An Mara Testfeld“ der Ort, und die Regel der Maske für die Empfängerzeile griffe nicht. */
+export const teileText = (teile: Teil[]) => teile.map((t) => `[${t.ort}]\n${t.text}`).join('\n');

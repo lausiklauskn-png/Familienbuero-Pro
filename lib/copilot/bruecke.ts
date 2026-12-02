@@ -604,7 +604,7 @@ export function bruecke(u: Umgebung) {
         let markiert = '';
         try {
           const m = u.dokument.markierung();
-          markiert = m.teile.map((t) => (m.programm === 'tabelle' ? `${t.ort}: ${t.text}` : t.text)).join('\n');
+          markiert = m.teile.map((t) => (m.programm === 'tabelle' ? `[${t.ort}]\n${t.text}` : t.text)).join('\n');
         } catch {
           markiert = '';
         }

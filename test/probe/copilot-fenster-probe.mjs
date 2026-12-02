@@ -69,6 +69,9 @@ const netz = [];
 try {
   // ── 1. Ohne Maske: Knopf, Schlüssel, Sperre ──
   let ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
+  await ctx.route(/\/lib\/copilot\/maske-anschluss\.ts/, (r) =>
+    r.fulfill({ contentType: 'text/javascript', body: 'export async function maskeLaden() { return null; }' }),
+  );
   ctx.on('request', (r) => {
     if (/anthropic\.com/.test(r.url())) netz.push(r.url());
   });

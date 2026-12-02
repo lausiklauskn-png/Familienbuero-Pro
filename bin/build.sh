@@ -96,6 +96,9 @@ if [ -f "familienbuero/workflow-pdf/index.html" ]; then
     cp "familienbuero/wfpdf/fb-wfpdf-bruecke.js" "familienbuero/wfpdf/fb-wfpdf-thema.css" "$DIST_DIR/"
 fi
 
+# Familienbüro Pro: Maske der Familienakte mit Pin -- nur über bin/maske-nachziehen.mjs.
+node bin/maske-nachziehen.mjs --pruefen
+
 # Familienbüro Pro: gepinnter Sprachkern (Whisper, gemeinsame Ablage) -- nur über bin/sprachkern-nachziehen.mjs.
 node bin/sprachkern-nachziehen.mjs --pruefen
 

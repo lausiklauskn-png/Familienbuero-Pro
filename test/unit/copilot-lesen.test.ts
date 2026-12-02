@@ -72,7 +72,7 @@ describe('Zählen und Suchen auf dem Gerät', () => {
     const k = kuerzen(viele, 350);
     expect(k.teile).toHaveLength(3);
     expect(k.fehlen).toBe(7);
-    expect(teileText(k.teile).split('\n')).toHaveLength(3);
+    expect(teileText(k.teile).split('\n')).toHaveLength(6);
     // Ein einzelner sehr langer Teil bleibt ganz – nichts wird mitten im Text still abgeschnitten.
     expect(kuerzen([{ ort: 'Absatz 1', text: 'y'.repeat(1000) }], 100)).toEqual({
       teile: [{ ort: 'Absatz 1', text: 'y'.repeat(1000) }],
@@ -97,7 +97,7 @@ describe('Lesende Werkzeuge auf dem offenen Dokument', () => {
     expect(r.gesperrt).toEqual([]);
     expect(r.stuecke).toHaveLength(1);
     expect(r.stuecke[0]).toMatchObject({ kennung: 'DOK', art: 'dokument', titel: 'Brief.docx' });
-    expect(r.stuecke[0].text).toContain('Absatz 2: An Mara Testfeld, Lindenweg 12\nmuss die Abrechnung gehen.');
+    expect(r.stuecke[0].text).toContain('[Absatz 2]\nAn Mara Testfeld, Lindenweg 12\nmuss die Abrechnung gehen.');
   });
 
   it('sagt bei einem langen Dokument, wie viel fehlt', async () => {
@@ -130,7 +130,7 @@ describe('Lesende Werkzeuge auf dem offenen Dokument', () => {
     });
     expect((await a.bereich_lesen({ bereich: 'B7' }, lage)).stuecke[0]).toMatchObject({
       kennung: 'B:B7',
-      text: 'B7: 850,55 (Formel =SUMME(B2:B6))',
+      text: '[B7]\n850,55 (Formel =SUMME(B2:B6))',
     });
     expect((await a.zaehlen({ suche: 'Miete', art: 'wort' }, lage)).stuecke[0].text).toBe(
       '„Miete“ als ganzes Wort: 2 Stellen an 1 Ort.',
