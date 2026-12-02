@@ -57,6 +57,15 @@ import {
   type Stand,
 } from './erkennung';
 import { googleHoeren, googleMoeglich, sprachfensterEinrichten } from './google';
+import { androidDiktat, androidHoeren, androidMoeglich } from './android-diktat';
+import {
+  androidMikrofon,
+  mikrofone,
+  mikrofonSichern,
+  mikrofonVorschalten,
+  mikrofonWahl,
+  type Mikrofon,
+} from './mikrofon';
 
 const MODELL: Record<Stufe, string> = {
   klein: 'Whisper base',
@@ -92,7 +101,15 @@ export interface Seite {
 /** Baut die Seite in `wurzel`. Zurück (für Proben): zeichne, stand. */
 export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): Promise<Seite> {
   sprachfensterEinrichten();
+  mikrofonVorschalten();
   let s = await standLesen();
+  /** Mikrofone dieses Geräts (Klaus 02.12.2026); neu gelesen, wenn eines dazukommt oder geht. */
+  let mikros: Mikrofon[] = await mikrofone(window, ui() === 'de');
+  const mikrosNeu = async (): Promise<void> => {
+    mikros = await mikrofone(window, ui() === 'de');
+    zeichne();
+  };
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => void mikrosNeu());
   let laedt: { stufe: string; anteil: number } | null = null;
   const T = {
     offen: false,
@@ -158,8 +175,24 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     const k = sp.split('-')[0];
     const weg = wegFuer(sp, w, s.da[w.stufe]);
     const wahlHtml = `<div class="chips" role="radiogroup" aria-label="${esc(L('Spracherkennung', 'Speech recognition'))}">
-      <button class="chip" role="radio" aria-checked="${w.weg !== 'geraet'}" data-a="weg" data-weg="google">Google</button>
+      <button class="chip" role="radio" aria-checked="${w.weg === 'google' || (w.weg === 'android' && !androidMoeglich())}" data-a="weg" data-weg="google">Google</button>${
+        androidMoeglich()
+          ? `<button class="chip" role="radio" aria-checked="${w.weg === 'android'}" data-a="weg" data-weg="android">Android</button>`
+          : ''
+      }
       <button class="chip" role="radio" aria-checked="${w.weg === 'geraet'}" data-a="weg" data-weg="geraet" ${irgendeine() ? '' : 'disabled'}>${esc(L('Auf dem Gerät', 'On the device'))}</button></div>`;
+    const gewaehlt = mikrofonWahl();
+    const mikroHtml = mikros.length
+      ? `<div class="zeile"><span>${esc(L('Mikrofon', 'Microphone'))}${
+          w.weg === 'google' || (w.weg === 'android' && !androidMoeglich())
+            ? `<small>${esc(L('Google hört das Mikrofon des Geräts', 'Google uses the device microphone'))}</small>`
+            : ''
+        }</span><span class="knoepfe"><select id="mikrofon" aria-label="${esc(L('Mikrofon', 'Microphone'))}"><option value="">${esc(
+          L('Mikrofon des Geräts', 'Device microphone'),
+        )}</option>${mikros
+          .map((m) => `<option value="${esc(m.id)}" ${m.id === gewaehlt ? 'selected' : ''}>${esc(m.name)}</option>`)
+          .join('')}</select></span></div>`
+      : '';
     const ablage = !s.nativ
       ? ''
       : `<div class="zeile ablage"><span>${esc(L('Ablage', 'Storage place'))}<small>${
@@ -207,7 +240,7 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       'Welche Erkennung schreibt, was du ins Mikrofon im Editor sprichst. Google: Der Ton geht zur Erkennung an Google, das braucht Netz. Auf dem Gerät: Ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen. In den Arbeitsspeicher kommt es nur, wenn du sprichst. Whisper rechnet nach dem Sprechen, das dauert je nach Gerät einige Sekunden. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.',
       'Which recognition writes what you say into the microphone in the editor. Google: the audio goes to Google and needs a network. On the device: a Whisper model computes on this device, without a network. It is loaded once and only goes into memory while you speak. Whisper computes after you speak; depending on the device this takes a few seconds. Silence is not sent to the model, because Whisper would otherwise invent sentences.',
     );
-    return `<section class="karte" id="spracherkennung"><h2>${esc(L('Spracherkennung', 'Speech recognition'))}${infoKnopf('gruppe')}</h2>${infoText('gruppe', hilfe)}${wahlHtml}${STUFEN_FOLGE.map(stufeZeile).join('')}${ablage}${spracheHtml}${geraet}${test}${T.offen ? testfeld() : ''}</section>`;
+    return `<section class="karte" id="spracherkennung"><h2>${esc(L('Spracherkennung', 'Speech recognition'))}${infoKnopf('gruppe')}</h2>${infoText('gruppe', hilfe)}${wahlHtml}${STUFEN_FOLGE.map(stufeZeile).join('')}${ablage}${spracheHtml}${mikroHtml}${geraet}${test}${T.offen ? testfeld() : ''}</section>`;
   }
 
   const tSatz = (): string => (T.eigen != null ? T.eigen : probesatz(T.sprache, T.nr, 'kueche'));
@@ -219,23 +252,27 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       zahlen.push(
         `${esc(L('Kerne', 'Cores'))} ${z.kerne}${z.kerne === 1 ? ' · ' + esc(L('mehr lässt das Gerät nicht zu', 'the device allows no more')) : ''}`,
       );
-    if (z.weg !== 'google' && s.platz[z.weg as Stufe])
+    if (z.weg !== 'google' && z.weg !== 'android' && s.platz[z.weg as Stufe])
       zahlen.push(`${esc(L('Platz', 'Storage'))} ${mb(s.platz[z.weg as Stufe])} MB`);
     const nehmen = z.text
-      ? `<button class="knopf hell" data-a="test-nehmen" data-weg="${z.weg}">${esc(z.weg === 'google' ? L('Google nehmen', 'Use Google') : L('Diese Stufe nehmen', 'Use this level'))}</button>`
+      ? `<button class="knopf hell" data-a="test-nehmen" data-weg="${z.weg}">${esc(z.weg === 'google' ? L('Google nehmen', 'Use Google') : z.weg === 'android' ? L('Android nehmen', 'Use Android') : L('Diese Stufe nehmen', 'Use this level'))}</button>`
       : '';
     return `<div class="erg" data-weg="${z.weg}"><b>${esc(name)}</b><p dir="auto">${z.text != null ? esc(z.text || '—') : esc(z.hinweis || '')}</p><div class="zahlen">${zahlen.join('<span aria-hidden="true">·</span>')}</div>${nehmen}</div>`;
   }
   function testfeld(): string {
     const geladen = STUFEN_FOLGE.filter((x) => s.da[x]);
-    const ergebnisse = T.zeilen.map((z) => karte(z, z.weg === 'google' ? 'Google' : stufenName(z.weg, ui()))).join('');
+    const ergebnisse = T.zeilen
+      .map((z) => karte(z, z.weg === 'google' ? 'Google' : z.weg === 'android' ? 'Android' : stufenName(z.weg, ui())))
+      .join('');
     const los = T.laeuft
-      ? `<button class="knopf" disabled>🎙 ${esc(T.laeuft === 'google' ? L('Google hört zu …', 'Google is listening …') : T.laeuft === 'hoert' ? L('Whisper hört zu …', 'Whisper is listening …') : L('Erkennt …', 'Recognising …'))}</button>${
-          T.laeuft === 'google' || T.laeuft === 'hoert'
+      ? `<button class="knopf" disabled>🎙 ${esc(T.laeuft === 'google' ? L('Google hört zu …', 'Google is listening …') : T.laeuft === 'android' ? L('Android hört zu …', 'Android is listening …') : T.laeuft === 'hoert' ? L('Whisper hört zu …', 'Whisper is listening …') : L('Erkennt …', 'Recognising …'))}</button>${
+          T.laeuft === 'google' || T.laeuft === 'android' || T.laeuft === 'hoert'
             ? `<button class="knopf hell" data-a="test-stopp">${esc(L('Fertig', 'Done'))}</button>`
             : ''
         }`
-      : `<button class="knopf" data-a="test-los" data-weg="google" ${googleMoeglich() ? '' : 'disabled'}>🎙 Google</button><button class="knopf" data-a="test-los" data-weg="geraet" ${geladen.length ? '' : 'disabled'}>🎙 Whisper</button>`;
+      : `<button class="knopf" data-a="test-los" data-weg="google" ${googleMoeglich() ? '' : 'disabled'}>🎙 Google</button>${
+          androidMoeglich() ? '<button class="knopf" data-a="test-los" data-weg="android">🎙 Android</button>' : ''
+        }<button class="knopf" data-a="test-los" data-weg="geraet" ${geladen.length ? '' : 'disabled'}>🎙 Whisper</button>`;
     return `<div id="test">
       <div class="los"><select id="test-sprache" aria-label="${esc(L('Sprache des Satzes', 'Language of the sentence'))}">${DIKTAT_SPRACHEN.map(
         ([c, , n]) => `<option value="${c}" ${c === T.sprache ? 'selected' : ''}>${esc(n)}</option>`,
@@ -285,12 +322,15 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       melde(L('Bitte zuerst einen Satz eintragen.', 'Please enter a sentence first.'));
       return;
     }
-    if (w === 'google') {
-      T.laeuft = 'google';
+    if (w === 'google' || w === 'android') {
+      T.laeuft = w;
       const teile: string[] = [];
       gooStopp = 0;
       const ende = new Promise<string | undefined>((gut) => {
-        goo = googleHoeren(T.sprache, { beiText: (t) => teile.push(t), beiEnde: gut });
+        goo =
+          w === 'android'
+            ? androidHoeren(T.sprache, { beiText: (t) => teile.push(t), beiEnde: gut }, window, androidMikrofon())
+            : googleHoeren(T.sprache, { beiText: (t) => teile.push(t), beiEnde: gut });
       });
       zeichne();
       const fehler = await ende;
@@ -298,10 +338,10 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       const text = teile.join(' ').trim();
       const ms = gooStopp ? Date.now() - gooStopp : null;
       T.zeilen = T.zeilen
-        .filter((x) => x.weg !== 'google')
+        .filter((x) => x.weg !== w)
         .concat(
           ergebnis(
-            'google',
+            w,
             satz,
             k,
             text
@@ -309,7 +349,9 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
               : {
                   hinweis: fehler
                     ? `${L('Fehler', 'Error')}: ${fehler}`
-                    : L('Google hat nichts erkannt', 'Google recognised nothing'),
+                    : w === 'android'
+                      ? L('Android hat nichts erkannt', 'Android recognised nothing')
+                      : L('Google hat nichts erkannt', 'Google recognised nothing'),
                 },
           ),
         );
@@ -325,6 +367,15 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     }
     T.laeuft = 'hoert';
     zeichne();
+    // Android-App mit Bluetooth-/USB-Mikrofon: für die Aufnahme dorthin leiten.
+    const P = androidDiktat();
+    const mik = androidMikrofon();
+    if (P?.mikrofonSetzen && mik > 0) {
+      await Promise.resolve(P.mikrofonSetzen({ id: mik })).catch(() => undefined);
+      const loesen = (): void => void Promise.resolve(P.mikrofonLoesen?.()).catch(() => undefined);
+      window.setTimeout(loesen, 61000);
+      window.addEventListener('pagehide', loesen, { once: true });
+    }
     const a = aufnehmen({ maxSek: 60, stilleEnde: Infinity });
     aufn = a;
     let ton: { audio: Float32Array };
@@ -458,7 +509,8 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     weg: (b) => {
       const w = wahl();
       if (b.dataset.weg === 'geraet' && !irgendeine()) return;
-      w.weg = b.dataset.weg === 'geraet' ? 'geraet' : 'google';
+      w.weg =
+        b.dataset.weg === 'geraet' ? 'geraet' : b.dataset.weg === 'android' && androidMoeglich() ? 'android' : 'google';
       if (w.weg === 'geraet' && !s.da[w.stufe]) w.stufe = STUFEN_FOLGE.find((x) => s.da[x])!;
       wahlSichern(w);
       zeichne();
@@ -632,7 +684,7 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     'test-nehmen': (b) => {
       const w = wahl();
       const weg = b.dataset.weg || 'google';
-      if (weg === 'google') w.weg = 'google';
+      if (weg === 'google' || weg === 'android') w.weg = weg;
       else {
         w.weg = 'geraet';
         w.stufe = weg as Stufe;
@@ -640,8 +692,8 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       wahlSichern(w);
       zeichne();
       melde(
-        weg === 'google'
-          ? L('Spracherkennung: Google', 'Speech recognition: Google')
+        weg === 'google' || weg === 'android'
+          ? `${L('Spracherkennung', 'Speech recognition')}: ${weg === 'google' ? 'Google' : 'Android'}`
           : fuelle(
               L('Spracherkennung: {0} auf dem Gerät', 'Speech recognition: {0} on the device'),
               stufenName(weg, ui()),
@@ -656,7 +708,10 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
   });
   wurzel.addEventListener('change', (e) => {
     const t = e.target as HTMLSelectElement;
-    if (t.id === 'diktat-sprache') {
+    if (t.id === 'mikrofon') {
+      mikrofonSichern(t.value);
+      zeichne();
+    } else if (t.id === 'diktat-sprache') {
       diktatSpracheSichern(t.value);
       zeichne();
     } else if (t.id === 'test-sprache') {

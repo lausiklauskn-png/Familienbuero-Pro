@@ -156,6 +156,25 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   E2E `test/e2e/copilot-entry.spec.ts`. Echte Anfrage an Anthropic hier nie gelaufen; am Gerät ungeprüft.
 - Seite „Was kann das Familienbüro?“ auch als Artefakt: https://claude.ai/artifact/Wo79jG3y49WPeZ6kGZKzy3 (aus `familienbuero/was-kann.html`).
 
+## Spracheingabe: Android ohne Fenster, Mikrofon wählen (Klaus 02.12.2026, Fassung 0.1.7)
+
+Klaus nach dem Tablet-Test: das Diktat der Tastatur „ging wirklich sehr gut … kein Fenster … längere Pausen“. Dritte Wahl neben Google und
+Whisper, unter Windows keine Windows-Spracheingabe; Mikrofon wählbar (Bluetooth über den Hub).
+
+- **„Android“** (nur APK, dort ab Werk): Plugin `AndroidDiktat` (`handy/vorlagen/AndroidDiktatPlugin.java.vorlage`, eingesetzt von
+  `handy/plugins-einbauen.mjs`, Abfrage `android.speech.RecognitionService`), `SpeechRecognizer` ohne Fenster, Neustart nach jedem
+  Abschnitt bis „Fertig“. Brücke `lib/sprache/android-diktat.ts`, Weiche `wegJetzt`/`diktieren` (`erkennung.ts`, `diktat.ts`).
+- **Mikrofon** `lib/sprache/mikrofon.ts` (`fb-mikrofon`): APK Bluetooth/USB/Kabel ab Android 12 (Umleiten für Android und Whisper),
+  Browser/Windows `deviceId` vor `getUserMedia` (nur Whisper; Google nimmt das Standard-Mikrofon). Sprachkern unverändert.
+- Einstellung `sprache.html`: Chips Google · Android · Auf dem Gerät, Zeile Mikrofon, Testknopf 🎙 Android; Co-Pilot › „Spracherkennung und Mikrofon“.
+- **Quelle der gemeinsamen Teile (Klaus 02.12.):** normalerweise die Familienakte (Spracheingabe und die gemeinsamen Teile des Co-Piloten,
+  mit Pin wie die Maske); fällt sie weg, übernimmt eine andere App – noch offen. Bis die Familienakte nachgerüstet hat, gilt der Stand hier.
+- **Pins für die anderen Apps:** `docs/BAUANLEITUNG_SPRACHEINGABE.md` (SHA-256 der drei Bausteine). Briefe:
+  `docs/BRIEF_SPRACHEINGABE_ALLE-APPS_2026-12-02.md`, `docs/BRIEF_SPRACHEINGABE_PRIVATE-BRAIN_2026-12-02.md`.
+- Dazu (PR #40): Editor ohne Übersetzung durch den Browser (Guard 19 `nicht-uebersetzen.ts`), Fehler des Co-Piloten deutsch.
+- Proben: `test/unit/android-diktat.test.ts` 7 (vier Gegenproben von Hand), `test/probe/sprache-probe.mjs` 25 · `pnpm run test` grün.
+  Am Gerät ungeprüft; Gradle nur in der CI.
+
 ## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 0.1.4 / Code 104, nicht veröffentlicht)
 
 Klaus 30.11.: „Familienbüro mit einer Spracheingabe versehen … zum Briefe schreiben im Word-Dokument oder in Excel oder in

@@ -1,6 +1,7 @@
 /**
  * Familienbüro Pro: Diktat -- hört mit dem gewählten Weg zu und meldet fertige Textstücke.
- * Google über google.ts (derselbe Weg wie im Testfeld), „Auf dem Gerät“ über Whisper aus dem Sprachkern:
+ * Google über google.ts (derselbe Weg wie im Testfeld), „Android“ über android-diktat.ts (nur Android-App, ohne Fenster),
+ * „Auf dem Gerät“ über Whisper aus dem Sprachkern mit dem gewählten Mikrofon (mikrofon.ts):
  * aufnehmen bis Ruhe -> Stille geht nie ans Modell -> erkennen -> Text -> nächster Lauf, bis „Fertig“.
  * Fehlt etwas (Modell weg, Rechnen scheitert), geht es still zu Google zurück.
  */
@@ -13,6 +14,8 @@ import {
 import { mikroErlaubnis } from '../../familienbuero/sprachkern/modellablage.mjs';
 import { googleHoeren, googleMoeglich, sprachfensterEinrichten } from './google';
 import { WEITER_SPEICHER, standLesen, wahl, wegJetzt } from './erkennung';
+import { androidDiktat, androidHoeren, androidMoeglich } from './android-diktat';
+import { androidMikrofon, mikrofonVorschalten } from './mikrofon';
 
 export type Phase = '' | 'hoert' | 'laedt' | 'erkennt';
 export interface DiktatHandlungen {
@@ -25,7 +28,7 @@ export interface DiktatHandlungen {
 /** Gibt es überhaupt einen Weg? (Google da, oder eine Stufe gewählt.) */
 export function diktatMoeglich(win: Window = window): boolean {
   sprachfensterEinrichten(win);
-  return googleMoeglich(win) || wahl().weg === 'geraet';
+  return googleMoeglich(win) || androidMoeglich(win) || wahl().weg === 'geraet';
 }
 
 let hintergrund = false;
@@ -37,7 +40,21 @@ export async function diktieren(
 ): Promise<{ stopp(): void }> {
   sprachfensterEinrichten(win);
   const s = await standLesen();
-  if (wegJetzt(sprache, s) === 'google') return googleHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win);
+  const weg = wegJetzt(sprache, s, win);
+  if (weg === 'android')
+    return androidHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win, androidMikrofon());
+  if (weg === 'google') return googleHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win);
+  mikrofonVorschalten(win);
+  // Android-App mit gewähltem Bluetooth-/USB-Mikrofon: für die Dauer des Diktats dorthin leiten.
+  const P = androidDiktat(win);
+  const mik = androidMikrofon();
+  const umleiten = !!(P?.mikrofonSetzen && mik > 0);
+  if (umleiten) await Promise.resolve(P!.mikrofonSetzen!({ id: mik })).catch(() => undefined);
+  const zurueck = (): void => {
+    if (umleiten) void Promise.resolve(P!.mikrofonLoesen?.()).catch(() => undefined);
+  };
+  const ende = h.beiEnde;
+  h = { ...h, beiEnde: (f) => (zurueck(), ende(f)) };
 
   if (!(await mikroErlaubnis({ wo: 'editor', schluessel: WEITER_SPEICHER, vorher: freigeben }))) {
     h.beiEnde('not-allowed');

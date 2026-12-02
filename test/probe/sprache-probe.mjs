@@ -101,6 +101,50 @@ try {
     await p2.isDisabled('[data-a="test-los"][data-weg="google"]'),
     'Gegenprobe: ohne Spracherkennung Google gesperrt',
   );
+  soll((await p2.locator('[data-weg="android"]').count()) === 0, 'Browser: keine Wahl „Android“');
+
+  // Android-App (Klaus 02.12.2026): dritte Wahl „Android“, Mikrofon-Zeile mit Bluetooth, Testknopf.
+  const p3 = await ctx.newPage();
+  await p3.addInitScript(`${STELLEN(true)}
+    const h = {};
+    window.__start = [];
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AndroidDiktat: {
+      verfuegbar: async () => ({ da: true }),
+      start: async (o) => { window.__start.push(o); setTimeout(() => (h.teil||[]).forEach(f => f({ text: 'Termin am Montag', fertig: true })), 30); return {}; },
+      stop: async () => { (h.ende||[]).forEach(f => f({})); return {}; },
+      mikrofone: async () => ({ mikrofone: [{ id: 7, art: 'bluetooth', name: 'Funkgerät' }], waehlbar: true }),
+      mikrofonSetzen: async () => ({ ok: true }), mikrofonLoesen: async () => ({}),
+      addListener: (e, f) => { (h[e] ||= []).push(f); return { remove() { h[e] = h[e].filter(x => x !== f); } }; },
+    } } };`);
+  await p3.goto(URL_);
+  await p3.waitForSelector('#spracherkennung');
+  soll(
+    (await p3.getAttribute('[data-weg="android"][role=radio]', 'aria-checked')) === 'true',
+    'App: ab Werk „Android“',
+  );
+  soll(
+    (await p3.getAttribute('[data-weg="google"][role=radio]', 'aria-checked')) === 'false',
+    'App: Google dann nicht gewählt',
+  );
+  soll(
+    (await p3.textContent('#mikrofon')).includes('Bluetooth: Funkgerät'),
+    'App: Mikrofon-Zeile zeigt das Bluetooth-Mikrofon',
+  );
+  await p3.selectOption('#mikrofon', 'android:7');
+  soll((await p3.evaluate(() => localStorage.getItem('fb-mikrofon'))) === 'android:7', 'App: Mikrofon-Wahl gemerkt');
+  await p3.click('[data-a="test"]');
+  await p3.click('[data-a="test-los"][data-weg="android"]');
+  await p3.waitForTimeout(150);
+  await p3.click('[data-a="test-stopp"]');
+  await p3.waitForSelector('.erg[data-weg="android"]', { timeout: 5000 }).catch(() => null);
+  soll((await p3.locator('.erg[data-weg="android"]').count()) === 1, 'App: Testfeld hat eine Karte „Android“');
+  soll((await p3.evaluate(() => window.__start[0]?.mikrofon)) === 7, 'App: Test hört über das gewählte Mikrofon');
+  await p3.click('[data-weg="google"][role=radio]');
+  soll((await p3.getAttribute('[data-weg="google"][role=radio]', 'aria-checked')) === 'true', 'App: Google wählbar');
+  soll(
+    await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'App: 360 px ohne Querlaufen',
+  );
 } finally {
   await browser.close();
 }

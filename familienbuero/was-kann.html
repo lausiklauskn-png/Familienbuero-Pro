@@ -2,7 +2,7 @@
 <!-- Familienbüro Pro: Seite „Was kann das Familienbüro?“ (Klaus 01.12.2026; Brief der Familienakte
      docs/BRIEF_SITZUNG_2026-12-02_WAS-KANN-DIE-APP.md, Vorlage von dort, gegen den Stand dieser App geprüft).
      Erreichbar über das Wackel-Knöpfchen der Startseite; bin/build.sh legt sie als dist/was-kann.html ab.
-     Ohne Schriften aus dem Netz (läuft offline und in den Hüllen). ✓ ohne Zusatz = ausgegeben; ✓ mit „ab 0.1.6“ = gebaut,
+     Ohne Schriften aus dem Netz (läuft offline und in den Hüllen). ✓ ohne Zusatz = ausgegeben; ✓ mit „ab x.y.z“ = gebaut,
      kommt mit der nächsten Fassung (Klaus 01.12.: grün); ○ = geplant. -->
 <html lang="de">
   <head>
@@ -334,7 +334,7 @@
       <div class="legende" aria-label="Zeichen">
         <span class="marke"><span class="haken" aria-hidden="true">✓</span>kann sie</span>
         <span class="marke"
-          ><span class="haken" aria-hidden="true">✓</span><span class="ab">ab 0.1.6</span>mit der nächsten Fassung</span
+          ><span class="haken" aria-hidden="true">✓</span><span class="ab">ab 0.1.7</span>mit der nächsten Fassung</span
         >
         <span class="marke"><span class="punkt" aria-hidden="true">○</span>geplant</span>
       </div>
@@ -385,12 +385,17 @@
                 <li class="blatt">
                   <span class="haken">✓</span><span>Diktieren im Editor: Google oder Whisper auf dem Gerät</span>
                 </li>
-                <li class="blatt"><span class="haken">✓</span><span>„Öffnen mit“ am Handy und unter Windows</span></li>
-                <li class="blatt"><span class="haken">✓</span><span>Neue Fassung über die Versionsnummer</span></li>
                 <li class="blatt">
                   <span class="haken">✓</span
-                  ><span>Update-Fähnchen in der Android-App<span class="ab">ab 0.1.6</span></span>
+                  ><span>Android-Spracheingabe ohne Fenster, Pausen erlaubt<span class="ab">ab 0.1.7</span></span>
                 </li>
+                <li class="blatt">
+                  <span class="haken">✓</span
+                  ><span>Mikrofon wählen, auch Bluetooth<span class="ab">ab 0.1.7</span></span>
+                </li>
+                <li class="blatt"><span class="haken">✓</span><span>„Öffnen mit“ am Handy und unter Windows</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Neue Fassung über die Versionsnummer</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Update-Fähnchen in der Android-App</span></li>
               </ul>
             </details>
           </li>
@@ -406,36 +411,22 @@
               <ul class="ast">
                 <li class="blatt">
                   <span class="haken">✓</span
-                  ><span
-                    >Namen, Anschrift, Nummern verdeckt – Firmen, Beträge, Daten lesbar<span class="ab"
-                      >ab 0.1.6</span
-                    ></span
-                  >
+                  ><span>Namen, Anschrift, Nummern verdeckt – Firmen, Beträge, Daten lesbar</span>
+                </li>
+                <li class="blatt"><span class="haken">✓</span><span>Dieselbe Maske wie in der Familienakte</span></li>
+                <li class="blatt">
+                  <span class="haken">✓</span><span>Antwort kommt mit den echten Angaben zurück</span>
                 </li>
                 <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Dieselbe Maske wie in der Familienakte<span class="ab">ab 0.1.6</span></span>
+                  <span class="haken">✓</span><span>Gelb = verdeckt: antippen zeigt, was dahinter steht</span>
                 </li>
                 <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Antwort kommt mit den echten Angaben zurück<span class="ab">ab 0.1.6</span></span>
+                  <span class="haken">✓</span><span><b>Meine Angaben:</b> was immer verdeckt wird</span>
                 </li>
                 <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Gelb = verdeckt: antippen zeigt, was dahinter steht<span class="ab">ab 0.1.6</span></span>
+                  <span class="haken">✓</span><span><b>Wer ist wer?</b> und „darf die KI sehen“</span>
                 </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span><b>Meine Angaben:</b> was immer verdeckt wird<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span><b>Wer ist wer?</b> und „darf die KI sehen“<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Gesundheit nur mit Ja je Auftrag<span class="ab">ab 0.1.6</span></span>
-                </li>
+                <li class="blatt"><span class="haken">✓</span><span>Gesundheit nur mit Ja je Auftrag</span></li>
               </ul>
             </details>
           </li>
@@ -443,40 +434,21 @@
             <details open>
               <summary><span class="pfeil">▸</span>Was der Co-Pilot kann</summary>
               <ul class="ast">
+                <li class="blatt"><span class="haken">✓</span><span>Dokument, Markierung und Zellen lesen</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Zählen, wie oft etwas vorkommt</span></li>
+                <li class="blatt">
+                  <span class="haken">✓</span><span>Im Dokument suchen – auch in einer importierten PDF</span>
+                </li>
+                <li class="blatt">
+                  <span class="haken">✓</span><span>Text vorschlagen: ersetzen, einfügen, ans Ende</span>
+                </li>
+                <li class="blatt"><span class="haken">✓</span><span>Zellen und Formeln vorschlagen</span></li>
                 <li class="blatt">
                   <span class="haken">✓</span
-                  ><span>Dokument, Markierung und Zellen lesen<span class="ab">ab 0.1.6</span></span>
+                  ><span>Markieren, unterstreichen, Kommentar, Folientext – zum Einschalten</span>
                 </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Zählen, wie oft etwas vorkommt<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Im Dokument suchen – auch in einer importierten PDF<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Text vorschlagen: ersetzen, einfügen, ans Ende<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Zellen und Formeln vorschlagen<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span
-                    >Markieren, unterstreichen, Kommentar, Folientext – zum Einschalten<span class="ab"
-                      >ab 0.1.6</span
-                    ></span
-                  >
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span><span>Bilder dazu, bis vier<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span><span>Sprechen statt tippen<span class="ab">ab 0.1.6</span></span>
-                </li>
+                <li class="blatt"><span class="haken">✓</span><span>Bilder dazu, bis vier</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Sprechen statt tippen</span></li>
               </ul>
             </details>
           </li>
@@ -485,24 +457,13 @@
               <summary><span class="pfeil">▸</span>Sicher</summary>
               <ul class="ast">
                 <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Geändert wird erst nach deinem Tipp auf die Karte<span class="ab">ab 0.1.6</span></span>
+                  <span class="haken">✓</span><span>Geändert wird erst nach deinem Tipp auf die Karte</span>
                 </li>
+                <li class="blatt"><span class="haken">✓</span><span>Die KI löscht, speichert und sendet nie</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Werkzeuge einzeln an- und abschaltbar</span></li>
+                <li class="blatt"><span class="haken">✓</span><span>Kosten je Auftrag und Tag, mit Grenzen</span></li>
                 <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Die KI löscht, speichert und sendet nie<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Werkzeuge einzeln an- und abschaltbar<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span>Kosten je Auftrag und Tag, mit Grenzen<span class="ab">ab 0.1.6</span></span>
-                </li>
-                <li class="blatt">
-                  <span class="haken">✓</span
-                  ><span><b>Was hat Claude gesehen?</b><span class="ab">ab 0.1.6</span></span>
+                  <span class="haken">✓</span><span><b>Was hat Claude gesehen?</b></span>
                 </li>
               </ul>
             </details>
@@ -513,21 +474,13 @@
       <section class="wurzel ast-farbe-offen">
         <div class="kopf">3 · Mit KI, offen</div>
         <ul class="ast">
+          <li class="blatt"><span class="haken">✓</span><span>Schalter „offen“: Klartext an die KI</span></li>
           <li class="blatt">
             <span class="haken">✓</span
-            ><span>Schalter „offen“: Klartext an die KI<span class="ab">ab 0.1.6</span></span>
+            ><span><b>Kopieren und einfügen:</b> für ChatGPT, Gemini oder jede KI, ohne Schlüssel</span>
           </li>
           <li class="blatt">
-            <span class="haken">✓</span
-            ><span
-              ><b>Kopieren und einfügen:</b> für ChatGPT, Gemini oder jede KI, ohne Schlüssel<span class="ab"
-                >ab 0.1.6</span
-              ></span
-            >
-          </li>
-          <li class="blatt">
-            <span class="haken">✓</span
-            ><span>Eigener Schlüssel, einmal für Schreiben, Tabellen und Folien<span class="ab">ab 0.1.6</span></span>
+            <span class="haken">✓</span><span>Eigener Schlüssel, einmal für Schreiben, Tabellen und Folien</span>
           </li>
           <li class="blatt"><span class="punkt">○</span><span>Weitere Anbieter neben Claude</span></li>
         </ul>
@@ -540,8 +493,7 @@
             <span class="haken">✓</span><span><b>Private Akte:</b> ruft das Familienbüro als eigene App auf</span>
           </li>
           <li class="blatt">
-            <span class="haken">✓</span
-            ><span><b>Familienakte:</b> dieselbe Maske, dasselbe Profil-Format<span class="ab">ab 0.1.6</span></span>
+            <span class="haken">✓</span><span><b>Familienakte:</b> dieselbe Maske, dasselbe Profil-Format</span>
           </li>
           <li class="blatt">
             <span class="punkt">○</span><span><b>Pro-Tresor:</b> eigene Ablage und Eingangsfach</span>

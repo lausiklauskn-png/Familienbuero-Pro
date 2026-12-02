@@ -1,7 +1,7 @@
 {
   "name": "familienbuero-android",
   "private": true,
-  "version": "0.1.6",
+  "version": "0.1.7",
   "dependencies": {
     "@capacitor/android": "8.5.3",
     "@capacitor/app": "^8.0.0",
