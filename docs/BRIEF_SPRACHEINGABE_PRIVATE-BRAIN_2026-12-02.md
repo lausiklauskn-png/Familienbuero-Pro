@@ -8,6 +8,13 @@ dann kann eingesprochen werden.“_
 
 Bauanleitung mit Pins: `Familienbuero-Pro/docs/BAUANLEITUNG_SPRACHEINGABE.md`. Allgemeiner Brief: `…/BRIEF_SPRACHEINGABE_ALLE-APPS_2026-12-02.md`.
 
+## Stand (02.12.2026, gleiche Sitzung)
+
+**Private Brain Pro ist gebaut** (Klaus: „mach bitte gleich die Änderungen selber“): PR #188 dort – Wahl „Android“, ein Mikrofon oben im
+Mail-Schreiben, „Spracherkennung und Mikrofon“ im Co-Piloten, Plugin mit Pin, Probe `test-android-diktat` 30. Offen dort: Windows nutzt
+weiter SAPI (Klaus' Entscheidung), Version nicht erhöht und nicht veröffentlicht. **Offen bleibt:** die Private Akte (Klon nachziehen, Abfrage
+`android.speech.RecognitionService` im Manifest der Akte ergänzen) und der Co-Pilot-Umbau nach dem Bild des Familienbüros.
+
 ## Was gebaut werden soll
 
 1. **Ein** Mikrofon-Knopf im Schreibbereich der Mail, **oben in dessen Leiste, wo man ihn sofort sieht** (neben „Senden“, nicht in einem
