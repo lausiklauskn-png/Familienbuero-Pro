@@ -120,6 +120,10 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 
 ## Co-Pilot „Mit KI arbeiten“ (Klaus 01./02.12.2026, Fassung 0.1.6)
 
+**Veröffentlicht 02.12.2026** (Klaus: „nach dem Zusammenführen die App veröffentlichen … die Windows-Version bauen“): Web-App über Pages
+(PR #35), Android Release `android-v0.1.6` (signiert, Update-Server mit Feed), Windows Release `windows-v0.1.6` – **nicht erneut ausgeben;
+nächste Fassung 0.1.7.**
+
 Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md` (dort), Entscheidungen F1–F12 der Familienakte.
 
 - **Der einzige KI-Eingang bei deutscher Oberfläche** (Klaus, Frage 0): ✦-Knopf über dem Editor (`lib/copilot/einstieg.ts`,

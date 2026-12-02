@@ -44,7 +44,7 @@ Gerät, Spracheingabe im Fenster mit echtem Mikrofon.
 
 1. ~~Maske von main nachziehen~~ – erledigt 02.12. 01:05: PR #279 kam als d0ca3f0 auf main; die 15 Dateien sind gleich mit
    dem Probe-Stand 4f14309, nur der Pin ist neu. Danach alle Proben erneut grün (Einzeltests 7327, Browser 34/36/13/20).
-2. APK und Windows 0.1.6 ausgeben erst auf Klaus' Wort (die Web-App kommt mit dem Zusammenführen).
+2. ~~APK und Windows ausgeben~~ – erledigt 02.12. auf Klaus' Wort: `android-v0.1.6` (signiert, Update-Server) und `windows-v0.1.6`.
 3. Weitere Anbieter (ChatGPT, Gemini …) als eigene Boten in `lib/copilot/bote.ts` – geplant, nicht gebaut.
 4. Pro-Tresor: Profil „Meine Angaben“ mit den anderen Apps teilen (Fach `profile`, je App eine Datei).
 
