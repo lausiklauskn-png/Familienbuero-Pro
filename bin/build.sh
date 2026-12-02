@@ -78,6 +78,9 @@ if [ -f "familienbuero/geschenk/index.html" ]; then
     cp "familienbuero/geschenk/index.html" "$DIST_DIR/geschenk/index.html"
 fi
 # Dieselbe Box nur mit der Web-App: Box, Buch, der Anhänger öffnet die App.
+# Familienbüro Pro: Seite „Was kann das Familienbüro?“ (Wackel-Knöpfchen der Startseite).
+cp "familienbuero/was-kann.html" "$DIST_DIR/was-kann.html"
+
 if [ -f "familienbuero/geschenk/web/index.html" ]; then
     mkdir -p "$DIST_DIR/geschenk/web"
     cp "familienbuero/geschenk/web/index.html" "$DIST_DIR/geschenk/web/index.html"
@@ -92,6 +95,9 @@ if [ -f "familienbuero/workflow-pdf/index.html" ]; then
     cp -r "familienbuero/workflow-pdf" "$DIST_DIR/workflow-pdf"
     cp "familienbuero/wfpdf/fb-wfpdf-bruecke.js" "familienbuero/wfpdf/fb-wfpdf-thema.css" "$DIST_DIR/"
 fi
+
+# Familienbüro Pro: Maske der Familienakte mit Pin -- nur über bin/maske-nachziehen.mjs.
+node bin/maske-nachziehen.mjs --pruefen
 
 # Familienbüro Pro: gepinnter Sprachkern (Whisper, gemeinsame Ablage) -- nur über bin/sprachkern-nachziehen.mjs.
 node bin/sprachkern-nachziehen.mjs --pruefen

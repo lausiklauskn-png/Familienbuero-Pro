@@ -1,0 +1,29 @@
+{
+  "repo": "lausiklauskn-png/Meine-Familienakte",
+  "commit": "d0ca3f057ee6f5a496e4cbd5c1538ad1390fe789",
+  "einstiege": [
+    "lib/claude-tor.ts",
+    "lib/maske-profil.ts",
+    "lib/family-privacy.ts"
+  ],
+  "dazu": {
+    "native/25_pseudonym.js": "public/native/25_pseudonym.js"
+  },
+  "dateien": {
+    "lib/claude-tor.ts": "27e0c5651296deb7c50cd99bef432b484d18da717109b1c33268aeba19745306",
+    "lib/family-privacy.ts": "dd73795c9a18734610a319e33038699cb3616344631ee89edcbe99292df5e5d3",
+    "lib/ki-auftrag.ts": "8a93d2032122a16103b342ef545ee8edf701921aed1d174db2050ca333ec57ae",
+    "lib/maske-profil.ts": "21f2479da7ddd30aa40a568951c77b609c20a2159f5500496e1c10ddc8751243",
+    "lib/maske.ts": "ef43798ec188d607779c533f4650064d789746e8eb4f25830fdc4804ef73205a",
+    "lib/namensmuster.ts": "44cb72d14bf96dc525af48c75d2d3d7fa35c16bc7a6a8925a2c5661e61175502",
+    "lib/pseudokern/rueckweg.ts": "43712eb5032e43e88217c1351beb406154c46616db68f3283c7238e753d5a415",
+    "lib/pseudokern/zeichen.ts": "21044ebe1ae136be66f1c9a42af8967d0f6e9d149920d23ea91fe15a873e5dd2",
+    "lib/sortierkern/erkennen.ts": "4036d50e2931c81287b6b101eb352a52fd73d9768885aa06dcbef183cc1537d3",
+    "lib/sortierkern/gehalt.ts": "81b68eae61b07d2fd4128749feb2054888cc4372a84bd1b3f88962e2e549b833",
+    "lib/sortierkern/kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
+    "lib/sortierkern/ki-sortieren.ts": "91f4e65e279099747e2ecc75effaab325ef722e7a9ea9915f1481422619bf03a",
+    "lib/sortierkern/lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
+    "lib/sortierkern/typen.ts": "2c8c6fa34d30b7a79bc52969119487ac7737d786276aec18270966dbdf421994",
+    "native/25_pseudonym.js": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7"
+  }
+}

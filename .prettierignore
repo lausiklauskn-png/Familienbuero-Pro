@@ -205,3 +205,7 @@ familienbuero/workflow-pdf.herkunft.json
 # Familienbüro Pro: gepinnter Sprachkern (bin/sprachkern-nachziehen.mjs) -- nie umformatieren.
 familienbuero/sprachkern/*.mjs
 familienbuero/sprachkern.herkunft.json
+
+# Familienbüro Pro: Maske der Familienakte mit Pin (bin/maske-nachziehen.mjs) -- nie umformatieren.
+familienbuero/maske/
+familienbuero/maske.herkunft.json

@@ -9,6 +9,7 @@
     "**/node_modules/**",
     "public/sdkjs/**",
     "familienbuero/workflow-pdf/**",
+    "familienbuero/maske/**",
     "public/web-apps/**",
     "public/fonts/**",
     "public/libs/sheetjs/xlsx.full.min.js",

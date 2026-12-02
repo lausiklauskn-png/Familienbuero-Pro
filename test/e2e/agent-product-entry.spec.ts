@@ -88,7 +88,9 @@ for (const width of [1280, 375, 320]) {
       await page.addInitScript(() => localStorage.setItem('ran-theme', 'dark'));
       await page.emulateMedia({ reducedMotion: 'reduce' });
     }
-    await page.goto(`/editor?new=docx&locale=${width === 1280 ? 'de' : 'zh-CN'}`);
+    // Familienbüro Pro: bei deutscher Oberfläche gibt es diesen Assistenten nicht (der Co-Pilot ersetzt ihn, Klaus 01.12.2026;
+    // test/e2e/copilot-entry.spec.ts). Die breite Ansicht prüft darum eine andere Sprache mit langen Wörtern.
+    await page.goto(`/editor?new=docx&locale=${width === 1280 ? 'pt' : 'zh-CN'}`);
     await page.waitForFunction(() => Boolean(window.__ooFrames.readyEditor()));
     await page.evaluate(() => window.__toggleAgentPanel?.());
     await page.locator('.agent-onboarding .agent-enable-switch').click();

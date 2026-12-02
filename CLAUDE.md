@@ -25,6 +25,8 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 - **Startseite:** `familienbuero/start.html` → wird von `bin/build-pages.mjs` als `index.html` geschrieben
   (`{{FASSUNG}}` aus `familienbuero/fassung.json`). Nur Überschrift, eine Zeile, vier Kacheln, „Zuletzt
   bearbeitet“, Lizenzhinweis. **Keine Erklärtexte** (Klaus 17.11.: wer die App nutzt, kennt Word und Excel).
+  Einzige Ausnahme (Klaus 01.12.): unter der Zeile das Wackel-Knöpfchen „✦ Was kann es?“ → `was-kann.html`
+  (Quelle `familienbuero/was-kann.html`, Probe `test/unit/was-kann.test.ts`); es wackelt, bis es einmal angetippt wurde.
   Stil: hell, Milchglas-Kopf, Kacheln mit Verlauf und Lichtschein – modern, nicht „klobig“.
 - **Kopf:** Fassung links vom Namen. **Die Versionsnummer ist der Update-Knopf** (Antippen prüft; liegt eine
   neue Fassung bereit, erscheint das Fähnchen in der Versionsnummer). „Installieren“ erscheint nur, wenn der
@@ -115,6 +117,40 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
+
+## Co-Pilot „Mit KI arbeiten“ (Klaus 01./02.12.2026, Fassung 0.1.6)
+
+Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md` (dort), Entscheidungen F1–F12 der Familienakte.
+
+- **Der einzige KI-Eingang bei deutscher Oberfläche** (Klaus, Frage 0): ✦-Knopf über dem Editor (`lib/copilot/einstieg.ts`,
+  eingesetzt in `index.ts`). Der Assistent der Vorlage (`lib/agent-plugin`, sendet ohne Maske) wird dort nicht angelegt; in jeder
+  anderen Sprache bleibt die Vorlage unverändert. Nicht im PDF-Betrachter des Kerns, nicht im eingebetteten Editor.
+- **Eigener Kern** `lib/kikern/` (Ausgang Private Akte @ 385d391, kein Pin, `HERKUNFT.md`): feste Werkzeugliste des Familienbüros
+  (lesen: Dokument, Markierung, Zellen, zählen, suchen – auch in importierter PDF; Vorschläge: Text, Zellen, markieren/unterstreichen,
+  Kommentar, Folientext), Werkzeugliste zum Abhaken (F12, Hervorheben/Kommentar/Folientext ab Werk aus), Bilder (F6, bis vier),
+  Kosten und Grenzen, Schlüssel-Ablage, Anbieter-Stelle. **Kein Werkzeug löscht, speichert oder sendet.**
+- **Maske der Familienakte, mit Pin** (Stand: Familienakte main @ d0ca3f0 = PR #279, Fassung 2.28.92) unter `familienbuero/maske/` (`familienbuero/maske.herkunft.json`), **nur** über
+  `node bin/maske-nachziehen.mjs [--quelle …] [--stand …]` (folgt den Importen von claude-tor, maske-profil, family-privacy; dazu
+  Modul 25). Nur Stände von **main** der Familienakte; `--nicht-main` vermerkt `probe` (dann warnt `--pruefen` im Bau).
+  Anschluss nur in `lib/copilot/maske-anschluss.ts`. Ohne Maske oder ohne Prüfliste (`workflow-pdf/assets/pruefer-mail.js`) geht
+  aus dem Dokument nichts hinaus – in keinem Schalter.
+- **Brücke** `lib/copilot/bruecke.ts`: Schlüssel AES-GCM mit Geheimnis des Geräts, **ein** Eintrag für Schreiben, Tabellen, Folien;
+  im Browser nur bis zum Schließen (Sitzungsspeicher), in APK/Windows dauerhaft. Geändert wird nur in `bestaetigen` (Tipp an der
+  Karte), angewandt in `lib/copilot/dokument.ts` (`anwenden`). „darf die KI sehen“ nur für den direkten Weg. Gesundheit
+  (`isSensitiveHealthText` auf Name und Text): Rückfrage je Auftrag; „offen“ fragt auch. Profil „Meine Angaben“ im Format der
+  Familienakte (Schreiber `familienbuero`), verschlossen auf dem Gerät.
+- **Fenster** `lib/copilot/fenster.ts` (Stil `lib/copilot/stil.ts` = copilot.css der Akte + Ergänzungen): klein · normal · Vollbild,
+  verschiebbar, Gelb = verdeckt (Tipp oder Maus zeigt den Wert, F5), „Wer ist wer?“, „Was hat Claude gesehen?“, Zeile „Offen: …“ mit ✕,
+  Büroklammer/Einfügen/Hineinziehen für Bilder, Mikrofon über `lib/sprache/diktat.ts`. Handy: „Kopieren“ statt „Kopieren und
+  einfügen“, Modellwahl hinter dem Zahnrad.
+- ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
+  steht auf eigener Zeile (`teileText`), eine Fundstelle beginnt an der Zeile (`ausschnittGrenzen`). Sonst verliert die Regel für die
+  Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.
+- Proben: `test/unit/kikern.test.ts` 43 · `copilot-lesen` 16 · `copilot-bruecke` 23 · `copilot-maske` 15 (echte Maske, Funde 1–4) ·
+  Browser `test/probe/copilot-dokument-probe.mjs` 34, `copilot-fenster-probe.mjs` 36, `copilot-echte-maske-probe.mjs` 13
+  (gestellter Anbieter, kein Netz), `copilot-bau-probe.mjs` 20 (gebaut wie veröffentlicht, echter SDK-Weg, gestellte Antwort),
+  E2E `test/e2e/copilot-entry.spec.ts`. Echte Anfrage an Anthropic hier nie gelaufen; am Gerät ungeprüft.
+- Seite „Was kann das Familienbüro?“ auch als Artefakt: https://claude.ai/artifact/Wo79jG3y49WPeZ6kGZKzy3 (aus `familienbuero/was-kann.html`).
 
 ## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 0.1.4 / Code 104, nicht veröffentlicht)
 

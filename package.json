@@ -76,6 +76,7 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.15.0",
     "@khmyznikov/pwa-install": "^0.6.4",
     "@ranuts/agent-core": "workspace:*",
     "@ranuts/chat-ui": "workspace:*",
