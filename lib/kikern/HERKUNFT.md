@@ -15,9 +15,9 @@ Akte eingebaut, darum hat es diesen Kern.
 **Folge:** eine Verbesserung am Kern einer anderen App kommt hier nicht von selbst an und umgekehrt. Sie wird von Hand
 nachgezogen, mit Probe. Aus dem Familienbüro (AGPL-3.0) geht kein Code in die anderen Apps zurück.
 
-**Die Maske gehört nicht zum Kern.** Sie kommt byte-gleich aus der Familienakte, mit Pin und Nachziehen-Werkzeug, und wird mit
-der App ausgeliefert (läuft ohne die Familienakte). Stand 01.12.2026: noch nicht eingebaut – sie wird erst von `main` der
-Familienakte geholt, wenn dort PR #279 (enge Maske F1, Funde 1–3) angekommen ist. Ohne Maske geht „durch die Maske“ nicht hinaus.
+**Die Maske gehört nicht zum Kern.** Sie kommt byte-gleich aus der Familienakte, mit Pin und Nachziehen-Werkzeug
+(`bin/maske-nachziehen.mjs`, unter `familienbuero/maske/`), und wird mit der App ausgeliefert (läuft ohne die Familienakte).
+Stand: Familienakte main @ d0ca3f0 (PR #279, enge Maske F1, Funde 1–4). Ohne Maske geht nichts aus dem Dokument hinaus.
 
 ## Was gegenüber dem Ausgangsstand geändert ist
 

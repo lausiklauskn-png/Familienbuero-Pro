@@ -42,9 +42,8 @@ Gerät, Spracheingabe im Fenster mit echtem Mikrofon.
 
 ## Offen
 
-1. **Maske von main nachziehen:** sie steht auf dem Stand 4f14309 (PR #279 der Familienakte, noch nicht auf main) und ist als Probe
-   vermerkt. Sobald #279 auf main ist: `node bin/maske-nachziehen.mjs --quelle <Meine-Familienakte>` (zieht von main), Proben,
-   dann zusammenführen. Vorher nicht.
+1. ~~Maske von main nachziehen~~ – erledigt 02.12. 01:05: PR #279 kam als d0ca3f0 auf main; die 15 Dateien sind gleich mit
+   dem Probe-Stand 4f14309, nur der Pin ist neu. Danach alle Proben erneut grün (Einzeltests 7327, Browser 34/36/13/20).
 2. APK und Windows 0.1.6 ausgeben erst auf Klaus' Wort (die Web-App kommt mit dem Zusammenführen).
 3. Weitere Anbieter (ChatGPT, Gemini …) als eigene Boten in `lib/copilot/bote.ts` – geplant, nicht gebaut.
 4. Pro-Tresor: Profil „Meine Angaben“ mit den anderen Apps teilen (Fach `profile`, je App eine Datei).

@@ -1,7 +1,6 @@
 {
   "repo": "lausiklauskn-png/Meine-Familienakte",
-  "commit": "4f14309a6e1d7475d89c3f3838b25faa437e842f",
-  "probe": true,
+  "commit": "d0ca3f057ee6f5a496e4cbd5c1538ad1390fe789",
   "einstiege": [
     "lib/claude-tor.ts",
     "lib/maske-profil.ts",

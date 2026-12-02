@@ -129,7 +129,7 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   (lesen: Dokument, Markierung, Zellen, zählen, suchen – auch in importierter PDF; Vorschläge: Text, Zellen, markieren/unterstreichen,
   Kommentar, Folientext), Werkzeugliste zum Abhaken (F12, Hervorheben/Kommentar/Folientext ab Werk aus), Bilder (F6, bis vier),
   Kosten und Grenzen, Schlüssel-Ablage, Anbieter-Stelle. **Kein Werkzeug löscht, speichert oder sendet.**
-- **Maske der Familienakte, mit Pin** unter `familienbuero/maske/` (`familienbuero/maske.herkunft.json`), **nur** über
+- **Maske der Familienakte, mit Pin** (Stand: Familienakte main @ d0ca3f0 = PR #279, Fassung 2.28.92) unter `familienbuero/maske/` (`familienbuero/maske.herkunft.json`), **nur** über
   `node bin/maske-nachziehen.mjs [--quelle …] [--stand …]` (folgt den Importen von claude-tor, maske-profil, family-privacy; dazu
   Modul 25). Nur Stände von **main** der Familienakte; `--nicht-main` vermerkt `probe` (dann warnt `--pruefen` im Bau).
   Anschluss nur in `lib/copilot/maske-anschluss.ts`. Ohne Maske oder ohne Prüfliste (`workflow-pdf/assets/pruefer-mail.js`) geht
@@ -148,7 +148,8 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.
 - Proben: `test/unit/kikern.test.ts` 43 · `copilot-lesen` 16 · `copilot-bruecke` 23 · `copilot-maske` 15 (echte Maske, Funde 1–4) ·
   Browser `test/probe/copilot-dokument-probe.mjs` 34, `copilot-fenster-probe.mjs` 36, `copilot-echte-maske-probe.mjs` 13
-  (gestellter Anbieter, kein Netz). Echte Anfrage an Anthropic hier nie gelaufen; am Gerät ungeprüft.
+  (gestellter Anbieter, kein Netz), `copilot-bau-probe.mjs` 20 (gebaut wie veröffentlicht, echter SDK-Weg, gestellte Antwort),
+  E2E `test/e2e/copilot-entry.spec.ts`. Echte Anfrage an Anthropic hier nie gelaufen; am Gerät ungeprüft.
 - Seite „Was kann das Familienbüro?“ auch als Artefakt: https://claude.ai/artifact/Wo79jG3y49WPeZ6kGZKzy3 (aus `familienbuero/was-kann.html`).
 
 ## Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 0.1.4 / Code 104, nicht veröffentlicht)
