@@ -173,6 +173,8 @@ Whisper, unter Windows keine Windows-Spracheingabe; Mikrofon wählbar (Bluetooth
 - Einstellung `sprache.html`: Chips Google · Android · Auf dem Gerät, Zeile Mikrofon, Testknopf 🎙 Android; Co-Pilot › „Spracherkennung und Mikrofon“.
 - **Quelle der gemeinsamen Teile (Klaus 02.12.):** normalerweise die Familienakte (Spracheingabe und die gemeinsamen Teile des Co-Piloten,
   mit Pin wie die Maske); fällt sie weg, übernimmt eine andere App – noch offen. Bis die Familienakte nachgerüstet hat, gilt der Stand hier.
+- **Co-Pilot übernehmen (Klaus 02.12.: „Ja, und den Co-Pilot übernehmen“):** die gemeinsamen Teile kommen künftig aus der Familienakte mit Pin;
+  das ändert „eigener Kern je App“ vom 01.12. für diese Teile. Brief mit Startauftrag: `docs/BRIEF_COPILOT-QUELLE-FAMILIENAKTE_2026-12-02.md`.
 - **Pins für die anderen Apps:** `docs/BAUANLEITUNG_SPRACHEINGABE.md` (SHA-256 der drei Bausteine). Briefe:
   `docs/BRIEF_SPRACHEINGABE_ALLE-APPS_2026-12-02.md`, `docs/BRIEF_SPRACHEINGABE_PRIVATE-BRAIN_2026-12-02.md`.
 - Dazu (PR #40): Editor ohne Übersetzung durch den Browser (Guard 19 `nicht-uebersetzen.ts`), Fehler des Co-Piloten deutsch.
