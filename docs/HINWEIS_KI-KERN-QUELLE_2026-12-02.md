@@ -5,11 +5,11 @@ Klaus 02.12.2026: der KI-Kern soll in allen Pro-Apps gleich sein und mit **Pin**
 
 ## Für das Familienbüro heißt das
 
-| Baustein | Quelle | wie das Familienbüro ihn bekommt |
-| --- | --- | --- |
-| Maske | Familienakte | mit Pin über `bin/maske-nachziehen.mjs` (schon so) |
-| Whisper-Sprachkern | Mein-Rezeptbuch | mit Pin über `bin/sprachkern-nachziehen.mjs` (schon so) |
-| **KI-Kern** | **Familienakte `lib/claudekern/`** – sobald sie nach dem Muster des Familienbüros nachgezogen hat | **mit Pin** über ein Werkzeug `bin/kikern-nachziehen.mjs` (noch zu bauen, Vorbild `bin/maske-nachziehen.mjs`) statt der eigenen Fassung in `lib/kikern/` |
+| Baustein           | Quelle                                                                                            | wie das Familienbüro ihn bekommt                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Maske              | Familienakte                                                                                      | mit Pin über `bin/maske-nachziehen.mjs` (schon so)                                                                                                       |
+| Whisper-Sprachkern | Mein-Rezeptbuch                                                                                   | mit Pin über `bin/sprachkern-nachziehen.mjs` (schon so)                                                                                                  |
+| **KI-Kern**        | **Familienakte `lib/claudekern/`** – sobald sie nach dem Muster des Familienbüros nachgezogen hat | **mit Pin** über ein Werkzeug `bin/kikern-nachziehen.mjs` (noch zu bauen, Vorbild `bin/maske-nachziehen.mjs`) statt der eigenen Fassung in `lib/kikern/` |
 
 - **Das Familienbüro ist nicht die Quelle.** Es steht unter AGPL-3.0 und gibt keinen Code an die anderen Apps ab (`lib/kikern/HERKUNFT.md`).
   Was hier am Kern besser gebaut ist, wird in der Quelle nachgebaut und kommt über den Pin zurück.
