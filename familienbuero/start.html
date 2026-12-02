@@ -439,6 +439,10 @@
         }
       }
     </style>
+    <!-- Familienbüro Pro: die Anmeldung des Offline-Workers steht als erstes Skript mit Adresse (Klaus 02.12.2026).
+         Der Prüfer der Märkte (PWA Toolpoint, eigenschaften-pruefen.mjs) liest nur die ersten vier Skripte einer Seite;
+         weiter unten hielt er die App für nicht installierbar. defer: läuft wie vorher erst nach dem Lesen der Seite. -->
+    <script src="./sw-register.js" defer></script>
     <script src="./open-local.js" defer></script>
     <script src="./oeffnen-mit.js" defer></script>
     <script src="./landing-prefetch.js" defer></script>
@@ -645,7 +649,6 @@
         </p>
       </details>
     </footer>
-    <script src="./sw-register.js" defer></script>
     <script>
       // Installieren: Chrome meldet mit "beforeinstallprompt", dass die App
       // installierbar ist. Dann erscheint der Knopf; nach dem Installieren
