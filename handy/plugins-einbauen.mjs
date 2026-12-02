@@ -1,6 +1,7 @@
 // Familienbüro Pro: Spracheingabe in der Android-App (Nachtsitzung 01.12.2026). Läuft im Ablauf nach `cap add android`,
 // vor `cap sync`. Das Android-Projekt entsteht bei jedem Lauf frisch; hier kommen dazu:
 //   1. SprachfensterPlugin.java („ProSpeech“): Androids Sprachfenster für die Erkennung „Google“ -- die WebView hat keine
+//      (dazu AndroidDiktatPlugin.java „AndroidDiktat“: Androids Erkennung OHNE Fenster, Wahl „Android“, Klaus 02.12.2026)
 //      eigene Spracherkennung. Aus handy/vorlagen/SprachfensterPlugin.java.vorlage.
 //   2. ModellAblagePlugin.java („ModellAblage“): gemeinsame Ablage der Sprachmodelle (Ordnerwahl, Lesen unter
 //      https://localhost/_modellablage/, Schreibkanal MxAblageSchreiben, Prüfsumme, Mikrofon-Erlaubnis). Byte-gleiche Vorlage
@@ -53,6 +54,14 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       '</manifest>',
       '    <queries>\n        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>\n    </queries>\n</manifest>',
       'Abfrage Sprachfenster',
+    );
+  // Android-Spracheingabe ohne Fenster (AndroidDiktatPlugin): ab Android 11 sieht die App den Erkennungsdienst nur mit dieser Abfrage.
+  if (!manifest.includes('android.speech.RecognitionService'))
+    manifest = einmal(
+      manifest,
+      '    </queries>\n</manifest>',
+      '        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>\n</manifest>',
+      'Abfrage Erkennungsdienst',
     );
   const ziel = JSON.parse(lies(join(HIER, 'update-ziel.json')));
   if (!manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'))
@@ -109,6 +118,7 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
     'ModellAblage: COOP/COEP',
   ).replaceAll('{appId}', appId);
   const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const diktat = lies(join(HIER, 'vorlagen', 'AndroidDiktatPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const main = `package ${appId};
 
 import android.os.Bundle;
@@ -118,6 +128,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SprachfensterPlugin.class);
+        registerPlugin(AndroidDiktatPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
@@ -131,6 +142,7 @@ public class MainActivity extends BridgeActivity {
       [aktivitaet]: main,
       [join(java, 'ModellAblagePlugin.java')]: ablage,
       [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
+      [join(java, 'AndroidDiktatPlugin.java')]: diktat,
       [pfadePfad]: pfade,
       ...update,
     },
@@ -147,6 +159,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(p, inhalt);
   }
   console.log(
-    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Modell-Ablage (ohne COOP/COEP) · Mikrofon · androidx.webkit`,
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP) · Mikrofon · androidx.webkit`,
   );
 }

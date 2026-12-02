@@ -1,10 +1,13 @@
 /**
  * Familienbüro Pro: Spracheingabe -- die Wahl der Erkennung und der Stand der Modelle (Nachtsitzung 01.12.2026).
  *
- * Zwei Wege, wie in den anderen Pro-Apps (Bauregel Sage docs/components/21_spracheingabe.md § „Dritter Weg“):
- *   - Google: die Spracherkennung des Browsers; in der Android-App das Sprachfenster des Systems (android-sprachfenster.ts).
+ * Drei Wege (Bauregel Sage docs/components/21_spracheingabe.md § „Dritter Weg“; Bauanleitung docs/BAUANLEITUNG_SPRACHEINGABE.md):
+ *   - Google: die Spracherkennung des Browsers; in der Android-App das Sprachfenster des Systems (google.ts).
  *   - Auf dem Gerät: Whisper aus dem gemeinsamen Sprachkern (familienbuero/sprachkern/, byte-gleich mit Pin).
- * Ab Werk Google; „Auf dem Gerät“ gilt erst, wenn eine Stufe da ist. Gemerkt wird je Gerät (localStorage, Schema `fb-…`).
+ *   - Android (Klaus 02.12.2026, nur Android-App): Androids Erkennung ohne Fenster, wie die Tastatur (android-diktat.ts).
+ *     Unter Windows gibt es keinen dritten Weg (Klaus: die Spracheingabe von Windows ist zu schlecht).
+ * Ab Werk in der Android-App „Android“, sonst Google; „Auf dem Gerät“ gilt erst, wenn eine Stufe da ist. Gemerkt wird je
+ * Gerät (localStorage, Schema `fb-…`).
  */
 import {
   ABLAGE,
@@ -24,6 +27,7 @@ import {
   type Nativ,
 } from '../../familienbuero/sprachkern/modellablage.mjs';
 import { geraeteSprache, text } from '../../familienbuero/sprachkern/sprache.mjs';
+import { androidMoeglich } from './android-diktat';
 
 export const APP_NAME = 'Familienbüro Pro';
 export const WAHL_SPEICHER = 'fb-spracherkennung';
@@ -31,8 +35,10 @@ export const SPRACHE_SPEICHER = 'fb-diktat-sprache';
 /** „Weiter nach der Mikrofon-Erlaubnis“ (modellablage.mjs mikroErlaubnis/weiterNachStart). */
 export const WEITER_SPEICHER = 'fb-spracherkennung-weiter';
 
+export type Weg = 'google' | 'geraet' | 'android';
+
 export interface Wahl {
-  weg: 'google' | 'geraet';
+  weg: Weg;
   stufe: Stufe;
   jeSprache: Record<string, string>;
 }
@@ -76,7 +82,12 @@ function schreiben(schluessel: string, wert: unknown): void {
 export function wahl(): Wahl {
   const w = lesen<Partial<Wahl>>(WAHL_SPEICHER, {});
   return {
-    weg: w.weg === 'geraet' ? 'geraet' : 'google',
+    weg:
+      w.weg === 'geraet' || w.weg === 'android' || w.weg === 'google'
+        ? w.weg
+        : androidMoeglich()
+          ? 'android'
+          : 'google',
     stufe: (STUFEN_FOLGE as string[]).includes(String(w.stufe)) ? (w.stufe as Stufe) : 'mittel',
     jeSprache: w.jeSprache && typeof w.jeSprache === 'object' ? w.jeSprache : {},
   };
@@ -163,8 +174,10 @@ export async function standLesen(): Promise<Stand> {
   return s;
 }
 
-/** Welcher Weg gilt jetzt für diese Sprache? Ohne geladene Stufe immer Google. */
-export function wegJetzt(sprache: string, s: Stand): 'google' | 'geraet' {
+/** Welcher Weg gilt jetzt für diese Sprache? Ohne geladene Stufe Google; „Android“ nur in der Android-App. */
+export function wegJetzt(sprache: string, s: Stand, win: Window = window): Weg {
   const w = wahl();
+  // „Android“ nur, wo es das Plugin gibt (Android-App); sonst Google.
+  if (w.weg === 'android') return androidMoeglich(win) ? 'android' : 'google';
   return wegFuer(sprache, w, s.da[w.stufe]);
 }

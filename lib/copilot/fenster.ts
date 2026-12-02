@@ -268,7 +268,7 @@ export function fenster(o: FensterLage) {
       <details class="cp-wz" ${Z.wzAuf ? 'open' : ''}><summary>Werkzeuge <small>${wz.filter((x) => x.an).length} von ${wz.length} an</small></summary>
         ${wz.map((x) => `<label class="cp-wzz"><input type="checkbox" data-cwahl="werkzeug" value="${esc(x.name)}" ${x.an ? 'checked' : ''}><span>${esc(x.titel)}</span></label>`).join('')}</details>
       <div class="cp-ez"><label for="cp-knopf-an">✦-Knopf zeigen</label><input type="checkbox" id="cp-knopf-an" data-cwahl="knopf" ${e.knopfAus ? '' : 'checked'}></div>
-      <div class="cp-ez"><span>Spracherkennung<small>Google oder auf dem Gerät</small></span><a class="cp-k hell" href="./sprache.html" target="_blank" rel="noopener">Wählen</a></div>
+      <div class="cp-ez"><span>Spracherkennung und Mikrofon<small>Google, Android oder auf dem Gerät</small></span><a class="cp-k hell" href="./sprache.html" target="_blank" rel="noopener">Wählen</a></div>
       ${fertig}</div>`;
     }
     if (Z.tafel === 'wer') {

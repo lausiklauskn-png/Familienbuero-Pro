@@ -1,0 +1,243 @@
+package {appId};
+
+import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
+
+/**
+ * Familienbüro Pro (Klaus 02.12.2026): „Android-Spracheingabe“ -- die Spracherkennung von Android OHNE Fenster, wie die
+ * Spracheingabe der Tastatur. Sie hört weiter, bis die Person „Fertig“ tippt: Pausen beim Sprechen sind erlaubt (Android 13+
+ * eine Sitzung in Abschnitten, darunter neu starten nach jedem Abschnitt). Die App bekommt nur Text; den Ton hört der
+ * Erkennungsdienst des Geräts (meist Google). Mikrofon-Erlaubnis braucht die App dafür selbst (RECORD_AUDIO).
+ *
+ * Mikrofon wählen (Klaus 02.12.2026: Bluetooth-Mikrofon über einen Hub): mikrofone() nennt Bluetooth-, USB- und
+ * Kabel-Mikrofone (Android 12+), mikrofonSetzen({id}) leitet den Ton des Geräts für die Dauer des Diktats dorthin
+ * (setCommunicationDevice), mikrofonLoesen() gibt ihn zurück. Gilt für „Android“ und für Whisper; Androids Sprachfenster
+ * („Google“) nimmt immer das Mikrofon des Geräts.
+ *
+ * Seite: lib/sprache/android-diktat.ts. Ereignisse: „teil“ {text, fertig}, „zustand“ {hoert}, „ende“ {fehler}.
+ * Bauanleitung für die anderen Apps: docs/BAUANLEITUNG_SPRACHEINGABE.md.
+ */
+@CapacitorPlugin(name = "AndroidDiktat", permissions = { @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "mikro") })
+public class AndroidDiktatPlugin extends Plugin {
+    private static final int FEHLER_GRENZE = 5;
+    private final Handler haupt = new Handler(Looper.getMainLooper());
+    private SpeechRecognizer erkenner;
+    private String sprache = "de-DE";
+    /** Die Person hat noch nicht „Fertig“ getippt. */
+    private boolean aktiv;
+    private boolean beendet = true;
+    private int fehlerFolge;
+
+    @PluginMethod public void verfuegbar(PluginCall call) {
+        boolean da;
+        try { da = SpeechRecognizer.isRecognitionAvailable(getContext()); } catch (Exception e) { da = false; }
+        call.resolve(new JSObject().put("da", da));
+    }
+
+    // ── Mikrofon wählen ──────────────────────────────────────────────────────────────────────────────────────────────────
+    private Integer altModus;
+
+    private AudioManager ton() { return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE); }
+
+    private static String art(int typ) {
+        if (typ == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || typ == 26 /* TYPE_BLE_HEADSET */) return "bluetooth";
+        if (typ == AudioDeviceInfo.TYPE_USB_HEADSET || typ == AudioDeviceInfo.TYPE_USB_DEVICE) return "usb";
+        if (typ == AudioDeviceInfo.TYPE_WIRED_HEADSET) return "kabel";
+        return "";
+    }
+
+    @PluginMethod public void mikrofone(PluginCall call) {
+        JSArray liste = new JSArray();
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                for (AudioDeviceInfo d : ton().getAvailableCommunicationDevices()) {
+                    String a = art(d.getType());
+                    if (a.isEmpty()) continue;
+                    CharSequence n = d.getProductName();
+                    liste.put(new JSObject().put("id", d.getId()).put("art", a).put("name", n == null ? "" : n.toString()));
+                }
+            } catch (Exception ignored) { }
+        }
+        call.resolve(new JSObject().put("mikrofone", liste).put("waehlbar", Build.VERSION.SDK_INT >= 31));
+    }
+
+    private boolean setzen(int id) {
+        if (Build.VERSION.SDK_INT < 31 || id <= 0) return false;
+        try {
+            AudioManager am = ton();
+            for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                if (d.getId() != id) continue;
+                if (altModus == null) altModus = am.getMode();
+                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                return am.setCommunicationDevice(d);
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    private void loesen() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        try {
+            AudioManager am = ton();
+            am.clearCommunicationDevice();
+            if (altModus != null) am.setMode(altModus);
+        } catch (Exception ignored) { }
+        altModus = null;
+    }
+
+    @PluginMethod public void mikrofonSetzen(PluginCall call) {
+        int id = call.getInt("id", 0);
+        haupt.post(() -> call.resolve(new JSObject().put("ok", setzen(id))));
+    }
+
+    @PluginMethod public void mikrofonLoesen(PluginCall call) {
+        haupt.post(() -> { loesen(); call.resolve(); });
+    }
+
+    // ── Diktat ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+    @PluginMethod public void start(PluginCall call) {
+        String language = call.getString("language", "de-DE");
+        if (language == null || !language.matches("[a-z]{2}-[A-Z]{2}")) { call.reject("Bad language", "DIKTAT_BAD_INPUT"); return; }
+        if (getPermissionState("mikro") != PermissionState.GRANTED) { requestPermissionForAlias("mikro", call, "nachErlaubnis"); return; }
+        beginnen(call);
+    }
+
+    @PermissionCallback private void nachErlaubnis(PluginCall call) {
+        if (getPermissionState("mikro") != PermissionState.GRANTED) { call.reject("Microphone not allowed", "DIKTAT_NOT_ALLOWED"); return; }
+        beginnen(call);
+    }
+
+    @PluginMethod public void stop(PluginCall call) {
+        haupt.post(() -> {
+            aktiv = false;
+            if (erkenner == null || beendet) { ende(""); call.resolve(); return; }
+            try { erkenner.stopListening(); } catch (Exception e) { ende(""); }
+            // Kommt kein letzter Abschnitt mehr, endet es trotzdem.
+            haupt.postDelayed(() -> { if (!beendet) ende(""); }, 3000);
+            call.resolve();
+        });
+    }
+
+    private void beginnen(PluginCall call) {
+        sprache = call.getString("language", "de-DE");
+        haupt.post(() -> {
+            boolean da;
+            try { da = SpeechRecognizer.isRecognitionAvailable(getContext()); } catch (Exception e) { da = false; }
+            if (!da) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
+            schliessen();
+            try { erkenner = SpeechRecognizer.createSpeechRecognizer(getContext()); }
+            catch (Exception e) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
+            erkenner.setRecognitionListener(new Hoerer());
+            setzen(call.getInt("mikrofon", 0));
+            aktiv = true;
+            beendet = false;
+            fehlerFolge = 0;
+            hoeren();
+            call.resolve(new JSObject().put("abschnitte", Build.VERSION.SDK_INT >= 33));
+        });
+    }
+
+    private void hoeren() {
+        if (erkenner == null || !aktiv) return;
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, sprache)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L);
+        // Android 13+: eine Sitzung, die Abschnitte nach Pausen liefert, statt nach jeder Pause zu enden. Kennt der Dienst
+        // das nicht, liefert er wie früher onResults, und hoeren() startet neu.
+        if (Build.VERSION.SDK_INT >= 33)
+            i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS);
+        try { erkenner.startListening(i); }
+        catch (Exception e) { ende("nicht-da"); }
+    }
+
+    /** Nach einem Abschnitt weiterhören, bis „Fertig“. */
+    private void weiter() {
+        if (aktiv) haupt.postDelayed(this::hoeren, 120);
+        else ende("");
+    }
+
+    private void ende(String fehler) {
+        if (beendet) return;
+        beendet = true;
+        aktiv = false;
+        schliessen();
+        loesen();
+        notifyListeners("ende", new JSObject().put("fehler", fehler == null ? "" : fehler));
+    }
+
+    private void schliessen() {
+        if (erkenner == null) return;
+        try { erkenner.cancel(); } catch (Exception ignored) { }
+        try { erkenner.destroy(); } catch (Exception ignored) { }
+        erkenner = null;
+    }
+
+    private static String erster(Bundle b) {
+        ArrayList<String> t = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (t == null || t.isEmpty() || t.get(0) == null) return "";
+        String s = t.get(0).replaceAll("[\\p{Cntrl}]+", " ").trim();
+        return s.length() > 2000 ? s.substring(0, 2000) : s;
+    }
+
+    private void text(String t, boolean fertig) {
+        if (t.isEmpty()) return;
+        if (fertig) fehlerFolge = 0;
+        notifyListeners("teil", new JSObject().put("text", t).put("fertig", fertig));
+    }
+
+    @Override protected void handleOnDestroy() {
+        aktiv = false;
+        schliessen();
+        loesen();
+    }
+
+    private final class Hoerer implements RecognitionListener {
+        @Override public void onReadyForSpeech(Bundle b) { notifyListeners("zustand", new JSObject().put("hoert", true)); }
+        @Override public void onBeginningOfSpeech() { }
+        @Override public void onRmsChanged(float v) { }
+        @Override public void onBufferReceived(byte[] b) { }
+        @Override public void onEndOfSpeech() { }
+        @Override public void onPartialResults(Bundle b) { text(erster(b), false); }
+        @Override public void onResults(Bundle b) { text(erster(b), true); weiter(); }
+        @Override public void onSegmentResults(Bundle b) { text(erster(b), true); }
+        @Override public void onEndOfSegmentedSession() { weiter(); }
+        @Override public void onEvent(int typ, Bundle b) { }
+        @Override public void onError(int code) {
+            if (!aktiv) { ende(""); return; }
+            // Nichts gehört oder Zeit um: einfach weiterhören.
+            if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { weiter(); return; }
+            if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { ende("not-allowed"); return; }
+            if (code == SpeechRecognizer.ERROR_AUDIO) { ende("audio-capture"); return; }
+            if (code == SpeechRecognizer.ERROR_NETWORK || code == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                || code == SpeechRecognizer.ERROR_SERVER) { ende("network"); return; }
+            // 12/13: Sprache nicht da (Android 12+); 5/8: Dienst beschäftigt oder Neustart zu schnell -- ein paarmal erneut.
+            if (code == 12 || code == 13) { ende("language-not-supported"); return; }
+            if (++fehlerFolge >= FEHLER_GRENZE) { ende("nicht-da"); return; }
+            haupt.postDelayed(AndroidDiktatPlugin.this::hoeren, 400);
+        }
+    }
+}
