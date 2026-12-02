@@ -7,6 +7,15 @@ Windows-Spracheingabe. **Bauanleitung mit Pins:** `Familienbuero-Pro/docs/BAUANL
 Für **Private Brain Pro** und **Private Brain in der Privaten Akte** gibt es einen eigenen Brief:
 `Familienbuero-Pro/docs/BRIEF_SPRACHEINGABE_PRIVATE-BRAIN_2026-12-02.md`.
 
+## Quelle: die Familienakte (Klaus 02.12.2026)
+
+_„Die Quelle soll normalerweise Familienakte sein, aber wenn Familienakte wegfällt, soll die Quelle jemand anders übernehmen. Das wird
+noch geklärt.“_ **Reihenfolge:** zuerst die Familienakte (übernimmt die Bausteine byte-gleich vom Familienbüro und wird damit Quelle),
+danach alle anderen mit Pin von der Familienakte. Dasselbe gilt für die gemeinsamen Teile des **Co-Piloten** (Fenster, Brücke, Kosten,
+Schlüssel-Ablage, Prüfliste vor der Maske, Maske): Quelle Familienakte, mit Pin in die anderen Apps wie heute die Maske; die Werkzeugliste
+bleibt je App eigen. Das ändert die Entscheidung „eigener Kern je App“ vom 01.12. für diese Teile – vor dem Bau mit Klaus abstimmen, welche
+Teile genau. Ersatzquelle: offen.
+
 ## Für welche Apps
 
 Jede App mit einem Mikrofon-Knopf: Familienakte (Notiz, Suche, Co-Pilot), Private Akte (Suche, Kalender-Notizen, Co-Pilot), Datei-Organizer

@@ -26,6 +26,11 @@ Spracheingabe bzw. Einstellungen des Co-Piloten), nicht am Knopf.
 
 ## Die Bausteine (Pins)
 
+**Wer die Quelle ist (Klaus 02.12.2026):** _„Die Quelle soll normalerweise Familienakte sein, aber wenn Familienakte wegfällt, soll die
+Quelle jemand anders übernehmen. Das wird noch geklärt.“_ Darum: die **Familienakte rüstet zuerst nach** und übernimmt die Bausteine
+byte-gleich vom Familienbüro; danach ist sie die Quelle, und alle anderen Apps (auch das Familienbüro) ziehen mit Pin von dort nach. Bis
+dahin gilt der Stand unten. Wer einspringt, wenn die Familienakte wegfällt, ist offen.
+
 Quelle ist **Familienbüro Pro, `main` nach PR „Spracheingabe: Android ohne Fenster, Mikrofon wählen“ (Fassung 0.1.7)**. Byte-gleich
 übernehmen, nie von Hand ändern; nach dem Kopieren die SHA-256 vergleichen. Verbesserungen entstehen im Familienbüro und werden neu kopiert.
 

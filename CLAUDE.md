@@ -167,6 +167,8 @@ Whisper, unter Windows keine Windows-Spracheingabe; Mikrofon wählbar (Bluetooth
 - **Mikrofon** `lib/sprache/mikrofon.ts` (`fb-mikrofon`): APK Bluetooth/USB/Kabel ab Android 12 (Umleiten für Android und Whisper),
   Browser/Windows `deviceId` vor `getUserMedia` (nur Whisper; Google nimmt das Standard-Mikrofon). Sprachkern unverändert.
 - Einstellung `sprache.html`: Chips Google · Android · Auf dem Gerät, Zeile Mikrofon, Testknopf 🎙 Android; Co-Pilot › „Spracherkennung und Mikrofon“.
+- **Quelle der gemeinsamen Teile (Klaus 02.12.):** normalerweise die Familienakte (Spracheingabe und die gemeinsamen Teile des Co-Piloten,
+  mit Pin wie die Maske); fällt sie weg, übernimmt eine andere App – noch offen. Bis die Familienakte nachgerüstet hat, gilt der Stand hier.
 - **Pins für die anderen Apps:** `docs/BAUANLEITUNG_SPRACHEINGABE.md` (SHA-256 der drei Bausteine). Briefe:
   `docs/BRIEF_SPRACHEINGABE_ALLE-APPS_2026-12-02.md`, `docs/BRIEF_SPRACHEINGABE_PRIVATE-BRAIN_2026-12-02.md`.
 - Dazu (PR #40): Editor ohne Übersetzung durch den Browser (Guard 19 `nicht-uebersetzen.ts`), Fehler des Co-Piloten deutsch.
