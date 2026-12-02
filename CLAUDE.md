@@ -200,8 +200,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - Plugin byte-gleich aus dem Datei-Organizer unter `handy/vorlagen/update/` (Pin `HERKUNFT.json`; nie von Hand), eingesetzt von `handy/plugins-einbauen.mjs`
   (Schritt 4: Meta-Daten aus `handy/update-ziel.json`, REQUEST_INSTALL_PACKAGES, eddsa, `update/` im FileProvider). Feed `tools/update-feed-android.mjs`,
   Schritt „Update-Server“ in `android.yml` nur mit `veroeffentlichen = ja`; ohne öffentlichen Schlüssel übersprungen.
-- **Wartet auf Klaus:** öffentlicher Schlüssel in `handy/update-ziel.json`, Server-Ordner `familienbuero`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY`
-  in `android-production`. Proben `test/unit/spracheingabe.test.ts` (Gegenprobe ohne Anmeldung rot), Startseite mit gestellter Brücke. Gerät und Gradle ungeprüft.
+- **Eingerichtet:** öffentlicher Schlüssel in `handy/update-ziel.json`, Server-Ordner `familienbuero`, Geheimnisse `UPDATE_SIGNING_KEY`/`UPDATE_UPLOAD_KEY`
+  in `android-production`; der Schritt „Update-Server“ lief mit 0.1.6 grün (erste Fassung mit Feed – das Fähnchen meldet sich ab 0.1.7). Proben `test/unit/spracheingabe.test.ts` (Gegenprobe ohne Anmeldung rot), Startseite mit gestellter Brücke. Gerät und Gradle ungeprüft.
 
 ## Dauerhafte Android-Signatur (Klaus 27.11.2026: „Eins mit festem Schlüssel“)
 
