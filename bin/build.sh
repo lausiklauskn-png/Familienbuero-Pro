@@ -78,6 +78,9 @@ if [ -f "familienbuero/geschenk/index.html" ]; then
     cp "familienbuero/geschenk/index.html" "$DIST_DIR/geschenk/index.html"
 fi
 # Dieselbe Box nur mit der Web-App: Box, Buch, der Anhänger öffnet die App.
+# Familienbüro Pro: Seite „Was kann das Familienbüro?“ (Wackel-Knöpfchen der Startseite).
+cp "familienbuero/was-kann.html" "$DIST_DIR/was-kann.html"
+
 if [ -f "familienbuero/geschenk/web/index.html" ]; then
     mkdir -p "$DIST_DIR/geschenk/web"
     cp "familienbuero/geschenk/web/index.html" "$DIST_DIR/geschenk/web/index.html"
