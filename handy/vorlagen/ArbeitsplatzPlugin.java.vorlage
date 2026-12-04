@@ -1,0 +1,285 @@
+package {appId};
+
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.UriPermission;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.util.Base64;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import de.familyprojekt.tresor.Ablage;
+import de.familyprojekt.tresor.Hauptordner;
+import de.familyprojekt.tresor.SafAblage;
+import de.familyprojekt.tresor.UnterAblage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Familienbüro Pro: Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Plan Privat-Brain-Pro docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md).
+ *
+ * Der Nutzer wählt nur den Speicher (SD-Karte, Gerätespeicher, USB-Stick), nie einen Ordner:
+ *  - „arbeit“: der Pro-Tresor wird am Inhalt gefunden (Hauptordner.suchen aus dem Tresor-Paket, byte-gleich aus Workflow-PDF-Pro); ohne
+ *    Tresor entsteht bzw. gilt `Family_Projekt_de/`. Darin der eigene Unterordner `Familienbuero/` (unverschlüsselt, nur das Familienbüro
+ *    schreibt hinein). Gespeichert wird dort erst, wenn die Seite nach dem Umzug `aktivieren` sagt (kopieren, prüfen, erst dann umstellen).
+ *  - „backup“: fester Ordner `Familienbuero-Backup/` im gewählten Speicher, nie im Tresor. Ob es derselbe Datenträger ist, sagt
+ *    `datentraeger` (die Seite zeigt dann einen ruhigen Hinweis).
+ *  - „vorher“: der frühere Arbeitsplatz, solange der Umzug zum neuen nicht bestätigt ist (nur lesen).
+ *
+ * Nichts wird gelöscht. Überschrieben wird nur mit `ueberschreiben` (Speichern eines Dokuments an seinem Platz); Backup, Einlesen und
+ * Umzug schreiben nie über eine vorhandene Datei. Freigaben gibt die App nur zurück, wenn kein anderer Teil sie braucht (Freigaben).
+ * Eingesetzt von handy/plugins-einbauen.mjs; die Seite spricht es über lib/arbeitsplatz/android.ts an.
+ */
+@CapacitorPlugin(name = "FbArbeitsplatz")
+public class ArbeitsplatzPlugin extends Plugin {
+    static final String FAMILY = "Family_Projekt_de", ARBEIT = "Familienbuero", BACKUP = "Familienbuero-Backup";
+    private static final int GRENZE = 300 * 1024 * 1024;
+    private static final int RECHTE = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private final ExecutorService arbeiter = Executors.newSingleThreadExecutor();
+
+    private ContentResolver cr() { return getContext().getContentResolver(); }
+    private SharedPreferences prefs() { return getContext().getSharedPreferences(Freigaben.SPEICHER, Activity.MODE_PRIVATE); }
+
+    private interface Arbeit { JSObject tun() throws Exception; }
+    private void arbeit(PluginCall call, Arbeit a) {
+        arbeiter.execute(() -> {
+            try { call.resolve(a.tun()); }
+            catch (IOException e) { call.reject(String.valueOf(e.getMessage()), String.valueOf(e.getMessage())); }
+            catch (Exception e) { call.reject("FB_NICHT_ERREICHBAR", "FB_NICHT_ERREICHBAR"); }
+        });
+    }
+
+    private static boolean ortGueltig(String ort) { return Freigaben.ARBEIT.equals(ort) || Freigaben.BACKUP.equals(ort) || "vorher".equals(ort); }
+
+    private boolean gehalten(String uri) {
+        if (uri == null) return false;
+        for (UriPermission p : cr().getPersistedUriPermissions()) if (p.getUri().toString().equals(uri) && p.isWritePermission()) return true;
+        return false;
+    }
+
+    /** Die Ablage eines Ortes (der feste Unterordner im gewählten Speicher); IOException, wenn er nicht (mehr) erreichbar ist. */
+    private Ablage ablage(String ort) throws IOException {
+        if (!ortGueltig(ort)) throw new IOException("FB_ORT");
+        String uri = prefs().getString(ort + "_uri", null), pfad = prefs().getString(ort + "_pfad", "");
+        if (uri == null || !gehalten(uri)) throw new IOException("FB_NICHT_ERREICHBAR");
+        Ablage a = new SafAblage(cr(), Uri.parse(uri));
+        if (pfad.isEmpty()) return a;
+        if (!a.istOrdner(pfad)) throw new IOException("FB_NICHT_ERREICHBAR");
+        return new UnterAblage(a, pfad);
+    }
+
+    private String wurzelName(Uri baum) {
+        String id = DocumentsContract.getTreeDocumentId(baum), name = "";
+        try (Cursor c = cr().query(DocumentsContract.buildDocumentUriUsingTree(baum, id), new String[] { DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        } catch (Exception keinName) { /* unten aus der Kennung */ }
+        // Ein ganzer Speicher heißt in der Kennung „1234-5678:“; sein Anzeigename ist das Laufwerk, kein Ordner.
+        String rest = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+        if (rest.isEmpty()) return "";
+        if (name == null || name.isEmpty()) { int k = rest.lastIndexOf('/'); name = k >= 0 ? rest.substring(k + 1) : rest; }
+        return name;
+    }
+
+    private JSObject beschreibung(String ort) {
+        String uri = prefs().getString(ort + "_uri", null);
+        if (uri == null) return null;
+        JSObject o = new JSObject();
+        o.put("anzeige", prefs().getString(ort + "_anzeige", ""));
+        o.put("ort", prefs().getString(ort + "_art", ""));
+        o.put("datentraeger", prefs().getString(ort + "_dt", ""));
+        o.put("erreichbar", gehalten(uri));
+        if (Freigaben.ARBEIT.equals(ort)) o.put("aktiv", prefs().getBoolean("arbeit_aktiv", false));
+        return o;
+    }
+
+    @PluginMethod public void zustand(PluginCall call) {
+        JSObject r = new JSObject();
+        JSObject a = beschreibung(Freigaben.ARBEIT), b = beschreibung(Freigaben.BACKUP);
+        r.put("arbeit", a == null ? JSObject.NULL : a);
+        r.put("backup", b == null ? JSObject.NULL : b);
+        r.put("vorher", prefs().getString("vorher_uri", null) != null);
+        call.resolve(r);
+    }
+
+    /** Androids Ordnerwahl; die Seite sagt dazu „Speicher wählen“. zweck = arbeit | backup. */
+    @PluginMethod public void waehlen(PluginCall call) {
+        String zweck = call.getString("zweck", "");
+        if (!Freigaben.ARBEIT.equals(zweck) && !Freigaben.BACKUP.equals(zweck)) { call.reject("FB_ORT", "FB_ORT"); return; }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(RECHTE | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        startActivityForResult(call, i, "gewaehlt");
+    }
+
+    @ActivityCallback
+    private void gewaehlt(PluginCall call, ActivityResult ergebnis) {
+        if (call == null) return;
+        Intent d = ergebnis.getData();
+        if (ergebnis.getResultCode() != Activity.RESULT_OK || d == null || d.getData() == null) { call.reject("FB_ABGEBROCHEN", "FB_ABGEBROCHEN"); return; }
+        Uri u = d.getData();
+        String zweck = call.getString("zweck", "");
+        arbeit(call, () -> {
+            try { cr().takePersistableUriPermission(u, RECHTE); } catch (SecurityException e) { throw new IOException("FB_NICHT_ERREICHBAR"); }
+            try { return einrichten(zweck, u); }
+            catch (IOException abgewiesen) {
+                // Abgewiesen: die eben genommene Freigabe nur zurückgeben, wenn kein anderer Teil der App (Arbeitsplatz, Backup,
+                // Modellablage) dieselbe Adresse benutzt -- sonst verlöre er den Zugriff (Fehler aus Private Brain Pro 1.0.67).
+                if (!Freigaben.inGebrauch(getContext(), u.toString(), "")) try { cr().releasePersistableUriPermission(u, RECHTE); } catch (Exception schonWeg) { }
+                throw abgewiesen;
+            }
+        });
+    }
+
+    private JSObject einrichten(String zweck, Uri u) throws IOException {
+        SafAblage a = new SafAblage(cr(), u);
+        String name = wurzelName(u);
+        Hauptordner.Ergebnis e = Hauptordner.suchen(a, name);
+        String basis, art, pfad;
+        if (Freigaben.ARBEIT.equals(zweck)) {
+            if (Hauptordner.UNTERORDNER.equals(e.art) || ARBEIT.equals(name) || BACKUP.equals(name)) throw new IOException("FB_SPEICHER_WAEHLEN");
+            if (Hauptordner.MEHRERE.equals(e.art)) throw new IOException("FB_TRESOR_MEHRERE");
+            if (e.gefunden()) { basis = e.pfad; art = "tresor"; }
+            else if (FAMILY.equals(name)) { basis = ""; art = "family"; }
+            else { basis = FAMILY; art = "family"; }
+            pfad = basis.isEmpty() ? ARBEIT : basis + "/" + ARBEIT;
+        } else {
+            if (Hauptordner.UNTERORDNER.equals(e.art) || (e.gefunden() && e.pfad.isEmpty()) || FAMILY.equals(name) || ARBEIT.equals(name)) throw new IOException("FB_BACKUP_IM_TRESOR");
+            art = "backup";
+            pfad = BACKUP.equals(name) ? "" : BACKUP;
+        }
+        if (!pfad.isEmpty()) {
+            String erster = pfad.contains("/") ? pfad.substring(0, pfad.indexOf('/')) : pfad;
+            if (a.gibtEs(erster) && !a.istOrdner(erster)) throw new IOException("FB_NAME_BELEGT");
+            a.ordner(pfad);
+            if (!a.istOrdner(pfad)) throw new IOException("FB_NICHT_ERREICHBAR");
+        }
+        String alt = prefs().getString(zweck + "_uri", null), dt = Freigaben.datentraeger(u);
+        String anzeige = (name.isEmpty() ? "Speicher" : name) + (pfad.isEmpty() ? "" : "/" + pfad);
+        SharedPreferences.Editor ed = prefs().edit();
+        if (Freigaben.ARBEIT.equals(zweck)) {
+            // Der frühere Arbeitsplatz bleibt lesbar, bis der Umzug bestätigt ist (aktivieren).
+            if (alt != null && !(alt.equals(u.toString()) && pfad.equals(prefs().getString("arbeit_pfad", "")))) {
+                ed.putString("vorher_uri", alt).putString("vorher_pfad", prefs().getString("arbeit_pfad", ""));
+            }
+            ed.putBoolean("arbeit_aktiv", false);
+        }
+        ed.putString(zweck + "_uri", u.toString()).putString(zweck + "_pfad", pfad).putString(zweck + "_art", art)
+            .putString(zweck + "_anzeige", anzeige).putString(zweck + "_dt", dt).commit();
+        if (Freigaben.BACKUP.equals(zweck) && alt != null && !alt.equals(u.toString())) freigeben(alt, Freigaben.BACKUP);
+        String anderer = prefs().getString((Freigaben.ARBEIT.equals(zweck) ? Freigaben.BACKUP : Freigaben.ARBEIT) + "_dt", "");
+        return new JSObject().put("anzeige", anzeige).put("ort", art).put("datentraeger", dt)
+            .put("gleicherDatentraeger", !dt.isEmpty() && dt.equals(anderer));
+    }
+
+    /** Gibt eine Freigabe zurück, außer ein anderer Teil der App benutzt dieselbe Adresse noch. */
+    private void freigeben(String uri, String wer) {
+        if (uri == null || Freigaben.inGebrauch(getContext(), uri, wer)) return;
+        if (uri.equals(prefs().getString("vorher_uri", null))) return;
+        try { cr().releasePersistableUriPermission(Uri.parse(uri), RECHTE); } catch (Exception schonWeg) { }
+    }
+
+    /** Nach dem geprüften Umzug: ab jetzt speichert das Familienbüro im Arbeitsplatz; der frühere Ort bleibt, nur die Freigabe geht. */
+    @PluginMethod public void aktivieren(PluginCall call) {
+        arbeit(call, () -> {
+            if (prefs().getString("arbeit_uri", null) == null) throw new IOException("FB_NICHT_ERREICHBAR");
+            String vorher = prefs().getString("vorher_uri", null);
+            prefs().edit().putBoolean("arbeit_aktiv", true).remove("vorher_uri").remove("vorher_pfad").commit();
+            if (vorher != null) freigeben(vorher, "vorher");
+            return new JSObject().put("aktiv", true);
+        });
+    }
+
+    private static String sha256(InputStream in) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] puffer = new byte[65536]; int n;
+        while ((n = in.read(puffer)) != -1) md.update(puffer, 0, n);
+        StringBuilder s = new StringBuilder();
+        for (byte b : md.digest()) s.append(String.format("%02x", b));
+        return s.toString();
+    }
+
+    private String kennung(SafAblage basis, Ablage a, String name) throws IOException {
+        String praefix = a instanceof UnterAblage ? ((UnterAblage) a).praefix() : "";
+        return basis.kennung(praefix.isEmpty() ? name : praefix + "/" + name);
+    }
+
+    private static void namepruefen(String name) throws IOException {
+        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..") || name.length() > 200 || name.matches(".*[\\\\/:*?\"<>|\\x00-\\x1f].*")) throw new IOException("FB_NAME");
+    }
+
+    /** Dateien direkt im Ort (keine Unterordner): Name, Größe, SHA-256 (die feste Kennung beim Abgleich). */
+    @PluginMethod public void liste(PluginCall call) {
+        String ort = call.getString("ort", "");
+        arbeit(call, () -> {
+            Ablage a = ablage(ort);
+            Uri u = Uri.parse(prefs().getString(ort + "_uri", ""));
+            SafAblage basis = new SafAblage(cr(), u);
+            JSArray dateien = new JSArray();
+            for (String name : a.liste("")) {
+                if (a.istOrdner(name) || name.startsWith(".")) continue;
+                String k = kennung(basis, a, name);
+                if (k == null) continue;
+                String sha;
+                try (InputStream in = cr().openInputStream(DocumentsContract.buildDocumentUriUsingTree(u, k))) {
+                    if (in == null) continue;
+                    sha = sha256(in);
+                }
+                dateien.put(new JSObject().put("name", name).put("groesse", a.groesse(name)).put("sha256", sha));
+            }
+            return new JSObject().put("dateien", dateien);
+        });
+    }
+
+    @PluginMethod public void lesen(PluginCall call) {
+        String ort = call.getString("ort", ""), name = call.getString("name", "");
+        arbeit(call, () -> {
+            namepruefen(name);
+            return new JSObject().put("daten", Base64.encodeToString(ablage(ort).lesen(name, GRENZE), Base64.NO_WRAP));
+        });
+    }
+
+    /** Schreibt eine Datei; mit ueberschreiben=false nie über eine vorhandene (FB_DATEI_DA). Antwort: sha256 des zurückgelesenen Inhalts. */
+    @PluginMethod public void schreiben(PluginCall call) {
+        String ort = call.getString("ort", ""), name = call.getString("name", ""), daten = call.getString("daten", "");
+        boolean ueber = Boolean.TRUE.equals(call.getBoolean("ueberschreiben", false));
+        arbeit(call, () -> {
+            namepruefen(name);
+            if ("vorher".equals(ort)) throw new IOException("FB_ORT");
+            Ablage a = ablage(ort);
+            Uri u = Uri.parse(prefs().getString(ort + "_uri", ""));
+            SafAblage basis = new SafAblage(cr(), u);
+            byte[] bytes = Base64.decode(daten, Base64.DEFAULT);
+            String k = kennung(basis, a, name);
+            if (k != null) {
+                if (!ueber) throw new IOException("FB_DATEI_DA");
+                if (a.istOrdner(name)) throw new IOException("FB_NAME_BELEGT");
+                try (OutputStream out = cr().openOutputStream(DocumentsContract.buildDocumentUriUsingTree(u, k), "wt")) {
+                    if (out == null) throw new IOException("FB_NICHT_ERREICHBAR");
+                    out.write(bytes);
+                }
+            } else {
+                try (OutputStream out = a.neu(name)) { out.write(bytes); }
+                k = kennung(new SafAblage(cr(), u), a, name);
+                if (k == null) throw new IOException("FB_NICHT_ERREICHBAR");
+            }
+            String sha;
+            try (InputStream in = cr().openInputStream(DocumentsContract.buildDocumentUriUsingTree(u, k))) {
+                if (in == null) throw new IOException("FB_NICHT_ERREICHBAR");
+                sha = sha256(in);
+            }
+            return new JSObject().put("name", name).put("sha256", sha);
+        });
+    }
+}

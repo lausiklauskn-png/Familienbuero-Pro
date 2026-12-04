@@ -18,6 +18,7 @@
  */
 import { t } from '@ranuts/shared/i18n';
 import { HANDLES_STORE, requestToPromise, withStores } from './history/db';
+import { inArbeitsplatzSpeichern, webStartOrdner } from './arbeitsplatz';
 
 /** Only the parts of the File System Access API this module uses. */
 interface WritableFileStream {
@@ -32,6 +33,7 @@ interface FileHandle {
 }
 type SavePicker = (options: {
   suggestedName?: string;
+  startIn?: unknown;
   types?: Array<{ description: string; accept: Record<string, string[]> }>;
 }) => Promise<FileHandle>;
 
@@ -159,14 +161,18 @@ export async function saveInAndroidShell(file: File, scope: object = globalThis)
     }
   ).Capacitor;
   const filesystem = capacitor?.Plugins?.Filesystem;
-  if (!capacitor?.isNativePlatform?.() || !filesystem) return null;
+  if (!capacitor?.isNativePlatform?.()) return null;
+  const name = file.name.replace(/[\\/:*?"<>|]+/g, '_') || 'Dokument';
+  // Ein Arbeitsplatz (Klaus 03.12.2026): ist er eingerichtet und umgezogen, speichert die App im Pro-Tresor (…/Familienbuero/).
+  const imArbeitsplatz = await inArbeitsplatzSpeichern(name, new Uint8Array(await file.arrayBuffer()), scope);
+  if (imArbeitsplatz) return imArbeitsplatz;
+  if (!filesystem) return null;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = '';
     for (let i = 0; i < bytes.length; i += 0x8000) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     }
-    const name = file.name.replace(/[\\/:*?"<>|]+/g, '_') || 'Dokument';
     await filesystem.writeFile({
       path: `${ANDROID_SAVE_FOLDER}/${name}`,
       data: btoa(binary),
@@ -220,9 +226,12 @@ export async function saveToDiskFile(
 
   if (!handle) {
     const extension = file.name.includes('.') ? `.${file.name.split('.').pop()}` : '';
+    // Familienbüro Pro: mit gewähltem Arbeitsplatz öffnet das Fenster dort (Ein Arbeitsplatz, Klaus 03.12.2026).
+    const startIn = await webStartOrdner();
     try {
       handle = await picker({
         suggestedName: file.name,
+        ...(startIn ? { startIn } : {}),
         types: [
           {
             description,

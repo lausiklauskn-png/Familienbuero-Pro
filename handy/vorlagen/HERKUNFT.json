@@ -3,7 +3,7 @@
     "quelle": "lausiklauskn-png/Mein-Mixarium paket/android/ModellAblagePlugin.java.vorlage",
     "commit": "76326c51eb15a399fcef3fbc56d195ddc83f270c",
     "sha256": "f4c0ebc3378d11a2f65fc64d7084d7e8a5caac15eb2690e478f7c9611905c71b",
-    "abweichung": "keine in der Vorlage; handy/plugins-einbauen.mjs setzt das Paket ein und schaltet COOP/COEP ab"
+    "abweichung": "keine in der Vorlage; handy/plugins-einbauen.mjs setzt das Paket ein, schaltet COOP/COEP ab und lässt die alte Freigabe nur zurückgeben, wenn Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67, Ein Arbeitsplatz 03.12.2026)"
   },
   "SprachfensterPlugin.java.vorlage": {
     "quelle": "lausiklauskn-png/Datei-Organizer android/app/src/main/java/de/familyprojekt/dateiorganizer/DoSpeechPlugin.java",

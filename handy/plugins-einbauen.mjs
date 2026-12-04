@@ -12,6 +12,10 @@
 //   4. Update-Fähnchen (Klaus 01.12.2026, Muster Private Akte): DoUpdatesPlugin, UpdateFeed, Json, PluginWorker, NativeUtil byte-gleich
 //      aus dem Datei-Organizer (handy/vorlagen/update/, Pin HERKUNFT.json) unter de/familyprojekt/dateiorganizer/; das Ziel aus
 //      handy/update-ziel.json als vier Meta-Daten, REQUEST_INSTALL_PACKAGES, Ed25519-Bibliothek, Cache-Ordner update/ im FileProvider.
+//   5. Ein Arbeitsplatz (Klaus 03.12.2026): ArbeitsplatzPlugin („FbArbeitsplatz“, eigene Vorlage) und Freigaben (wer welche Ordnerfreigabe
+//      benutzt); dazu das Tresor-Paket de.familyprojekt.tresor byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/tresor/, Pin HERKUNFT.json)
+//      für Hauptordner.suchen. Zweite benannte Abweichung an der Modellablage: sie gibt ihre alte Freigabe nur zurück, wenn
+//      Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67: sonst verlöre der Arbeitsplatz oder das Backup den Zugriff).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
 // Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
@@ -22,6 +26,9 @@ import { fileURLToPath } from 'node:url';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 export const ISOLATION_ALT = 'if (w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) {';
+export const FREIGABE_ALT = 'if (alt != null && !alt.equals(u.toString())) try {';
+export const FREIGABE_NEU =
+  'if (alt != null && !alt.equals(u.toString()) && !Freigaben.inGebrauch(getContext(), alt, Freigaben.MODELLABLAGE)) /* Familienbüro Pro: nur, wenn kein anderer Teil die Freigabe braucht */ try {';
 export const ISOLATION_NEU =
   'if (false && w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) { // Familienbüro Pro: ohne COOP/COEP (Editor-Rahmen)';
 
@@ -112,11 +119,25 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       'androidx.webkit',
     );
   const ablage = einmal(
-    lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
-    ISOLATION_ALT,
-    ISOLATION_NEU,
-    'ModellAblage: COOP/COEP',
+    einmal(
+      lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
+      ISOLATION_ALT,
+      ISOLATION_NEU,
+      'ModellAblage: COOP/COEP',
+    ),
+    FREIGABE_ALT,
+    FREIGABE_NEU,
+    'ModellAblage: Freigabe in Gebrauch',
   ).replaceAll('{appId}', appId);
+  const arbeitsplatz = lies(join(HIER, 'vorlagen', 'ArbeitsplatzPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const freigaben = lies(join(HIER, 'vorlagen', 'Freigaben.java.vorlage')).replaceAll('{appId}', appId);
+  const tresorOrdner = join(projekt, 'app', 'src', 'main', 'java', 'de', 'familyprojekt', 'tresor');
+  const tresor = Object.fromEntries(
+    Object.keys(JSON.parse(lies(join(HIER, 'vorlagen', 'tresor', 'HERKUNFT.json'))).dateien).map((d) => [
+      join(tresorOrdner, d),
+      lies(join(HIER, 'vorlagen', 'tresor', d)),
+    ]),
+  );
   const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const diktat = lies(join(HIER, 'vorlagen', 'AndroidDiktatPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const main = `package ${appId};
@@ -130,6 +151,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SprachfensterPlugin.class);
         registerPlugin(AndroidDiktatPlugin.class);
         registerPlugin(ModellAblagePlugin.class);
+        registerPlugin(ArbeitsplatzPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
     }
@@ -143,8 +165,11 @@ public class MainActivity extends BridgeActivity {
       [join(java, 'ModellAblagePlugin.java')]: ablage,
       [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
       [join(java, 'AndroidDiktatPlugin.java')]: diktat,
+      [join(java, 'ArbeitsplatzPlugin.java')]: arbeitsplatz,
+      [join(java, 'Freigaben.java')]: freigaben,
       [pfadePfad]: pfade,
       ...update,
+      ...tresor,
     },
   };
 }
@@ -159,6 +184,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(p, inhalt);
   }
   console.log(
-    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP) · Mikrofon · androidx.webkit`,
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Mikrofon · androidx.webkit`,
   );
 }

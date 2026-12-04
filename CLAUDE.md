@@ -118,6 +118,34 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Sitzungskette; nicht veröffentlicht, keine Fassung erhöht)
+
+Plan und Kette: Privat-Brain-Pro `docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md`, `docs/KETTE_2026-12-03_EIN-ARBEITSPLATZ.md`.
+**Regel: Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup.** Der Nutzer wählt nur
+den **Speicher**, nie einen Ordner. Abschluss dieser Sitzung: `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`.
+
+- **Karte „Arbeitsplatz und Backup“** oben auf der Einstellungsseite (`sprache.html`, Zahnrad; Titel jetzt „Einstellungen“), `lib/arbeitsplatz/seite.ts`:
+  „Wo arbeitest du?“ und „Wohin sicherst du?“ je mit „Speicher wählen“, „Jetzt sichern“, „Backup einlesen“; Erklärungen hinter ⓘ, keine Kästen im Kasten.
+- **Arbeitsplatz:** Pro-Tresor am Inhalt gefunden (`tresorordner.json`; Android über `Hauptordner.suchen` des Tresor-Pakets), sonst `Family_Projekt_de/`
+  (vorhanden oder neu); darin der eigene Ordner **`Familienbuero/`** (unverschlüsselt, nur das Familienbüro schreibt hinein). Ein Fach, der eigene Ordner
+  oder mehrere Tresore werden abgewiesen. Android speichert nach dem Umzug dorthin (`saveInAndroidShell` → `inArbeitsplatzSpeichern`), sonst wie bisher
+  nach Dokumente/Familienbuero. Web-App/Windows: das „Speichern unter“-Fenster öffnet im Arbeitsplatz (`startIn`).
+- **„In den Tresor umziehen“** (nur Android, ruhiger Hinweis solange Dokumente/Familienbuero Dateien hat oder nicht umgezogen ist): kopieren, jede Datei
+  zurücklesen und prüfen (SHA-256), **erst dann** `aktivieren`; ein Fehler → nicht umgestellt. Der alte Ordner bleibt, ein früherer Arbeitsplatz ebenso.
+- **Backup:** fester Ordner **`Familienbuero-Backup/`** im gewählten Speicher, nie im Tresor; Android meldet „Gleicher Datenträger wie der Arbeitsplatz“
+  (`Freigaben.datentraeger`). Auto-Backup nur Android: nach dem Speichern höchstens einmal am Tag, still, wenn der Datenträger steckt (`fb-backup-zuletzt`).
+- **Einlesen ergänzt nur** (`lib/arbeitsplatz/abgleich.ts`): Kennung = Inhalt (SHA-256); derselbe Inhalt unter jedem Namen gilt als da; belegter Name mit
+  anderem Inhalt → „ (2)“ (Schreibung egal, SD-Karte); nie überschreiben, nie löschen. Dasselbe für Sichern und Umzug.
+- **Android:** Plugin `FbArbeitsplatz` (`handy/vorlagen/ArbeitsplatzPlugin.java.vorlage`, eigen) und `Freigaben` (`Freigaben.java.vorlage`): **jede Rückgabe einer
+  Ordnerfreigabe fragt vorher `Freigaben.inGebrauch`** (Arbeitsplatz, Backup, früherer Arbeitsplatz, Modellablage). Gefundener Fehler wie Private Brain Pro
+  1.0.67: die Modellablage-Vorlage (Mein Mixarium, byte-gleich) gab ihre alte Freigabe ungeprüft zurück – `plugins-einbauen.mjs` setzt die Prüfung beim
+  Einbau ein (benannte Abweichung, Vorlage unverändert). Tresor-Paket `de.familyprojekt.tresor` byte-gleich aus **Workflow-PDF-Pro @ 526875f** unter
+  `handy/vorlagen/tresor/` (Pin `HERKUNFT.json`; nie von Hand, nur neu kopieren). Web: Ordner-Griffe in der Datenbank `FamilienbueroArbeitsplatz`.
+- Proben: `test/unit/arbeitsplatz.test.ts` 25 (Gegenproben im Test; von Hand rot: ohne Inhalt-Kennung, Umstellen trotz Fehler, Modellablage ungeprüft,
+  Speichern ohne Arbeitsplatz, Überschreiben im Abgleich) · Browser `test/probe/arbeitsplatz-probe.mjs` 23 (echte Ordner-Griffe des Browsers, gestellte
+  Android-Hülle, 360 px, Gegenprobe ohne Ordnerwahl) · `sprache-probe.mjs` 25 · `pnpm run test` 7363 grün. Java nur gegen Platzhalter-Klassen übersetzt
+  (javac), Gradle in der CI; **am Gerät ungeprüft** (SAF-Ordnerwahl, SD-Karte, USB, WebView2 unter Windows).
+
 ## Co-Pilot „Mit KI arbeiten“ (Klaus 01./02.12.2026, Fassung 0.1.6)
 
 **Veröffentlicht 02.12.2026** (Klaus: „nach dem Zusammenführen die App veröffentlichen … die Windows-Version bauen“): Web-App über Pages
@@ -251,8 +279,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - Rechtschreibprüfung ist im Kern abgeschaltet. Cambria, Segoe UI, Aptos fehlen im Katalog (Ersatzschrift).
 - Noch nicht gebaut: Markieren und Notizen beim Lesen, eigene Schriften importieren, Post über Private Brain
   Pro, Anschluss an die Familienakte (Unterlagen öffnen, als neue Fassung zurücklegen).
-- **Pro-Tresor (Klaus 01.12.2026, nur Plan):** eigene Ablage und Eingangsfach im gemeinsamen Tresor `Family_Projekt_de`, Rundweg Akte →
-  Familienbüro → Akte als neue Fassung. Plan: `docs/plans/PLAN_PRO-TRESOR.md`.
+- **Pro-Tresor (Klaus 01.12.2026, Plan):** der eigene Ordner im Tresor ist seit 03.12. gebaut (oben „Ein Arbeitsplatz“); offen bleiben Eingangsfach und
+  Rundweg Akte → Familienbüro → Akte als neue Fassung sowie „Meine Angaben“ teilen. Plan: `docs/plans/PLAN_PRO-TRESOR.md`.
 - „Besser als das Vorbild“: direkt auf dem Blatt ziehen statt Eingabefelder; was besser ist, hervorheben.
 
 ## Feste Regeln

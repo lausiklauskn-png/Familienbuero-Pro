@@ -33,7 +33,7 @@ try {
   await page.addInitScript(STELLEN(true));
   await page.goto(URL_);
   await page.waitForSelector('#spracherkennung');
-  soll((await page.textContent('#titel')) === 'Spracheingabe', 'Titel „Spracheingabe“');
+  soll((await page.textContent('#titel')) === 'Einstellungen', 'Titel „Einstellungen“');
   soll((await page.getAttribute('[data-weg="google"][role=radio]', 'aria-checked')) === 'true', 'ab Werk Google');
   soll(await page.isDisabled('[data-weg="geraet"][role=radio]'), '„Auf dem Gerät“ ohne Stufe nicht wählbar');
   soll((await page.locator('.stufe').count()) === 3, 'drei Stufen Klein/Mittel/Groß');
