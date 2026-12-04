@@ -118,7 +118,10 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
-## Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Sitzungskette; nicht veröffentlicht, keine Fassung erhöht)
+## Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Sitzungskette; Fassung 0.1.8)
+
+**Ausgabe 0.1.8 (Klaus 04.12.2026: „Genehmigung für die Freigabe … Veröffentlichung“; Zuteilung der Hauptsitzung: diese Sitzung gibt Familienbuero-Pro aus):**
+Web-App über Pages, Android `android-v0.1.8` (signiert, Update-Server mit Feed), Windows `windows-v0.1.8` – **nicht erneut ausgeben; nächste Fassung 0.1.9.**
 
 Plan und Kette: Privat-Brain-Pro `docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md`, `docs/KETTE_2026-12-03_EIN-ARBEITSPLATZ.md`.
 **Regel: Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup.** Der Nutzer wählt nur
