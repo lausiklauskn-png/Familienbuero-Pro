@@ -6,9 +6,10 @@
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/png" sizes="32x32" href="./icons/document-light-32.png" />
     <link rel="manifest" href="./manifest.json" />
-    <title>Familienbüro Pro – Spracheingabe</title>
+    <title>Familienbüro Pro – Einstellungen</title>
     <!-- Familienbüro Pro: Einstellungen der Spracheingabe (Nachtsitzung 01.12.2026). Erreicht über das Zahnrad der
-         Startseite. Inhalt baut lib/sprache/einstellungen-seite.ts. -->
+         Startseite. Inhalt baut lib/sprache/einstellungen-seite.ts; die Karte „Arbeitsplatz und Backup“ (Ein Arbeitsplatz,
+         03.12.2026) lib/arbeitsplatz/seite.ts. -->
     <style>
       :root {
         --navy: #0b3154;
@@ -69,6 +70,9 @@
         border-radius: 16px;
         padding: 14px 16px;
         box-shadow: 0 6px 24px rgba(11, 49, 84, 0.08);
+      }
+      #arbeitsplatz {
+        margin-bottom: 16px;
       }
       .karte h2 {
         display: flex;
@@ -285,9 +289,12 @@
   <body>
     <div class="kopf">
       <a href="./" id="zurueck">‹</a>
-      <b id="titel">Spracheingabe</b>
+      <b id="titel">Einstellungen</b>
     </div>
-    <main id="seite"></main>
+    <main>
+      <section class="karte" id="arbeitsplatz" hidden></section>
+      <div id="seite"></div>
+    </main>
     <div class="meldung" id="meldung" role="status" hidden></div>
     <script type="module" src="./lib/sprache/einstellungen-seite.ts"></script>
   </body>

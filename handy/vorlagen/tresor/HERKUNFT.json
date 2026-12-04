@@ -1,0 +1,21 @@
+{
+  "hinweis": "Tresor-Paket de.familyprojekt.tresor byte-gleich aus Workflow-PDF-Pro (Quelle des Pakets); nie von Hand ändern, nur neu kopieren und die Prüfsummen ersetzen. Eingesetzt von handy/plugins-einbauen.mjs. Genutzt wird nur Hauptordner.suchen, SafAblage und UnterAblage (ArbeitsplatzPlugin).",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro android/app/src/main/java/de/familyprojekt/tresor/",
+  "commit": "526875f77c2ef1242a81e5645251f2aa50b88820",
+  "dateien": {
+    "Ablage.java": "dd9795665dfe8d2146ff189edd672ba7ec8932ceeebc4867d389aa43910a24cf",
+    "DateiAblage.java": "12914d32621406d08f91c95417a5bedafbf261af71d95e61742f839441225593",
+    "Eintrag.java": "62cef80a1bfcf792e33f3de0a43e929b9010dc7314fc698e0e58f5dbf31be9a3",
+    "Ersatzschluessel.java": "552a39ca0e82a3690beb6ab53bc09528881a4a696964b7675fc9ddfda5bfbcff",
+    "Fach.java": "e3b2e3abead15503603a5e8951fa2aa1e5e921424167bb502a4d8e024731625c",
+    "Hauptordner.java": "33659f33e5f914ad6bf9ec033e2b811330dd81b69316ae0ac1abacfa3838afcb",
+    "Json.java": "478353b515e25550a3e3899943359d2074cf16a4e60a8eb6761f83a979598369",
+    "Profile.java": "dd898cc87ef31ce19dd39c1e727451e7beb05bcfa8f7153d4ebf32fdf4e51fba",
+    "SafAblage.java": "1d87189452772b9b66b368a40a633588b99735e8a500266511cc953759a5ba67",
+    "TresorOrdner.java": "bf5785b819194bd77c280e06379ea89c5bfde28c9fda1658d638ddec3cd97436",
+    "Uebergaben.java": "7f42f58d22b2c45df472575ea3c6cadedeab348978cec5f039d07bde58dd9edc",
+    "Umzug.java": "9150aea15a9313bd3e9462478f1146452d45de1d54ca296c0735cf9c8f425497",
+    "UnterAblage.java": "f8d6142aee6e668d607a2852b333a8a7db6e1abaa62843d1e36725b8f221f5ab",
+    "VaultCrypto.java": "ba8d5328acbedfe1780babcac45351c29664adf7430ba01ba646b21ba64962d2"
+  }
+}

@@ -1,0 +1,44 @@
+package {appId};
+
+import android.content.Context;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/**
+ * Familienbüro Pro (Ein Arbeitsplatz, Klaus 03.12.2026): wer in der App welche Android-Ordnerfreigabe benutzt. Android hält je Adresse
+ * nur EINE dauerhafte Freigabe für die ganze App: gibt ein Teil sie zurück (releasePersistableUriPermission), verliert jeder andere Teil
+ * mit derselben Adresse den Zugriff. Das war der Fehler in Private Brain Pro 1.0.67 (dort `freigabeInGebrauch`, PR #194; Muster
+ * Datei-Organizer `Freigaben.inGebrauch`, PR #136). Darum fragt jede Stelle, die zurückgibt, vorher hier nach: Arbeitsplatz,
+ * Backup (ArbeitsplatzPlugin) und Modellablage (ModellAblagePlugin, Prüfung eingesetzt von handy/plugins-einbauen.mjs).
+ */
+public final class Freigaben {
+    private Freigaben() { }
+    /** Wer gerade zurückgibt: dessen eigener Eintrag zählt nicht als „in Gebrauch“. */
+    public static final String ARBEIT = "arbeit", BACKUP = "backup", MODELLABLAGE = "modellablage";
+    /** Speicher des Arbeitsplatz-Plugins (Adressen der Orte). */
+    public static final String SPEICHER = "fb_arbeitsplatz";
+
+    /** true = ein anderer Teil der App braucht die Freigabe dieser Adresse noch; dann nicht zurückgeben. */
+    public static boolean inGebrauch(Context c, String uri, String ausser) {
+        if (uri == null || uri.isEmpty()) return false;
+        android.content.SharedPreferences a = c.getSharedPreferences(SPEICHER, Context.MODE_PRIVATE);
+        if (!ARBEIT.equals(ausser) && uri.equals(a.getString(ARBEIT + "_uri", null))) return true;
+        if (!BACKUP.equals(ausser) && uri.equals(a.getString(BACKUP + "_uri", null))) return true;
+        if (!MODELLABLAGE.equals(ausser) && uri.equals(c.getSharedPreferences("modellablage", Context.MODE_PRIVATE).getString("baum", null))) return true;
+        return false;
+    }
+
+    /** Datenträger einer Ordner-Adresse als kurze Kennung (SD-Karte, Gerätespeicher, USB …), nie der Pfad: gleich = derselbe Datenträger. */
+    public static String datentraeger(Uri baum) {
+        try {
+            String t = DocumentsContract.getTreeDocumentId(baum);
+            String vol = baum.getAuthority() + "|" + (t.contains(":") ? t.substring(0, t.indexOf(':')) : t);
+            byte[] h = MessageDigest.getInstance("SHA-256").digest(vol.getBytes(StandardCharsets.UTF_8));
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < 8; i++) s.append(String.format("%02x", h[i]));
+            return s.toString();
+        } catch (Exception unbekannt) { return ""; }
+    }
+}

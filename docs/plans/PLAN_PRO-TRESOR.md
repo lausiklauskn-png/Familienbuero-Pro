@@ -1,6 +1,6 @@
 # Plan: Familienbüro Pro an den gemeinsamen Pro-Tresor (Klaus 01.12.2026)
 
-Klaus: _„Familienbüro auch an den Pro-Tresor anschließen, als Plan festhalten.“_ **Nichts davon ist gebaut.** Vor dem Bau: Vorschau an
+Klaus: _„Familienbüro auch an den Pro-Tresor anschließen, als Plan festhalten.“_ **Gebaut seit 03.12.2026 nur der eigene Ordner im Tresor (Sitzungskette „Ein Arbeitsplatz“, siehe CLAUDE.md); der Rest ist offen.** Vor dem Bau: Vorschau an
 Klaus, Ja je Punkt.
 
 ## Ausgangslage (01.12.2026)

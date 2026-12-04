@@ -43,6 +43,7 @@ import {
 } from '../../familienbuero/sprachkern/modellablage.mjs';
 import { fuelle } from '../../familienbuero/sprachkern/sprache.mjs';
 import { DENKT_CSS, denktPlatz } from './denkt';
+import { karteAufbauen } from '../arbeitsplatz/seite';
 import {
   APP_NAME,
   DIKTAT_SPRACHEN,
@@ -738,7 +739,19 @@ if (
   style.textContent = DENKT_CSS;
   document.head.append(style);
   document.documentElement.lang = ui();
-  document.getElementById('titel')!.textContent = L('Spracheingabe', 'Speech input');
+  document.getElementById('titel')!.textContent = L('Einstellungen', 'Settings');
   document.getElementById('zurueck')!.setAttribute('aria-label', L('Zurück zur Startseite', 'Back to the start page'));
   void seiteAufbauen(document.getElementById('seite')!, document.getElementById('meldung')!);
+  // Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): Karte „Arbeitsplatz und Backup“ über der Spracheingabe.
+  const ap = document.getElementById('arbeitsplatz');
+  if (ap) {
+    const meldung = document.getElementById('meldung')!;
+    let uhr: number | undefined;
+    void karteAufbauen(ap, (satz) => {
+      meldung.textContent = satz;
+      meldung.hidden = false;
+      clearTimeout(uhr);
+      uhr = window.setTimeout(() => (meldung.hidden = true), 6000);
+    });
+  }
 }
