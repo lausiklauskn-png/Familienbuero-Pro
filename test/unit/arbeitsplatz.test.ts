@@ -31,7 +31,7 @@ const hex = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /** Ein Ort im Speicher; falsch = schreibt anders, als er zurückliest (für die Prüfung). */
 function speicherOrt(start: Record<string, string> = {}, falsch = false) {
-  const d = new Map(Object.entries(start).map(([k, v]) => [k, enc(v)]));
+  const d = new Map<string, Uint8Array>(Object.entries(start).map(([k, v]) => [k, enc(v)]));
   const ort: Ort = {
     liste: async () => [...d].map(([name, b]) => ({ name, sha256: hex(b) })),
     lesen: async (n) => {
@@ -255,7 +255,7 @@ function ordner(name: string, inhalt: Record<string, string | Record<string, unk
   };
   function datei(n: string) {
     return {
-      getFile: async () => new File([kinder.get(n) as Uint8Array], n),
+      getFile: async () => new File([kinder.get(n) as BlobPart], n),
       createWritable: async () => {
         const teile: Uint8Array[] = [];
         return {
