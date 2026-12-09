@@ -1,13 +1,13 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html trägt die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "40d0bc9d3d4007f9c0fd81b0cb68f656dc07fe2a",
+  "commit": "ad056ce4e61b5b3b8d3823704f1efdecaeb059c7",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
-    "THIRD_PARTY.md": "607e37a64e073fd54a76ad0ee0e3c4449aca26520ecb5e452db8162153b5762c",
-    "assets/app.js": "8bd1142611d41eb2935ee3c40837e28de0298414776d2a9967acbbaa33ce9e95",
+    "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
+    "assets/app.js": "532984d193d6d20a6df06b8d425b1ef5cd28e71369799363f26be0f12d63e55a",
     "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
     "assets/bildbeschreibung.js": "19c18a080ab98ab0ff8efe369ec0363fe35d4b994ec6cd363a2c1de06cbe6eec",
     "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
@@ -18,6 +18,18 @@
     "assets/erkennung.js": "d9e794ec71501caee5a6da944a0721b38a5509859ac07a3d0b2cc5aad947d3e7",
     "assets/export.js": "cc712d87f4b36ecbf43c86e22b42ecd77c642ffff0116ce24612f0fa8f6dcd5f",
     "assets/html-export.js": "29a00294627ca3f131fe0ae05170cec92e22361b99d0581d32060be6065dd7c1",
+    "assets/lesekern-anschluss.js": "d90a8dcc12e00485a0bf571813cd50b862553c0839ac72aabde37fcdbbbc9ce4",
+    "assets/lesekern/HERKUNFT.json": "276401a5a25a0f750160e4fe3fd0adbb3428b84496c6842d18c141d92650b1bc",
+    "assets/lesekern/modelle/LICENSE-Apache-2.0.txt": "1f12e18983bd79d3edd3cce4ee96d1aef0f5ccef600031e3d44f4a6c5fb42b53",
+    "assets/lesekern/modelle/paddle-det-v4-mobil.onnx": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+    "assets/lesekern/modelle/paddle-latin-dict.txt": "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff",
+    "assets/lesekern/modelle/paddle-latin-v5-mobil-rec.onnx": "614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409",
+    "assets/lesekern/onnxruntime/LICENSE.txt": "b32fc800c03a00598f95025a3595c17e52e18375383f138bf07d24666c672ea6",
+    "assets/lesekern/onnxruntime/ort-wasm-simd-threaded.mjs": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+    "assets/lesekern/onnxruntime/ort-wasm-simd-threaded.wasm": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+    "assets/lesekern/onnxruntime/ort.wasm.min.js": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
+    "assets/lesekern/paddle-leser.js": "970f536f124155677a7a3294285fb0af3d05d4aa1f9350e2765fc751c1b41b8a",
+    "assets/lesekern/seite-putzen.js": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
     "assets/netz.js": "4ce59758063bce662523d86e9f5f41dcf5f776b73ca9dbdb31bb030c1f295793",
     "assets/pruefer-anhang.js": "c31ddb5cebc293b542e781a5d1f3bca6d558da227db997822c73b2b8a4c1ea17",
     "assets/pruefer-formate.js": "c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd",
@@ -30,9 +42,13 @@
     "assets/schluesseltresor.js": "eaed30e8f3921835a3f58b69f89d9b008831f69f164ad1dfec630fa43161f666",
     "assets/sicherung.js": "59edc7f4bbcd02b11109ed2c7ec56f786c6e88bd9aaa9b24fd603813c1984b14",
     "assets/siegel-inhalt.js": "77d91a9287829181dfe464a1558cf3ac63fbd6f8216207202512479f8af95c84",
-    "assets/sprache-texte.js": "ebbc4d4620d2c3e5986a37de934dad24dcc1febbdf6948b4e534ea4a75d24498",
+    "assets/sprache-texte.js": "593005ee70f1c0a988bbc8a659be88a99fafedaa17e829b1af17446cd6da8758",
     "assets/sprache.js": "d520001b2d2b58f8e3e90407065f0b702d51eb5f2d98856ae6f63ce9ac7ea14a",
     "assets/sprechen.js": "9e4feb404f9b729fa12e6e5aa5d7a87192e9e89595585504f22669b90c64da52",
+    "assets/stapel.js": "6b7989361b51fd0f6e2fc139e7b7ceabefec6ca23699079da58d709d7768c3ba",
+    "assets/stapel/erkennung.js": "b208d22227696fb18fddbd44bab5a6698d5cbce67fb9485b38a549438ac0ef75",
+    "assets/stapel/lesbar.js": "9601fde44a512d2d0c9ea1ff12f52ee7012a2ce4aeafe9f474a2d08564a477dc",
+    "assets/stapel/trennblatt.pdf": "6be38cac5938ab3e2a39c0a4b0b0343e9024847f439d6b81fe95b7f5d60006b0",
     "assets/strich.js": "44162b20faba86d69d3a87688905524764b33a34f46f8b0095dba74bf0ecf893",
     "assets/style.css": "4e9eefe471602228febc143a385ccfc6a17a631578a9e38755da3c973bd5eb41",
     "assets/suche.js": "df5e2cb9473d24f630ead34706281d666e8644c0831f3c7f94300cf7607380e6",
@@ -52,9 +68,11 @@
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
     "impressum.html": "d7f263de04e94424d94ffcfb17d843cc9e8ebe6ee82384aed184934680a686af",
-    "index.html": "356c38554dc59931d1ae88701328b6bfb781efe6616ba8a7f6e8b5f6497c5d38",
+    "index.html": "fc2a6c55f4d8be32d15cee7318eb701b0570b0ae6e9bd96ead55209a7d5fc6cf",
+    "lesekern-herkunft.json": "3feb43d586d48fa0a5675ef765143af8494f0babd553d1aad17fbbb1902b44e8",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
     "sicherheit.html": "0611b146bdf466e5cb0957dd341af7498e6fdc155ebaff4432258f8914ba4a65",
+    "stapel-herkunft.json": "c1bb61635fce61c0f9937d0d6e0572d0e4b66237defab72d35c5a671ae3b5580",
     "vendor/fontkit-LICENSE.txt": "9855615bf84733e86e0b527971ed2c1e479c6c9aef2e003d9229154ea688191e",
     "vendor/fontkit.umd.min.js": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
     "vendor/fonts/NotoSans-Regular.ttf": "f3961a9cde016d41a4879aecda1474d3a36d6bf54fa0e4643de029cc2248b0e8",
@@ -83,11 +101,11 @@
     "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
     "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
     "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
-    "version.json": "a4655825c367a11ef8e769159fa1f108cfbcfb42e1a6aa566b8c9c13a8701763"
+    "version.json": "df33cf6b4e64e13792b20a35dd4ab086dff5b2ce9064ae8e6139ea79fe2c0fd5"
   },
   "abweichungen": {
     "index.html": {
-      "quelle": "9b14c9a4ebba7ec65d5cf070e00420a4684f50bd89e1376caeb974a923ed9e67"
+      "quelle": "ab7b8a49b2fa5f4165494eb9adabc8f1d46dfea357f5783c996dced07ba5f8b0"
     }
   }
 }

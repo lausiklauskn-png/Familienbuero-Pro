@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script src="../fb-wfpdf-bruecke.js?v=1"></script>
+<script src="../fb-wfpdf-bruecke.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Workfloh PDF — Formulare einlesen, Felder setzen, als PDF ausgeben</title>
 <meta name="description" content="Workflow PDF: PDFs oder fotografierte Papierformulare einlesen, Formularfelder per KI erkennen lassen oder selbst setzen und als festes oder ausfüllbares PDF ausgeben. Offline, ohne Konto.">
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.1.11" data-cache="workfloh-pdf-v116">
+<meta name="wfp-version" content="1.2.0" data-cache="workfloh-pdf-v117">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -101,6 +101,8 @@
     <div class="wahl-leiste" id="wahlLeiste" hidden></div>
     <!-- „Alle prüfen" (Klaus 2026-10-22): nur sichtbar, wenn es ungeprüfte Dokumente gibt -->
     <div class="pruef-alle" id="pruefAlle" data-pruef-alle hidden></div>
+    <!-- „Stapel prüfen“ (Klaus 2026-12-09): Einstieg, Fortschritt im Hintergrund, „n Briefe bereit zum Prüfen“ -->
+    <div class="stapel-leiste" id="stapelLeiste" data-stapel-leiste hidden></div>
     <div class="dok-gitter" id="dokGitter"></div>
     <!-- Impressum & Datenschutz sichtbar unter der Bibliothek (Klaus 2026-09-27: „damit ich die Apps ausliefern kann") -->
     <p class="rechtfuss" id="rechtFuss"><a href="impressum.html" target="_blank" rel="noopener">Impressum &amp; Datenschutz</a></p>
@@ -157,13 +159,16 @@
 <script defer src="assets/erkennung.js?v=6"></script>
 <script defer src="assets/blatt.js?v=1"></script>
 <script defer src="assets/scan-bild.js?v=7"></script>
+<script defer src="assets/lesekern/seite-putzen.js?v=1"></script>
+<script defer src="assets/lesekern/paddle-leser.js?v=1"></script>
+<script defer src="assets/lesekern-anschluss.js?v=1"></script>
 <script defer src="assets/scanner.js?v=13"></script>
 <script defer src="assets/export.js?v=8"></script>
 <script defer src="assets/html-export.js?v=3"></script>
 <script defer src="assets/uebersetzung.js?v=13"></script>
 <!-- Strichgrafiken (Pro-Umbau 5) VOR sprache.js: ihr Beobachter läuft vor dem der Übersetzung -->
 <script defer src="assets/strich.js?v=1"></script>
-<script defer src="assets/sprache-texte.js?v=53"></script>
+<script defer src="assets/sprache-texte.js?v=54"></script>
 <script defer src="assets/sprache.js?v=4"></script>
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=1"></script>
@@ -175,7 +180,8 @@
 <script defer src="assets/schluesseltresor.js?v=1"></script>
 <script defer src="assets/sicherung.js?v=3"></script>
 <script defer src="assets/netz.js?v=1"></script>
-<script defer src="assets/app.js?v=79"></script>
+<script defer src="assets/stapel.js?v=1"></script>
+<script defer src="assets/app.js?v=80"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- SBKIM-Knoten (2026-10-13): Lampen, Siegel, Mycel-Blase. Die Module lädt sbkim-init.js erst nach dem Laden in einer Leerlauf-Pause; beim Laden geht nichts ins Netz. -->

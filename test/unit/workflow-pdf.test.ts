@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { istGepatcht, patchIndex, pruefen } from '../../bin/wfpdf-nachziehen.mjs';
 
@@ -13,6 +14,34 @@ const lies = (pfad: string): string => readFileSync(resolve(wurzel, pfad), 'utf8
 describe('Workflow PDF als eigener Teil', () => {
   it('stimmt Datei für Datei mit den Pins überein', () => {
     expect(pruefen(wurzel)).toEqual([]);
+  });
+
+  it('Gegenprobe: ein verändertes Byte im Klon wird rot', () => {
+    // Kopie aus Verweisen auf die echten Dateien; nur die Datei mit dem geänderten Byte ist echt.
+    const pins = JSON.parse(lies('familienbuero/workflow-pdf.herkunft.json')).dateien as Record<string, string>;
+    const tmp = mkdtempSync(join(tmpdir(), 'wfpdf-gegen-'));
+    try {
+      mkdirSync(join(tmp, 'familienbuero'), { recursive: true });
+      symlinkSync(
+        resolve(wurzel, 'familienbuero/workflow-pdf.herkunft.json'),
+        join(tmp, 'familienbuero/workflow-pdf.herkunft.json'),
+      );
+      const ziel = 'assets/lesekern/paddle-leser.js';
+      expect(Object.keys(pins)).toContain(ziel);
+      for (const rel of Object.keys(pins)) {
+        const nach = join(tmp, 'familienbuero/workflow-pdf', rel);
+        mkdirSync(dirname(nach), { recursive: true });
+        const von = resolve(wurzel, 'familienbuero/workflow-pdf', rel);
+        if (rel === ziel) {
+          const b = readFileSync(von);
+          b[b.length - 2] ^= 1;
+          writeFileSync(nach, b);
+        } else symlinkSync(von, nach);
+      }
+      expect(pruefen(tmp)).toEqual(['verändert: ' + ziel]);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it('bringt das Embedding für die Bedeutungssuche mit, lässt aber den Mycel-Knoten weg', () => {
@@ -45,5 +74,40 @@ describe('Workflow PDF als eigener Teil', () => {
     expect(bruecke).toContain("'FamilienbueroWFPDF1'");
     expect(bruecke).toContain('SWC.register = function');
     expect(bruecke).toContain('CS.keys = function');
+  });
+
+  it('hat keinen eigenen Stapel- oder Lesekern-Anschluss neben dem des Klons', () => {
+    // Workflow PDF bringt „Stapel prüfen“ und den Lesekern selbst mit. Ein zweiter Anschluss im Familienbüro
+    // umhüllte Tesseract doppelt und zeigte zwei Stapel-Werkzeuge.
+    for (const datei of [
+      'familienbuero/wfpdf/fb-wfpdf-bruecke.js',
+      'familienbuero/wfpdf/fb-wfpdf-thema.css',
+      'bin/wfpdf-nachziehen.mjs',
+    ]) {
+      expect(lies(datei), datei).not.toMatch(
+        /WFPLesekern|WFPPaddleLeser|WFPSeitePutzen|WFP\.Stapel|tesseractAnbinden|createWorker/,
+      );
+    }
+    const index = lies('familienbuero/workflow-pdf/index.html');
+    for (const skript of ['assets/stapel.js', 'assets/lesekern-anschluss.js', 'assets/lesekern/seite-putzen.js']) {
+      expect(index.split('src="' + skript).length - 1, skript).toBe(1);
+    }
+  });
+
+  it('benennt jede Datenbank des Klons um (sonst teilt er sie mit der Web-App Workflow PDF)', () => {
+    // Workflow PDF 1.2.0 legt für „Stapel prüfen“ eine zweite Datenbank an. Jeder Name, den der Klon
+    // öffnet, muss in der Tabelle der Brücke stehen.
+    const pins = JSON.parse(lies('familienbuero/workflow-pdf.herkunft.json')).dateien as Record<string, string>;
+    const namen = new Set<string>();
+    for (const pfad of Object.keys(pins).filter((p) => p.endsWith('.js'))) {
+      const text = lies('familienbuero/workflow-pdf/' + pfad);
+      for (const m of text.matchAll(/(?:DB_?NAME|DBNAME)\s*=\s*'([^']+)'/g)) namen.add(m[1]);
+      for (const m of text.matchAll(/indexedDB\.open\('([^']+)'/g)) namen.add(m[1]);
+    }
+    expect([...namen]).toContain('WorkflohPDF1');
+    const bruecke = lies('familienbuero/wfpdf/fb-wfpdf-bruecke.js');
+    const tabelle = bruecke.match(/var DBS = \{([^}]*)\}/);
+    expect(tabelle).not.toBeNull();
+    for (const name of namen) expect(tabelle![1], name).toContain(name + ':');
   });
 });

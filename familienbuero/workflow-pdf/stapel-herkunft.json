@@ -1,0 +1,25 @@
+{
+  "_": "Stapel-Kern „Stapel prüfen“: Quelle Meine-Familienakte (Bausitzung L). JavaScript nur per Werkzeug (Typen entfernt), nie von Hand.",
+  "quelle": {
+    "repo": "lausiklauskn-png/Meine-Familienakte",
+    "zweig": "main",
+    "commit": "880a9dd8b6f328d18f922ad489e216815db91221",
+    "pfad": "lib/stapel-kern/",
+    "hinweis": "Endgültiger Pin nach Bausitzung L (#345, Fassung 2.28.111). index.ts (sha256 3a03db78…) braucht Akte-Module und ist nur Vorlage für assets/stapel.js."
+  },
+  "werkzeug": "tools/stapel-kern-uebernehmen.mjs (node:module stripTypeScriptTypes, mode strip, Node 22.23.5)",
+  "dateien": {
+    "erkennung": {
+      "quelle": "tools/stapel-quelle/erkennung.ts",
+      "quelleSha256": "98e7a3966c3b71e178f2267cd3f97c12d6b3b196482a0051a569a4d7448825e5",
+      "ziel": "assets/stapel/erkennung.js",
+      "zielSha256": "b208d22227696fb18fddbd44bab5a6698d5cbce67fb9485b38a549438ac0ef75"
+    },
+    "lesbar": {
+      "quelle": "tools/stapel-quelle/lesbar.ts",
+      "quelleSha256": "096230aae88a7954404b2ce6887f4a5354a635f010d32805779971278ea7a85c",
+      "ziel": "assets/stapel/lesbar.js",
+      "zielSha256": "9601fde44a512d2d0c9ea1ff12f52ee7012a2ce4aeafe9f474a2d08564a477dc"
+    }
+  }
+}
