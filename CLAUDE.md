@@ -130,8 +130,10 @@ Klon nachgezogen auf Workflow-PDF main @ `ad056ce` (= PR #146 gemergt): Lesekern
 - **Keine Isolation (COOP/COEP) in Web-App, APK und Windows** – benannte Grenze wie beim Sprachkern: sie würde die Editor-Rahmen
   blockieren. Folge: ab Werk „Schnell“ (Tesseract); „Genau“ ist wählbar und rechnet auf einem Faden. CSP: Web-App/Windows ohne
   (Tauri `csp: null`), Klon ohne eigene. Capacitor 8 liefert `.mjs` als JavaScript.
-- Browser-Probe `test/probe/wfpdf-probe.mjs` 15 (gebauter Stand, beide Leser lesen eine gezeichnete Seite, Stapel da, Datenbanknamen
-  von außen gesehen, 360 px, Gegenprobe ohne Brücke). Am Gerät ungeprüft.
+- **Kein eigener Stapel- oder Lesekern-Anschluss:** das Familienbüro nutzt nur den im Klon mitgelieferten (sonst doppelte Umhüllung von
+  Tesseract, zwei Stapel-Werkzeuge). Unit-Probe prüft das, Browser-Probe zählt Leiste, Skripte, Einstellungsabschnitt und Umhüllung.
+- Browser-Probe `test/probe/wfpdf-probe.mjs` 21 (gebauter Stand, beide Leser lesen eine gezeichnete Seite, Stapel einmal da, Datenbanknamen
+  von außen gesehen, 360 px; Gegenproben ohne Brücke und mit doppeltem Stapel-Skript). Am Gerät ungeprüft.
 
 ## Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Sitzungskette; Fassung 0.1.8)
 

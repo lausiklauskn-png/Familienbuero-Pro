@@ -76,6 +76,24 @@ describe('Workflow PDF als eigener Teil', () => {
     expect(bruecke).toContain('CS.keys = function');
   });
 
+  it('hat keinen eigenen Stapel- oder Lesekern-Anschluss neben dem des Klons', () => {
+    // Workflow PDF bringt „Stapel prüfen“ und den Lesekern selbst mit. Ein zweiter Anschluss im Familienbüro
+    // umhüllte Tesseract doppelt und zeigte zwei Stapel-Werkzeuge.
+    for (const datei of [
+      'familienbuero/wfpdf/fb-wfpdf-bruecke.js',
+      'familienbuero/wfpdf/fb-wfpdf-thema.css',
+      'bin/wfpdf-nachziehen.mjs',
+    ]) {
+      expect(lies(datei), datei).not.toMatch(
+        /WFPLesekern|WFPPaddleLeser|WFPSeitePutzen|WFP\.Stapel|tesseractAnbinden|createWorker/,
+      );
+    }
+    const index = lies('familienbuero/workflow-pdf/index.html');
+    for (const skript of ['assets/stapel.js', 'assets/lesekern-anschluss.js', 'assets/lesekern/seite-putzen.js']) {
+      expect(index.split('src="' + skript).length - 1, skript).toBe(1);
+    }
+  });
+
   it('benennt jede Datenbank des Klons um (sonst teilt er sie mit der Web-App Workflow PDF)', () => {
     // Workflow PDF 1.2.0 legt für „Stapel prüfen“ eine zweite Datenbank an. Jeder Name, den der Klon
     // öffnet, muss in der Tabelle der Brücke stehen.

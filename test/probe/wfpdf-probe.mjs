@@ -83,6 +83,33 @@ soll(
 );
 soll(start.vorgabe === 'schnell', 'ohne Isolation ab Werk „Schnell“ (Tesseract)');
 
+// Genau EIN Stapel-Werkzeug und EIN Lesekern-Anschluss (der im Klon mitgelieferte; das Familienbüro hat keinen eigenen).
+const zaehlen = (pg) =>
+  pg.evaluate(async () => {
+    const n = (sel) => document.querySelectorAll(sel).length;
+    document.getElementById('btnEinst').click();
+    await new Promise((r) => setTimeout(r, 400));
+    const z = {
+      leiste: n('[data-stapel-leiste]'),
+      skripte: ['stapel.js', 'lesekern-anschluss.js', 'seite-putzen.js', 'paddle-leser.js'].map(
+        (d) => [...document.scripts].filter((s) => s.src.includes('/' + d)).length,
+      ),
+      einstellung: n('[data-lesekern]'),
+    };
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    return z;
+  });
+const einmal = await zaehlen(page);
+soll(einmal.leiste === 1, `ein Stapel-Werkzeug (Leisten: ${einmal.leiste})`);
+soll(
+  einmal.skripte.every((k) => k === 1),
+  `Stapel und Lesekern je einmal geladen (${einmal.skripte.join('/')})`,
+);
+soll(
+  einmal.einstellung === 1,
+  `Einstellungen öffnen mit genau einem Abschnitt „Texterkennung“ (${einmal.einstellung})`,
+);
+
 // Einstellungen: Abschnitt „Texterkennung“ mit beiden Wahlen
 const einst = await page.evaluate(() => window.WFPLesekern.abschnittHtml());
 soll(
@@ -91,6 +118,24 @@ soll(
 );
 
 const t = await lesen('schnell')(page);
+const huelle = await page.evaluate(async () => {
+  const w = await window.Tesseract.createWorker('deu', 1, {
+    workerPath: 'vendor/tesseract/worker.min.js',
+    corePath: 'vendor/tesseract/',
+    langPath: 'vendor/tesseract/lang',
+    gzip: false,
+    cacheMethod: 'none',
+  });
+  const r = {
+    tess: window.Tesseract.__seitePutzen,
+    arbeiter: w.__seitePutzen,
+    geputzt: window.WFPLesekern.stand.geputzt,
+  };
+  await w.terminate();
+  return r;
+});
+soll(huelle.tess === 1 && huelle.arbeiter === 1, 'Tesseract einmal umhüllt (Lesekern Fassung 1)');
+soll(huelle.geputzt === 1, `nach einer gelesenen Seite genau einmal geputzt (${huelle.geputzt})`);
 soll(/Rechnung/.test(t.text) && /4711/.test(t.text), `Tesseract liest: ${JSON.stringify(t.text.trim().slice(0, 60))}`);
 const p = await lesen('genau')(page);
 soll(
@@ -159,6 +204,25 @@ const gdbs = (await gp.evaluate(() => indexedDB.databases())).map((d) => d.name)
 soll(
   gdbs.includes('WorkflohPDFStapel1'),
   'Gegenprobe: ohne Brücke fremder Name „WorkflohPDFStapel1“ (rot erwartet → hier grün)',
+);
+
+// Gegenprobe zur Zählung: ein zweiter Anschluss (doppelte Skripte) wird gesehen.
+const doppelt = await browser.newContext();
+const dp = await doppelt.newPage();
+await dp.route('**/workflow-pdf/index.html*', async (r) => {
+  const a = await r.fetch();
+  const html = (await a.text()).replace(
+    '<script defer src="assets/stapel.js?v=1"></script>',
+    '<script defer src="assets/stapel.js?v=1"></script><script defer src="assets/stapel.js?v=1#2"></script>',
+  );
+  await r.fulfill({ response: a, body: html });
+});
+await dp.goto(URL_);
+await dp.waitForFunction(() => window.WFP && window.WFP.Stapel, null, { timeout: 30000 });
+const zweimal = await zaehlen(dp);
+soll(
+  zweimal.skripte[0] === 2,
+  `Gegenprobe: doppelter Stapel-Anschluss wird gezählt (${zweimal.skripte[0]}, rot erwartet → hier grün)`,
 );
 
 await browser.close();
