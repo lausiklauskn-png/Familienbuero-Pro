@@ -144,6 +144,10 @@ Google · Android · Auf dem Gerät, Browser 2, Gegenprobe App ohne Plugin → 2
 
 ## Workflow PDF 1.2.0 im Klon (09.12.2026, Fassung 0.1.9)
 
+**Veröffentlicht 09.12.2026** (durch die Hauptsitzung, Stand main `92fb78e`): Web-App über Pages, Android `android-v0.1.9`
+(Lauf 48429747552, APK 253 926 057 B, signiert, Update-Server mit Feed), Windows `windows-v0.1.9` (Lauf 48430951011, Setup 216 865 965 B) –
+**nicht erneut ausgeben.** 0.1.10 (main `99b8ad1`) ist zusammengeführt, APK/Windows dazu noch nicht ausgegeben (Hauptsitzung).
+
 Auftrag der Leitsitzung (Klaus hat bauen und zusammenführen freigegeben; Release-Abläufe startet die Hauptsitzung).
 Klon nachgezogen auf Workflow-PDF main @ `ad056ce` (= PR #146 gemergt): Lesekern „Seiten putzen“, Texterkennung „Genau“
 (PaddleOCR, ONNX Runtime Web) oder „Schnell“ (Tesseract), „Stapel prüfen“. Klon +28 MB (32 → 60 MB).
