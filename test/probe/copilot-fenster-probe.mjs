@@ -371,6 +371,50 @@ try {
   );
   if (BILDER) await p.screenshot({ path: `${BILDER}/copilot-handy.png` });
   await ctx.close();
+
+  // ── Spracheingabe: die EINE Wahl der Einstellungen gilt auch im Co-Piloten (Klaus 09.12.2026) ──
+  // Android-App gestellt (Plugin AndroidDiktat). Wahl „Android“ → Mikrofon nimmt das Plugin; Gegenprobe Wahl „Google“ → nicht.
+  for (const weg of ['android', 'google']) {
+    ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
+    await ctx.route(/\/lib\/copilot\/maske-anschluss\.ts/, (r) =>
+      r.fulfill({ contentType: 'text/javascript', body: 'export async function maskeLaden() { return null; }' }),
+    );
+    await ctx.addInitScript(`
+      localStorage.setItem('fb-spracherkennung', JSON.stringify({ weg: '${weg}' }));
+      window.__start = []; window.__lauf = null;
+      class Falsch { start(){ window.__lauf = this; } stop(){ this.onend?.(); } abort(){ this.onend?.(); } }
+      window.SpeechRecognition = Falsch; window.webkitSpeechRecognition = Falsch;
+      const h = {};
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { AndroidDiktat: {
+        verfuegbar: async () => ({ da: true }),
+        start: async (o) => { window.__start.push(o); return {}; },
+        stop: async () => { (h.ende||[]).forEach(f => f({})); return {}; },
+        addListener: (e, f) => { (h[e] ||= []).push(f); return { remove() {} }; },
+      } } };`);
+    p = await oeffnen(ctx);
+    await p.click('#cp-stern');
+    await p.waitForSelector('#cp:not([hidden])');
+    await p.fill('[data-cform="schluessel"] input[name="schluessel"]', SCHLUESSEL);
+    await p.check('[data-cform="schluessel"] input[name="eu"]');
+    await p.click('[data-cform="schluessel"] button[type="submit"]');
+    await p.waitForSelector('[data-tafel="schluessel"]', { state: 'detached' });
+    await p.click('#cp-mikro');
+    await p.waitForTimeout(1500);
+    const z = await p.evaluate(() => ({ starts: window.__start.length, lauf: !!window.__lauf }));
+    if (weg === 'android')
+      soll(
+        z.starts === 1 && !z.lauf,
+        'Co-Pilot: Wahl „Android“ → Mikrofon nimmt das Android-Plugin',
+        JSON.stringify(z),
+      );
+    else
+      soll(
+        z.starts === 0 && z.lauf,
+        'Gegenprobe Co-Pilot: Wahl „Google“ → nicht das Android-Plugin',
+        JSON.stringify(z),
+      );
+    await ctx.close();
+  }
 } finally {
   await browser.close();
 }

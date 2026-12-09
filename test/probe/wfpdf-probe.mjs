@@ -206,6 +206,64 @@ soll(
   'Gegenprobe: ohne Brücke fremder Name „WorkflohPDFStapel1“ (rot erwartet → hier grün)',
 );
 
+// Spracheingabe: die EINE Wahl des Familienbüros gilt auch im Klon (Klaus 09.12.2026). Android-App gestellt; das
+// Such-Mikrofon (#bibMic) nimmt bei Wahl „Android“ das Plugin AndroidDiktat, bei „Google“ das Sprachfenster (ProSpeech).
+// Gegenprobe: ohne Brücke ignoriert der Klon die Wahl.
+const SPRACH_HUELLE = (weg) => `
+  localStorage.setItem('fb-spracherkennung', JSON.stringify({ weg: '${weg}' }));
+  window.__start = []; window.__fenster = 0;
+  const h = {};
+  window.Capacitor = { isNativePlatform: () => true, Plugins: {
+    AndroidDiktat: {
+      verfuegbar: async () => ({ da: true }),
+      start: async (o) => { window.__start.push(o); setTimeout(() => (h.teil||[]).forEach(f => f({ text: 'Rechnung', fertig: true })), 50); return {}; },
+      stop: async () => { (h.ende||[]).forEach(f => f({})); return {}; },
+      addListener: (e, f) => { (h[e] ||= []).push(f); return { remove() { h[e] = (h[e]||[]).filter(x => x !== f); } }; },
+    },
+    ProSpeech: { listen: async () => { window.__fenster++; return { text: 'Rechnung' }; } },
+  } };`;
+async function sprachProbe(weg, ohneBruecke = false) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const pg = await c.newPage();
+  await pg.addInitScript(SPRACH_HUELLE(weg));
+  if (ohneBruecke)
+    await pg.route('**/fb-wfpdf-bruecke.js*', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
+    );
+  await pg.goto(URL_);
+  await pg.waitForFunction(() => window.WFP && window.WFP.Stapel, null, { timeout: 30000 });
+  await pg.waitForSelector('#bibMic', { timeout: 10000 }).catch(() => null);
+  const z0 = await pg.evaluate(() => ({
+    da: !!document.getElementById('bibMic'),
+    aus: !!document.getElementById('bibMic')?.disabled,
+  }));
+  if (z0.da && !z0.aus) await pg.click('#bibMic');
+  await pg.waitForTimeout(1500);
+  const z = await pg.evaluate(() => ({
+    starts: window.__start.length,
+    fenster: window.__fenster,
+    suche: document.getElementById('bibSuche')?.value || '',
+  }));
+  await pg.evaluate(() => document.querySelector('.wfs-fertig')?.click());
+  await c.close();
+  return { ...z0, ...z };
+}
+const pdfAndroid = await sprachProbe('android');
+soll(
+  pdfAndroid.starts === 1 && pdfAndroid.fenster === 0 && /Rechnung/.test(pdfAndroid.suche),
+  `PDF: Wahl „Android“ → Such-Mikrofon nimmt das Android-Plugin, Text im Suchfeld (${JSON.stringify(pdfAndroid)})`,
+);
+const pdfGoogle = await sprachProbe('google');
+soll(
+  pdfGoogle.starts === 0 && pdfGoogle.fenster === 1,
+  `Gegenprobe PDF: Wahl „Google“ → Sprachfenster, nicht das Plugin (${JSON.stringify(pdfGoogle)})`,
+);
+const pdfOhne = await sprachProbe('android', true);
+soll(
+  pdfOhne.starts === 0,
+  `Gegenprobe PDF: ohne Brücke ignoriert der Klon die Wahl (rot erwartet → hier grün) (${JSON.stringify(pdfOhne)})`,
+);
+
 // Gegenprobe zur Zählung: ein zweiter Anschluss (doppelte Skripte) wird gesehen.
 const doppelt = await browser.newContext();
 const dp = await doppelt.newPage();

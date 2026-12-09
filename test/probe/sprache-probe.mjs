@@ -102,6 +102,20 @@ try {
     'Gegenprobe: ohne Spracherkennung Google gesperrt',
   );
   soll((await p2.locator('[data-weg="android"]').count()) === 0, 'Browser: keine Wahl „Android“');
+  const knoepfe = (pg) => pg.locator('#spracherkennung [data-a="weg"][role=radio]').allTextContents();
+  const web = await knoepfe(p2);
+  soll(web.join(' · ') === 'Google · Auf dem Gerät', `Browser: 2 Knöpfe (${web.join(' · ')})`);
+  // Gegenprobe: Android-App, aber das Plugin ist nicht eingebaut -> nur 2 Knöpfe (die Probe sähe ein fehlendes Plugin).
+  const p4 = await ctx.newPage();
+  await p4.addInitScript(`${STELLEN(true)}
+    window.Capacitor = { isNativePlatform: () => true, Plugins: {} };`);
+  await p4.goto(URL_);
+  await p4.waitForSelector('#spracherkennung');
+  soll(
+    (await knoepfe(p4)).length === 2,
+    'Gegenprobe: App ohne Plugin AndroidDiktat zeigt nur 2 Knöpfe (rot erwartet → hier grün)',
+  );
+  await p4.close();
 
   // Android-App (Klaus 02.12.2026): dritte Wahl „Android“, Mikrofon-Zeile mit Bluetooth, Testknopf.
   const p3 = await ctx.newPage();
@@ -118,6 +132,16 @@ try {
     } } };`);
   await p3.goto(URL_);
   await p3.waitForSelector('#spracherkennung');
+  const app = await knoepfe(p3);
+  soll(
+    app.join(' · ') === 'Google · Android · Auf dem Gerät',
+    `App: 3 Knöpfe in der Reihenfolge der Pro-Apps (${app.join(' · ')})`,
+  );
+  await p3.click('#spracherkennung h2 [aria-expanded]').catch(() => {});
+  soll(
+    /Android: die Spracherkennung des Systems/.test(await p3.textContent('#spracherkennung')),
+    'App: ⓘ erklärt „Android“',
+  );
   soll(
     (await p3.getAttribute('[data-weg="android"][role=radio]', 'aria-checked')) === 'true',
     'App: ab Werk „Android“',

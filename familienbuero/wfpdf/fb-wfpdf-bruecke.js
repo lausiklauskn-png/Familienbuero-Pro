@@ -123,6 +123,153 @@
     /* ohne diese Fähigkeit läuft der Klon wie vorher */
   }
 
+  // 2c. Spracheingabe: EINE Wahl für alle Programme (Klaus 09.12.2026). Die Mikrofone des Klons (assets/sprechen.js)
+  //     nehmen window.SpeechRecognition. In der Android-App gibt es die in der WebView nicht; hier steht darum eine Weiche,
+  //     die beim Start jeder Aufnahme die Wahl des Familienbüros liest (Einstellungen › Spracherkennung, Schlüssel
+  //     „fb-spracherkennung“, wie lib/sprache/erkennung.ts): „Android“ → Plugin AndroidDiktat (ohne Fenster, hört bis
+  //     Stopp), sonst das Sprachfenster des Systems (Plugin ProSpeech) wie „Google“ im Editor. „Auf dem Gerät“ (Whisper)
+  //     gibt es im Klon nicht; dort hört das Sprachfenster. Im Browser bleibt die Erkennung des Browsers.
+  try {
+    var CAP = W.Capacitor;
+    var PL = CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.Plugins;
+    var DIKTAT = PL && PL.AndroidDiktat && typeof PL.AndroidDiktat.start === 'function' ? PL.AndroidDiktat : null;
+    var FENSTER = PL && PL.ProSpeech && typeof PL.ProSpeech.listen === 'function' ? PL.ProSpeech : null;
+    var lesenJson = function (k, vorgabe) {
+      try {
+        var v = JSON.parse(W.localStorage.getItem(k) || 'null');
+        return v === null ? vorgabe : v;
+      } catch {
+        return vorgabe;
+      }
+    };
+    var spracheOk = function (l) {
+      return /^[a-z]{2}-[A-Z]{2}$/.test(String(l)) ? String(l) : 'de-DE';
+    };
+    // Wie wahl() in lib/sprache/erkennung.ts: ohne gespeicherte Wahl ist „Android“ ab Werk, wo es das Plugin gibt.
+    var weg = function () {
+      var w = lesenJson('fb-spracherkennung', {}) || {};
+      var g = w.weg === 'geraet' || w.weg === 'android' || w.weg === 'google' ? w.weg : DIKTAT ? 'android' : 'google';
+      return g === 'android' && DIKTAT ? 'android' : 'fenster';
+    };
+    var treffer = function (liste) {
+      return liste.map(function (x) {
+        var r = [{ transcript: x.t, confidence: 0 }];
+        r.isFinal = x.fertig;
+        return r;
+      });
+    };
+    var FbErkennung = function () {
+      this.lang = 'de-DE';
+      this.continuous = true;
+      this.interimResults = true;
+      this.maxAlternatives = 1;
+      this._lauf = null;
+    };
+    FbErkennung.prototype.start = function () {
+      var self = this;
+      if (self._lauf) throw new Error('InvalidStateError');
+      var zu = false;
+      var lauf = { stopp: null };
+      self._lauf = lauf;
+      var ende = function (fehler) {
+        if (zu) return;
+        zu = true;
+        self._lauf = null;
+        if (fehler && self.onerror) self.onerror({ error: fehler });
+        if (self.onend) self.onend();
+      };
+      if (weg() === 'android') {
+        W.__fbSprachweg = 'android';
+        var fertig = [];
+        var abos = [];
+        var senden = function (offen) {
+          var l = fertig.map(function (t) {
+            return { t: t, fertig: true };
+          });
+          if (offen) l.push({ t: offen, fertig: false });
+          if (self.onresult) self.onresult({ resultIndex: 0, results: treffer(l) });
+        };
+        var weg2 = function () {
+          abos.forEach(function (a) {
+            Promise.resolve(a).then(function (x) {
+              if (x && x.remove) x.remove();
+            });
+          });
+        };
+        abos.push(
+          DIKTAT.addListener('teil', function (d) {
+            var t = String((d && d.text) || '').trim();
+            if (!t || zu) return;
+            if (d.fertig) {
+              fertig.push(t);
+              senden('');
+            } else senden(t);
+          }),
+          DIKTAT.addListener('ende', function (d) {
+            weg2();
+            var f = d && d.fehler;
+            ende(f === 'nicht-da' ? 'audio-capture' : f || '');
+          }),
+        );
+        var mik = String(lesenJson('fb-mikrofon', '') || '');
+        var o = { language: spracheOk(self.lang) };
+        if (mik.indexOf('android:') === 0 && Number(mik.slice(8)) > 0) o.mikrofon = Number(mik.slice(8));
+        if (self.onstart) self.onstart();
+        Promise.resolve(DIKTAT.start(o)).catch(function (f) {
+          weg2();
+          var c = String((f && f.code) || '');
+          ende(
+            c === 'DIKTAT_NOT_ALLOWED'
+              ? 'not-allowed'
+              : c === 'DIKTAT_BAD_INPUT'
+                ? 'language-not-supported'
+                : 'audio-capture',
+          );
+        });
+        lauf.stopp = function () {
+          Promise.resolve(DIKTAT.stop()).catch(function () {
+            weg2();
+            ende('');
+          });
+        };
+        return;
+      }
+      W.__fbSprachweg = 'fenster';
+      var sp = spracheOk(self.lang);
+      Promise.resolve(FENSTER.listen({ language: sp, prompt: sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now' }))
+        .then(function (r) {
+          if (zu) return;
+          var t = String((r && r.text) || '').trim();
+          if (t && self.onresult) self.onresult({ resultIndex: 0, results: treffer([{ t: t, fertig: true }]) });
+          ende(t ? '' : 'no-speech');
+        })
+        .catch(function (f) {
+          var c = String((f && (f.code || f.message)) || '');
+          ende(/UNAVAILABLE/.test(c) ? 'audio-capture' : /BUSY/.test(c) ? 'aborted' : 'not-allowed');
+        });
+      lauf.stopp = function () {
+        ende('');
+      };
+    };
+    FbErkennung.prototype.stop = function () {
+      if (this._lauf && this._lauf.stopp) this._lauf.stopp();
+    };
+    FbErkennung.prototype.abort = function () {
+      this.stop();
+    };
+    if (DIKTAT || FENSTER) {
+      // Fehlt ProSpeech, geht ohne „Android“-Wahl nur das Diktat: dann immer darüber.
+      if (!FENSTER)
+        weg = function () {
+          return 'android';
+        };
+      W.SpeechRecognition = FbErkennung;
+      W.webkitSpeechRecognition = FbErkennung;
+    }
+  } catch {
+    /* ohne Hülle bleibt die Erkennung des Browsers */
+  }
+
   // 3. Marke und Weg zurück. In der Android-Hülle heißt die Startseite index.html.
   document.documentElement.setAttribute('data-fb-eingebettet', '1');
 
