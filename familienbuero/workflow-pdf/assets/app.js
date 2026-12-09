@@ -252,7 +252,7 @@
     if (S.ordner.length && anz('ohne')) html += `<button class="ordner-chip${S.aktOrdner === 'ohne' ? ' on' : ''}" data-o="ohne">Ohne Ordner<span class="anz">${anz('ohne')}</span>${tz('ohne')}</button>`;
     html += `<button class="ordner-chip" data-neu>＋ Ordner</button>`;
     const ol = $('ordnerLeiste'); ol.innerHTML = html;
-    ol.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.aktOrdner = b.dataset.o; zeichneBibliothek(); });
+    ol.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { S.aktOrdner = b.dataset.o; zeichneBibliothek(); if (window.WFP && WFP.Stapel) WFP.Stapel.ordnerGeoeffnet(b.dataset.o); });   // Ordner „Eingang“: Stapel im Hintergrund vorbereiten
     ol.querySelector('[data-neu]').onclick = neuerOrdner;
 
     const akt = $('ordnerAktionen'); const o = S.ordner.find(x => x.id === S.aktOrdner);
@@ -311,6 +311,7 @@
     sicherungErinnerung();
     wahlLeiste();
     pruefLeiste();
+    if (window.WFP && WFP.Stapel) WFP.Stapel.leiste();
     const g = $('dokGitter');
     const nurOrdner = such.length && S.aktOrdner !== 'alle' ? '<div class="hinweis such-ordner" data-suchordner><span>Gesucht nur in diesem Ordner.</span><button class="knopf klein" data-alleordner>In allen Ordnern suchen</button></div>' : '';
     const alleOrdnerKnopf = () => { const b = g.querySelector('[data-alleordner]'); if (b) b.onclick = () => { S.aktOrdner = 'alle'; zeichneBibliothek(); }; };
@@ -367,6 +368,7 @@
       el.querySelector('[data-loeschen]').onclick = () => loeschen(id);
     });
     if (window.WFP && WFP.Bild) WFP.Bild.karten(g);
+    if (window.WFP && WFP.Stapel) WFP.Stapel.karten(g);
   }
   const bildFelder = d => (window.WFP && WFP.Bild) ? WFP.Bild.suchFelder(d) : [];
   const bildFilterAn = () => !!(window.WFP && WFP.Bild && WFP.Bild.filterAn());
@@ -3268,6 +3270,7 @@
       <div class="zeile" style="justify-content:flex-start"><button class="knopf" id="stSprache">🗣 Sprache und Hinweise …</button></div>
       <h3 style="margin:14px 0 0;font-size:1rem">Erkennung</h3>
       <label style="font-weight:400"><input type="checkbox" id="stLin"${EINST.linien !== false ? ' checked' : ''}> Linien, Rahmen und Kästchen im Seitenbild suchen (offline)</label>
+      ${window.WFPLesekern ? WFPLesekern.abschnittHtml() : ''}
       <h3 style="margin:14px 0 0;font-size:1rem">Speicher</h3>
       <p class="hinweis" id="stSpeicher">…</p>
       <div class="zeile" style="justify-content:flex-start"><button class="knopf" id="stSicherung">🔐 Bibliothek sichern und zurückholen …</button></div>
@@ -3288,6 +3291,7 @@
       zeige();
       d.querySelector('#stSprache').onclick = spracheWaehlen;
       d.querySelector('#stSicherung').onclick = () => { zu(); sicherungDialog(); };
+      if (window.WFPLesekern) WFPLesekern.binden(d);   // Texterkennung „Genau“/„Schnell“ (assets/lesekern-anschluss.js): wirkt sofort
       if (window.WFPNetz) WFPNetz.binden(d);   // „Im Netz antworten“ (assets/netz.js): schaltet sofort, nicht erst mit „Speichern“
       /* Installieren auch hier (Klaus 2026-10-18: „unter Einstellungen … so wie bei meinem Rezeptbuch“).
          Derselbe Weg wie der Knopf oben; als App ist der obere verborgen und dieser fehlt. */
@@ -3559,6 +3563,8 @@
     versionZeigen();
     // Bildbeschreibung (Sitzung 4): die Nähte der App hineinreichen; das Modell startet nur, wenn die Wahl gemerkt ist
     if (BKA()) BKA().init({ S, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, texteNachholen });
+    // „Stapel prüfen“ (assets/stapel.js, Klaus 2026-12-09): Nähte wie bei der Bildbeschreibung
+    if (window.WFP && WFP.Stapel) WFP.Stapel.init({ S, DB, dialog, frage, toast, laden, uid, neuesDok, textAblegen, importDateien, oeffneDok, ladeBibliothek });
     if (window.WFP && WFP.Bild) WFP.Bild.init({ S, EINST, einstSpeichern, DB, dialog, toast, neu: () => { if ($('sc-bib').classList.contains('on')) zeichneBibliothek(); }, sprechen: window.WFSprechen, micSprache: () => MIC_LANG[(WFP.Sprache && WFP.Sprache.lang) || 'de'] || 'de-DE' });
     notstandEinspielen().then(ladeBibliothek).then(() => { if (EINST.bedeutung) bedeutungStarten({ einordnen: false }); if (window.WFP && WFP.Bild) WFP.Bild.start(); }).then(chromeTabRueckweg).then(geteiltUebernehmen).then(oeffnenMitEmpfangen).then(scanDirektstart).then(weiterNachNeuladen).catch(e => toast('⚠️ Speicher nicht verfügbar: ' + (e.message || e)));
     window.__wfpdf = { bild: window.WFP && WFP.Bild, eingang: { PRUEF, pruefDialog, eingangPruefen, pruefungNachholen, ALLE, allePruefen, pruefenKnopf, pruefLeiste }, versionNummer, kiReiniger, beispieleLaden, S, EINST, suche: { TEXTE, texteNachholen, zeichneBibliothek }, bedeutung: { BED, bedeutungStarten, bedeutungAus, vektorenNachholen, bedeutungZeichnen, einordnenLauf, einordnenStopp, einordnenKnopf, offeneEinordnen }, typAusLabel, nummerOeffnen, erkenneDok, importDateien, oeffneDok, einstSpeichern, uebersetzeViele, ergebnisOrdner, geteiltUebernehmen, scanDirektstart, ausgabeHerkunft,

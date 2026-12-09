@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
-export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=1"></script>';
+export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=2"></script>';
 export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=1">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';

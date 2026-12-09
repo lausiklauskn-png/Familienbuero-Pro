@@ -48,7 +48,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   der Offline-KI; Bilder als WebP (Datei 0,7 MB, damit die Vorschau im Chat sie lädt).
 - **Workflow PDF als eigener Teil (Klaus 17.11.: „Als eigener Teil daneben“):** Kachel „PDF“ auf der Startseite
   öffnet `workflow-pdf/index.html` – byte-gleicher Klon des Repos `lausiklauskn-png/Workflow-PDF` unter
-  `familienbuero/workflow-pdf/` (seit 28.11.2026 Workflow PDF 1.1.11 @ 40d0bc9, Erklärtexte hinter ⓘ; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
+  `familienbuero/workflow-pdf/` (seit 09.12.2026 Workflow PDF 1.2.0 @ ad056ce: Lesekern „Seiten putzen“ + PaddleOCR, „Stapel prüfen“; siehe unten; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
   getrenntes Programm, nicht mit dem Büro-Kern verwoben). **Nie von Hand ändern, nur
   `node bin/wfpdf-nachziehen.mjs`** (`--pruefen` vergleicht; läuft im Bau). Eigen: Brücke und Farben in
   `familienbuero/wfpdf/` (eigene Datenbank `FamilienbueroWFPDF1`, kein eigener Worker, „⟳“ ohne fremde
@@ -117,6 +117,21 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
+
+## Workflow PDF 1.2.0 im Klon (09.12.2026, Fassung 0.1.9)
+
+Auftrag der Leitsitzung (Klaus hat bauen und zusammenführen freigegeben; Release-Abläufe startet die Hauptsitzung).
+Klon nachgezogen auf Workflow-PDF main @ `ad056ce` (= PR #146 gemergt): Lesekern „Seiten putzen“, Texterkennung „Genau“
+(PaddleOCR, ONNX Runtime Web) oder „Schnell“ (Tesseract), „Stapel prüfen“. Klon +28 MB (32 → 60 MB).
+
+- **Brücke** (`fb-wfpdf-bruecke.js?v=2`): Tabelle `DBS` – auch die neue Datenbank `WorkflohPDFStapel1` → `FamilienbueroWFPDFStapel1`,
+  sonst teilte der Klon den Stapel mit der Web-App Workflow PDF am selben Ursprung (github.io). Schlüssel `wfp_*` → `fb_wfp_*` wie `wfpdf_*`.
+  Probe `test/unit/workflow-pdf.test.ts` sucht jeden Datenbanknamen im Klon in der Tabelle; Gegenprobe 1 Byte → rot.
+- **Keine Isolation (COOP/COEP) in Web-App, APK und Windows** – benannte Grenze wie beim Sprachkern: sie würde die Editor-Rahmen
+  blockieren. Folge: ab Werk „Schnell“ (Tesseract); „Genau“ ist wählbar und rechnet auf einem Faden. CSP: Web-App/Windows ohne
+  (Tauri `csp: null`), Klon ohne eigene. Capacitor 8 liefert `.mjs` als JavaScript.
+- Browser-Probe `test/probe/wfpdf-probe.mjs` 15 (gebauter Stand, beide Leser lesen eine gezeichnete Seite, Stapel da, Datenbanknamen
+  von außen gesehen, 360 px, Gegenprobe ohne Brücke). Am Gerät ungeprüft.
 
 ## Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026, Sitzungskette; Fassung 0.1.8)
 

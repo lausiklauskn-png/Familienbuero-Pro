@@ -1,0 +1,166 @@
+// Familienbüro Pro: Probe des eingebetteten Workflow PDF (ab 1.2.0: Lesekern „Seiten putzen“, PaddleOCR, „Stapel prüfen“).
+// Aufruf: gebauten Stand ausliefern (`node bin/einfacher-server.mjs dist`, Port 4173), dann
+//   PROBE_URL=http://localhost:4173/workflow-pdf/index.html node test/probe/wfpdf-probe.mjs
+// Prüft: der Klon startet in der Hülle (Brücke, Pfeil zurück, kein eigener Service Worker), die Texterkennung liest eine
+// gezeichnete Seite mit Tesseract („Schnell“) und PaddleOCR („Genau“), „Stapel prüfen“ ist da, und die Datenbanken heißen
+// am Ursprung wie die des Familienbüros (nicht wie die der Web-App Workflow PDF). Gegenprobe: ohne Brücke fremde Namen.
+import { chromium } from '@playwright/test';
+
+const URL_ = process.env.PROBE_URL || 'http://localhost:4173/workflow-pdf/index.html';
+let gruen = 0;
+let rot = 0;
+const soll = (ok, name) => {
+  if (ok) gruen++;
+  else rot++;
+  console.log(`${ok ? '✓' : '✗ ROT'} ${name}`);
+};
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
+});
+
+// Eine Seite mit klarem Text zeichnen und über den Weg der App lesen (Tesseract.createWorker ist vom Lesekern umhüllt).
+const lesen = (wahl) => async (page) =>
+  page.evaluate(async (wahl) => {
+    localStorage.setItem('wfp_texterkennung_v1', wahl);
+    const c = document.createElement('canvas');
+    c.width = 1400;
+    c.height = 500;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000';
+    g.font = '56px Arial';
+    g.fillText('Rechnung Nummer 4711', 80, 160);
+    g.fillText('Stadtwerke Konstanz', 80, 300);
+    if (!window.Tesseract)
+      await new Promise((ok, nein) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/tesseract/tesseract.min.js';
+        s.onload = ok;
+        s.onerror = nein;
+        document.head.appendChild(s);
+      });
+    const w = await window.Tesseract.createWorker('deu', 1, {
+      workerPath: 'vendor/tesseract/worker.min.js',
+      corePath: 'vendor/tesseract/',
+      langPath: 'vendor/tesseract/lang',
+      gzip: false,
+      cacheMethod: 'none',
+    });
+    const e = await w.recognize(c);
+    await w.terminate();
+    return {
+      text: e.data.text,
+      leser: e.data.leser || 'tesseract',
+      stand: window.WFPLesekern && window.WFPLesekern.stand,
+    };
+  }, wahl);
+
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const page = await ctx.newPage();
+const fehler = [];
+page.on('pageerror', (e) => fehler.push(String(e)));
+await page.goto(URL_);
+await page.waitForFunction(() => window.WFP && window.WFP.Stapel && window.WFPLesekern, null, { timeout: 30000 });
+
+const start = await page.evaluate(async () => ({
+  bruecke: !!window.FB_BRUECKE,
+  zurueck: !!document.getElementById('fb-zurueck'),
+  farbe: !!document.getElementById('fb-farbe-knopf'),
+  version: document.querySelector('meta[name="wfp-version"]').content,
+  sw: navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0,
+  stapelLeiste: !!document.getElementById('stapelLeiste'),
+  stapel: Object.keys(window.WFP.Stapel),
+  vorgabe: window.WFPLesekern.vorgabe,
+}));
+soll(start.bruecke && start.zurueck && start.farbe, 'Klon startet in der Hülle (Brücke, Pfeil zurück, Farbknopf)');
+soll(start.version.startsWith('1.2.'), `Workflow PDF ${start.version}`);
+soll(start.sw === 0, 'kein eigener Service Worker im Klon');
+soll(
+  start.stapelLeiste && ['starten', 'oeffnen', 'leiste'].every((k) => start.stapel.includes(k)),
+  '„Stapel prüfen“ ist da (Leiste und Schnittstelle)',
+);
+soll(start.vorgabe === 'schnell', 'ohne Isolation ab Werk „Schnell“ (Tesseract)');
+
+// Einstellungen: Abschnitt „Texterkennung“ mit beiden Wahlen
+const einst = await page.evaluate(() => window.WFPLesekern.abschnittHtml());
+soll(
+  /Genau \(PaddleOCR\)/.test(einst) && /Schnell \(Tesseract\)/.test(einst),
+  'Einstellung „Texterkennung“: Genau und Schnell',
+);
+
+const t = await lesen('schnell')(page);
+soll(/Rechnung/.test(t.text) && /4711/.test(t.text), `Tesseract liest: ${JSON.stringify(t.text.trim().slice(0, 60))}`);
+const p = await lesen('genau')(page);
+soll(
+  p.leser === 'paddle' && /Rechnung/i.test(p.text) && /4711/.test(p.text),
+  `PaddleOCR liest (${p.leser}): ${JSON.stringify(p.text.trim().slice(0, 60))}`,
+);
+soll(!(p.stand && p.stand.ersatz), 'PaddleOCR ohne Rückfall auf Tesseract');
+
+// Einstellungen landen unter dem Präfix des Familienbüros
+const schluessel = await page.evaluate(() => {
+  const roh = Storage.prototype.key;
+  return Array.from({ length: localStorage.length }, (_, i) => roh.call(localStorage, i));
+});
+soll(
+  schluessel.includes('fb_wfp_texterkennung_v1') && !schluessel.includes('wfp_texterkennung_v1'),
+  'Wahl der Texterkennung unter „fb_wfp_…“',
+);
+
+// Datenbanken: Stapel öffnen lassen, dann von außerhalb des Klons (ohne Brücke) die echten Namen ansehen
+await page.evaluate(async () => {
+  await new Promise((ok, nein) => {
+    const r = indexedDB.open('WorkflohPDFStapel1', 1);
+    r.onupgradeneeded = () => {};
+    r.onsuccess = () => {
+      r.result.close();
+      ok();
+    };
+    r.onerror = () => nein(r.error);
+  });
+});
+const draussen = await ctx.newPage();
+await draussen.goto(new URL('../sprache.html', URL_).href);
+const dbs = (await draussen.evaluate(() => indexedDB.databases())).map((d) => d.name);
+soll(
+  dbs.includes('FamilienbueroWFPDF1') && dbs.includes('FamilienbueroWFPDFStapel1'),
+  `eigene Datenbanken am Ursprung: ${dbs.filter((n) => /WFPDF|Workfloh/.test(n)).join(', ')}`,
+);
+soll(
+  !dbs.includes('WorkflohPDF1') && !dbs.includes('WorkflohPDFStapel1'),
+  'keine Datenbank der Web-App Workflow PDF angelegt',
+);
+soll(fehler.length === 0, `keine Seitenfehler${fehler.length ? ': ' + fehler.join(' | ') : ''}`);
+
+// 360 px: kein Querlaufen
+await page.setViewportSize({ width: 360, height: 780 });
+const quer = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+soll(quer <= 1, '360 px ohne Querlaufen');
+
+// Gegenprobe: ohne Brücke heißt die Stapel-Datenbank wie in der Web-App (die Probe sieht den Unterschied).
+const gegen = await browser.newContext();
+const gp = await gegen.newPage();
+await gp.route('**/fb-wfpdf-bruecke.js*', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+await gp.goto(URL_);
+await gp.waitForFunction(() => window.WFP && window.WFP.Stapel, null, { timeout: 30000 });
+await gp.evaluate(
+  () =>
+    new Promise((ok) => {
+      const r = indexedDB.open('WorkflohPDFStapel1', 1);
+      r.onsuccess = () => {
+        r.result.close();
+        ok();
+      };
+    }),
+);
+const gdbs = (await gp.evaluate(() => indexedDB.databases())).map((d) => d.name);
+soll(
+  gdbs.includes('WorkflohPDFStapel1'),
+  'Gegenprobe: ohne Brücke fremder Name „WorkflohPDFStapel1“ (rot erwartet → hier grün)',
+);
+
+await browser.close();
+console.log(`\n${gruen} grün, ${rot} rot`);
+process.exit(rot ? 1 : 0);

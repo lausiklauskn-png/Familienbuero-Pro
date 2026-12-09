@@ -1,0 +1,55 @@
+{
+  "_": "Lesekern „Seiten putzen“ + PaddleOCR („Genau“), byte-gleich aus Workflow-PDF-Pro. Nie in assets/lesekern/ ändern. Probe: tests/herkunft.mjs.",
+  "quelle": {
+    "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+    "commit": "b21607e8f43a8fc27781f921a0fc1b61cf815aaf",
+    "pfad": "native/lesekern/"
+  },
+  "ziel": "assets/lesekern/",
+  "dateien": {
+    "HERKUNFT.json": {
+      "sha256": "276401a5a25a0f750160e4fe3fd0adbb3428b84496c6842d18c141d92650b1bc",
+      "bytes": 7523
+    },
+    "modelle/LICENSE-Apache-2.0.txt": {
+      "sha256": "1f12e18983bd79d3edd3cce4ee96d1aef0f5ccef600031e3d44f4a6c5fb42b53",
+      "bytes": 11825
+    },
+    "modelle/paddle-det-v4-mobil.onnx": {
+      "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+      "bytes": 4745517
+    },
+    "modelle/paddle-latin-dict.txt": {
+      "sha256": "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff",
+      "bytes": 1634
+    },
+    "modelle/paddle-latin-v5-mobil-rec.onnx": {
+      "sha256": "614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409",
+      "bytes": 7862832
+    },
+    "onnxruntime/LICENSE.txt": {
+      "sha256": "b32fc800c03a00598f95025a3595c17e52e18375383f138bf07d24666c672ea6",
+      "bytes": 1233
+    },
+    "onnxruntime/ort-wasm-simd-threaded.mjs": {
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+      "bytes": 24738
+    },
+    "onnxruntime/ort-wasm-simd-threaded.wasm": {
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+      "bytes": 14848852
+    },
+    "onnxruntime/ort.wasm.min.js": {
+      "sha256": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
+      "bytes": 53796
+    },
+    "paddle-leser.js": {
+      "sha256": "970f536f124155677a7a3294285fb0af3d05d4aa1f9350e2765fc751c1b41b8a",
+      "bytes": 17860
+    },
+    "seite-putzen.js": {
+      "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
+      "bytes": 22699
+    }
+  }
+}

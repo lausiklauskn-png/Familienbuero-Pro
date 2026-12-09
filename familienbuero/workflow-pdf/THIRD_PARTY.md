@@ -48,3 +48,16 @@ unter MIT.
 Arbeit. Bewusst NICHT übernommen: BentoPDF und Nitidoc (AGPL-3.0, verträgt sich nicht mit der
 Lizenz dieser App), document-scanner-web (ohne Lizenz), die Filter von Vigil Lens (MIT nur im
 README, keine Lizenzdatei).
+
+## Lesekern „Seiten putzen“ + PaddleOCR (`assets/lesekern/`, seit 1.2.0)
+
+Byte-gleich aus Workflow-PDF-Pro `native/lesekern/` (Pins in `lesekern-herkunft.json` und `assets/lesekern/HERKUNFT.json`).
+
+| Datei | Was | Lizenz | Herkunft |
+|---|---|---|---|
+| `seite-putzen.js`, `paddle-leser.js` | Lesekern (eigene Arbeit von Workflow PDF Pro) | wie diese App | Workflow-PDF-Pro |
+| `modelle/paddle-det-v4-mobil.onnx` | PP-OCRv4 Zeilenfinder (mobil) | Apache-2.0, `modelle/LICENSE-Apache-2.0.txt` | `rapidocr_onnxruntime` 1.4.4 |
+| `modelle/paddle-latin-v5-mobil-rec.onnx`, `paddle-latin-dict.txt` | PP-OCRv5 Leser für lateinische Schrift | Apache-2.0 | huggingface.co/monkt/paddleocr-onnx @ 7b02d0a |
+| `onnxruntime/*` | ONNX Runtime Web 1.31.1 (WASM) | MIT, `onnxruntime/LICENSE.txt` | npm `onnxruntime-web@1.31.1`, unverändert |
+
+Alles läuft auf dem Gerät, ohne Netz; geladen erst, wenn „Genau“ liest (rund 27 MB).

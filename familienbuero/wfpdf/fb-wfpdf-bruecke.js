@@ -3,17 +3,21 @@
    trägt eine kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs), die diese Datei als ERSTES Skript lädt.
    Vorbild: public/apps/fa-wfpdf-bruecke.js der Familienakte. Klassisches Skript, kein Modul.
    1. Eigene Bibliothek und eigene Einstellungen: unter demselben Ursprung liegen auch die Web-Apps
-      Workflow PDF und Familienakte. Datenbank „WorkflohPDF1“ → „FamilienbueroWFPDF1“,
-      Schlüssel „wfpdf_*“ → „fb_wfpdf_*“.
+      Workflow PDF und Familienakte. Datenbanken „WorkflohPDF1“ → „FamilienbueroWFPDF1“ und (seit
+      Workflow PDF 1.2.0, „Stapel prüfen“) „WorkflohPDFStapel1“ → „FamilienbueroWFPDFStapel1“,
+      Schlüssel „wfpdf_*“ → „fb_wfpdf_*“ und „wfp_*“ → „fb_wfp_*“ (Lesekern: Texterkennung, Seiten putzen).
    2. Kein eigener Service Worker, und „⟳“ sieht nur eigene Vorräte („fb-wfpdf-…“): sonst löschte es
       den Vorrat und den Worker des Familienbüros und der Nachbar-Apps am selben Ursprung.
    3. Ein Weg zurück zur Startseite des Familienbüros im Kopf. */
 (function () {
   'use strict';
   var W = window;
-  var DB_ALT = 'WorkflohPDF1';
   var DB_NEU = 'FamilienbueroWFPDF1';
+  // Alt → neu. Jede Datenbank, die Workflow PDF anlegt, gehört hierher – sonst teilt der Klon sie mit der
+  // Web-App Workflow PDF am selben Ursprung (test/unit/workflow-pdf.test.ts sucht neue Namen im Klon).
+  var DBS = { WorkflohPDF1: DB_NEU, WorkflohPDFStapel1: 'FamilienbueroWFPDFStapel1' };
   var KEY_ALT = 'wfpdf_';
+  var KEY_ALT2 = 'wfp_';
   var KEY_NEU = 'fb_';
   var VORRAT = 'fb-wfpdf-';
 
@@ -22,7 +26,7 @@
     var SP = W.Storage && W.Storage.prototype;
     var um = function (k) {
       k = String(k);
-      return k.indexOf(KEY_ALT) === 0 ? KEY_NEU + k : k;
+      return k.indexOf(KEY_ALT) === 0 || k.indexOf(KEY_ALT2) === 0 ? KEY_NEU + k : k;
     };
     ['getItem', 'removeItem'].forEach(function (n) {
       var o = SP[n];
@@ -42,8 +46,12 @@
   try {
     var IF = W.IDBFactory && W.IDBFactory.prototype;
     var dbUm = function (n) {
-      return n === DB_ALT ? DB_NEU : n;
+      return Object.prototype.hasOwnProperty.call(DBS, n) ? DBS[n] : n;
     };
+    var dbAlt = {};
+    Object.keys(DBS).forEach(function (a) {
+      dbAlt[DBS[a]] = a;
+    });
     var open = IF.open;
     IF.open = function (n, v) {
       return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n));
@@ -58,10 +66,12 @@
         return dbs.call(this).then(function (l) {
           return l
             .filter(function (d) {
-              return d.name !== DB_ALT;
+              return !Object.prototype.hasOwnProperty.call(DBS, d.name);
             })
             .map(function (d) {
-              return d.name === DB_NEU ? { name: DB_ALT, version: d.version } : d;
+              return Object.prototype.hasOwnProperty.call(dbAlt, d.name)
+                ? { name: dbAlt[d.name], version: d.version }
+                : d;
             });
         });
       };
