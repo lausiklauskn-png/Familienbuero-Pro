@@ -747,7 +747,7 @@
     }
     return seiten;
   }
-  async function textAblegen(id, seiten) { try { await DB.put('texte', { id, v: 1, seiten }); TEXTE.set(id, SU.vorbereiten(seiten)); } catch (_) {}
+  async function textAblegen(id, seiten, zusatz) { try { await DB.put('texte', Object.assign({ id, v: 1, seiten }, zusatz || {})); TEXTE.set(id, SU.vorbereiten(seiten)); } catch (_) {}
     if (BKA()) { try { await BKA().setzen(id, seiten); } catch (_) {} } }
   const BKA = () => window.WFP && WFP.BriefkopfAnsicht && WFP.Briefkopf ? WFP.BriefkopfAnsicht : null;
   let _nachholen = null;
@@ -1516,6 +1516,7 @@
     $('edName').value = d.name; edPruefungZeigen(); $('kopfSub').setAttribute('data-kein-ue', ''); $('kopfSub').textContent = d.name;
     history.pushState({ ed: 1 }, '', '#dok');
     zeichneSeiten(); zeichneModus();
+    scanTextPruefen(d, b).catch(e => { console.warn('Texterkennung', e); OCR_LAUF.id = null; ocrHinweis(); });   // gescannte Seiten: Text im Hintergrund erkennen
     if (window.WFP && WFP.Bild) WFP.Bild.editor(d);
     if (BKA()) BKA().editor(d);
     if (fund && fund.bedeutung) {
@@ -1532,7 +1533,12 @@
   async function imDokSuchen(q, stumm) {
     const d = S.doc; if (!d) return;
     const toks = SU.anfrage(q);
-    if (toks.length && !TEXTE.has(d.id) && S.pdf) await textAblegen(d.id, await seitenText(S.pdf));
+    if (toks.length && !TEXTE.has(d.id)) {
+      // erst den gemerkten Text (darin steckt auch erkannter Text gescannter Seiten), sonst die Textebene des offenen PDFs
+      let rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
+      if (rec && Array.isArray(rec.seiten)) TEXTE.set(d.id, SU.vorbereiten(rec.seiten));
+      else if (S.pdf) await textAblegen(d.id, await seitenText(S.pdf));
+    }
     if (S.doc !== d) return;
     const ordn = S.ordner.find(x => x.id === d.folderId);
     const r = toks.length ? SU.sucheDok(Object.assign({}, d, { ordner: ordn ? ordn.name : '' }), TEXTE.get(d.id) || null, toks) : null;
@@ -1540,7 +1546,75 @@
     S.fundIdx = S.funde.length ? 0 : -1;
     funde_neu_zeichnen(); zeichneSuchZahl();
     if (S.funde.length) springeZuFund(0);
-    else if (toks.length && !stumm) toast('🔎 Kein Treffer in diesem Dokument');
+    else if (toks.length && !stumm) toast(OCR_LAUF.id === d.id ? '🔎 Text wird noch erkannt – die Suche läuft danach von selbst' : '🔎 Kein Treffer in diesem Dokument');
+  }
+  /* Texterkennung für gescannte PDFs (Klaus' Gerätetest 2026-12-10: Epson-Scan, „kein Treffer“ für ein Wort, das groß auf
+     Seite 1 steht). Ein PDF ohne Textebene trug bisher nichts zur Suche bei (benannte Grenze seit 2026-09-26, „Stufe 4“).
+     Jetzt: beim Öffnen werden Seiten ohne Textebene im Hintergrund gelesen – Tesseract, davor der Lesekern (Seiten putzen,
+     PSM 3; „Genau“ = PaddleOCR, assets/lesekern-anschluss.js). Wortweise mit Lage in Prozent der angezeigten Seite, wie die
+     Textebene; jede fertige Seite wird sofort gemerkt (Fach „texte“, ocr.erkannt) – beim nächsten Öffnen läuft nichts neu,
+     nach einer Unterbrechung nur der Rest. Die Seite selbst bleibt unverändert. */
+  const OCR_LAUF = { id: null, seite: 0, n: 0 };
+  const OCR_LEER = 20;   // weniger Zeichen in der Textebene = gescannte Seite
+  function ocrHinweis() {
+    const el = $('edOcr'); if (!el) return;
+    const an = !!(S.doc && OCR_LAUF.id === S.doc.id);
+    el.hidden = !an; el.textContent = an ? 'Text wird erkannt … Seite ' + OCR_LAUF.seite + ' von ' + OCR_LAUF.n : '';
+    zeichneSuchZahl();
+  }
+  async function ocrWorkerHolen() {
+    if (!window.Tesseract) await new Promise((ok, nein) => { const sc = document.createElement('script'); sc.src = 'vendor/tesseract/tesseract.min.js'; sc.onload = ok; sc.onerror = () => nein(new Error('Texterkennung (Tesseract) lädt nicht')); document.head.appendChild(sc); });
+    const abs = u => new URL(u, location.href).href;
+    return window.Tesseract.createWorker('deu', 1, { workerPath: abs('vendor/tesseract/worker.min.js'), corePath: abs('vendor/tesseract/'), langPath: abs('vendor/tesseract/lang'), gzip: false, cacheMethod: 'none' });
+  }
+  let _ocrKette = Promise.resolve();
+  function scanTextPruefen(d, bytes) {
+    // eins nach dem anderen: zwei Texterkennungen zugleich bringen ein Tablet ins Schwitzen
+    const lauf = _ocrKette.then(() => scanTextLesen(d, bytes));
+    _ocrKette = lauf.catch(() => {});
+    return lauf;
+  }
+  async function scanTextLesen(d, bytes) {
+    let rec = null; try { rec = await DB.get('texte', d.id); } catch (_) {}
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    let w = null;
+    try {
+      const seiten = rec && Array.isArray(rec.seiten) && rec.seiten.length === pdf.numPages ? rec.seiten.slice() : await seitenText(pdf);
+      const erkannt = new Set((rec && rec.ocr && rec.ocr.erkannt) || []);
+      const zeichen = it => (it || []).reduce((n, a) => n + String(a[0] || '').trim().length, 0);
+      const offen = seiten.map((it, i) => zeichen(it) < OCR_LEER && !erkannt.has(i) ? i : -1).filter(i => i >= 0);
+      if (!offen.length) { if (!rec) await textAblegen(d.id, seiten); return; }
+      OCR_LAUF.id = d.id; OCR_LAUF.n = pdf.numPages; OCR_LAUF.seite = offen[0] + 1; ocrHinweis();
+      w = await ocrWorkerHolen();
+      for (const i of offen) {
+        OCR_LAUF.seite = i + 1; ocrHinweis();
+        const p = await pdf.getPage(i + 1); const v1 = p.getViewport({ scale: 1 });
+        const vp = p.getViewport({ scale: Math.min(1800 / v1.width, 2600 / v1.height) });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: x, viewport: vp }).promise;
+        // echte Auflösung mitgeben (sonst schätzt Tesseract sie); Tesseracts Diagnose-Ausgaben („Estimating resolution …“,
+        // „Detected N diacritics“) gehen nicht in die Konsole – sie sind Auskunft, kein Fehler
+        await w.setParameters({ user_defined_dpi: String(Math.round(72 * vp.scale)), debug_file: '/dev/null' });
+        const r = await w.recognize(c, {}, { blocks: true, text: false });
+        const items = [];
+        for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const wo of li.words || []) {
+          const t = String(wo.text || '').trim(); if (!t || (wo.confidence != null && wo.confidence < 30) || !/[\p{L}\p{N}]/u.test(t)) continue;
+          const b = wo.bbox; items.push([t, r2(b.x0 / c.width * 100), r2(b.y0 / c.height * 100), r2((b.x1 - b.x0) / c.width * 100), r2((b.y1 - b.y0) / c.height * 100)]);
+        }
+        c.width = c.height = 0; try { p.cleanup(); } catch (_) {}
+        seiten[i] = items; erkannt.add(i);
+        await textAblegen(d.id, seiten, { ocr: { erkannt: [...erkannt], am: jetzt() } });
+        window.__wfpdfScanText = { id: d.id, gelesen: ((window.__wfpdfScanText && window.__wfpdfScanText.id === d.id && window.__wfpdfScanText.gelesen) || 0) + 1 };
+        // Briefkopf (Datum, Absender) kam eben aus dem erkannten Text: auch am offenen Dokument nachtragen
+        if (S.doc && S.doc.id === d.id) { const dd = await DB.get('docs', d.id).catch(() => null); if (dd && dd.briefkopf && !S.doc.briefkopf) { S.doc.briefkopf = dd.briefkopf; if (BKA()) BKA().editor(S.doc); } }
+        if (S.doc && S.doc.id === d.id && SU.anfrage($('edSuche').value).length) await imDokSuchen($('edSuche').value, true);
+      }
+    } finally {
+      if (w) { try { await w.terminate(); } catch (_) {} }
+      try { pdf.destroy(); } catch (_) {}
+      if (OCR_LAUF.id === d.id) { OCR_LAUF.id = null; ocrHinweis(); if (S.doc && S.doc.id === d.id && SU.anfrage($('edSuche').value).length) await imDokSuchen($('edSuche').value, true); }
+    }
   }
   function funde_neu_zeichnen() {
     document.querySelectorAll('#seiten .fund').forEach(e => e.remove());
@@ -1549,7 +1623,7 @@
   function zeichneSuchZahl() {
     const z = $('edSuchZahl'); if (!z) return;
     const q = SU.anfrage($('edSuche').value);
-    z.textContent = !q.length ? '' : S.funde.length ? (Math.max(0, S.fundIdx) + 1) + ' / ' + S.funde.length : 'kein Treffer';
+    z.textContent = !q.length ? '' : S.funde.length ? (Math.max(0, S.fundIdx) + 1) + ' / ' + S.funde.length : S.doc && OCR_LAUF.id === S.doc.id ? 'Text wird noch erkannt' : 'kein Treffer';
   }
   function springeZuFund(i) {
     if (!S.funde.length) return;

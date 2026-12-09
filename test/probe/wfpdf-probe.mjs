@@ -206,6 +206,110 @@ soll(
   'Gegenprobe: ohne Brücke fremder Name „WorkflohPDFStapel1“ (rot erwartet → hier grün)',
 );
 
+// Workflow PDF 1.2.1: gescanntes PDF (nur Bild) wird beim Öffnen erkannt; das Ergebnis liegt im Fach „texte“. Es muss in der
+// Datenbank des Familienbüros landen (FamilienbueroWFPDF1), nicht in der der Web-App Workflow PDF. Gegenprobe ohne Brücke.
+async function scanProbe(ohneBruecke = false) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const pg = await c.newPage();
+  if (ohneBruecke)
+    await pg.route('**/fb-wfpdf-bruecke.js*', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
+    );
+  await pg.goto(URL_);
+  await pg.waitForFunction(() => window.__wfpdf && window.WFPLesekern && window.PDFLib, null, { timeout: 30000 });
+  await pg.evaluate(async () => {
+    const doc = await PDFLib.PDFDocument.create();
+    const cv = document.createElement('canvas');
+    cv.width = 1240;
+    cv.height = 1754;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#111';
+    x.font = '40px sans-serif';
+    ['Stadtwerke Musterstadt', 'Rechnung Nummer 4711', 'Der Zitronenbaum im Hof'].forEach((t, i) =>
+      x.fillText(t, 120, 200 + i * 70),
+    );
+    const png = await new Promise((r) => cv.toBlob((b) => b.arrayBuffer().then(r), 'image/png'));
+    const img = await doc.embedPng(png);
+    doc.addPage([595.28, 841.89]).drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
+    const neu = await window.__wfpdf.importDateien(
+      [new File([await doc.save()], 'Scan.pdf', { type: 'application/pdf' })],
+      null,
+      {
+        still: true,
+      },
+    );
+    window.__scanId = neu[0].id;
+    window.__wfpdf.oeffneDok(neu[0].id);
+  });
+  const hinweis = await pg
+    .waitForFunction(
+      () => {
+        const e = document.getElementById('edOcr');
+        return e && !e.hidden ? e.textContent : null;
+      },
+      null,
+      { timeout: 30000 },
+    )
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  await pg.waitForFunction(() => document.getElementById('edOcr').hidden, null, { timeout: 180000 }).catch(() => null);
+  await pg.fill('#edSuche', 'Zitronenbaum');
+  const fund = await pg
+    .waitForFunction(() => /^1 \/ 1$/.test(document.getElementById('edSuchZahl').textContent), null, { timeout: 15000 })
+    .then(() => true)
+    .catch(() => false);
+  const geputzt = await pg.evaluate(() => window.WFPLesekern.stand.geputzt);
+  const draussen = await c.newPage();
+  await draussen.goto(new URL('../sprache.html', URL_).href);
+  const lage = await draussen.evaluate(async () => {
+    const namen = (await indexedDB.databases()).map((d) => d.name);
+    const lies = (name) =>
+      new Promise((ok) => {
+        if (!namen.includes(name)) return ok(null);
+        const r = indexedDB.open(name);
+        r.onsuccess = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('texte')) return (db.close(), ok([]));
+          const q = db.transaction('texte').objectStore('texte').getAll();
+          q.onsuccess = () => (
+            db.close(),
+            ok(
+              q.result
+                .filter((t) => t.ocr)
+                .map((t) =>
+                  t.seiten
+                    .flat()
+                    .map((a) => a[0])
+                    .join(' '),
+                ),
+            )
+          );
+        };
+      });
+    return { fb: await lies('FamilienbueroWFPDF1'), fremd: await lies('WorkflohPDF1') };
+  });
+  await c.close();
+  return { hinweis, fund, geputzt, lage };
+}
+const scan = await scanProbe();
+soll(
+  /Text wird erkannt/.test(scan.hinweis || ''),
+  `PDF 1.2.1: gescanntes PDF wird beim Öffnen erkannt („${scan.hinweis}“)`,
+);
+soll(scan.fund, 'PDF 1.2.1: die Suche findet erkannten Text („Zitronenbaum“ 1 / 1)');
+soll(scan.geputzt >= 1, `PDF 1.2.1: die Erkennung läuft über den Lesekern des Klons (geputzt: ${scan.geputzt})`);
+soll(
+  !!scan.lage.fb && scan.lage.fb.some((t) => /Zitronenbaum/.test(t)) && !scan.lage.fremd,
+  `PDF 1.2.1: Erkennungsergebnis liegt in FamilienbueroWFPDF1, nicht in WorkflohPDF1 (${JSON.stringify(scan.lage).slice(0, 160)})`,
+);
+const scanOhne = await scanProbe(true);
+soll(
+  !!scanOhne.lage.fremd && scanOhne.lage.fremd.length > 0,
+  'Gegenprobe PDF 1.2.1: ohne Brücke landet das Ergebnis in der Datenbank der Web-App (rot erwartet → hier grün)',
+);
+
 // Spracheingabe: die EINE Wahl des Familienbüros gilt auch im Klon (Klaus 09.12.2026). Android-App gestellt; das
 // Such-Mikrofon (#bibMic) nimmt bei Wahl „Android“ das Plugin AndroidDiktat, bei „Google“ das Sprachfenster (ProSpeech).
 // Gegenprobe: ohne Brücke ignoriert der Klon die Wahl.
