@@ -127,6 +127,14 @@ Neu: ⓘ erklärt „Android“ (wie Workflow PDF Pro, aber mit dem, was unser P
 `createOnDeviceSpeechRecognizer` wie in WPP – das am Tablet gelobte Verhalten bleibt). Probe `sprache-probe.mjs` 29: App 3 Knöpfe
 Google · Android · Auf dem Gerät, Browser 2, Gegenprobe App ohne Plugin → 2.
 
+- **EINE Wahl für alle Programme (Klaus 09.12.):** Text, Tabelle, Folien (`editor-mikro.ts`) und Co-Pilot (`fenster.ts`) gehen über
+  `diktieren` (`lib/sprache/diktat.ts`) und lesen `fb-spracherkennung`. Der PDF-Klon (Workflow PDF) bekommt sie über die Brücke
+  (`fb-wfpdf-bruecke.js?v=3`, Abschnitt 2c, Klon unverändert): in der Android-App setzt sie `window.SpeechRecognition` auf eine Weiche –
+  „Android“ → `AndroidDiktat`, sonst Sprachfenster `ProSpeech` (wie „Google“ im Editor); „Auf dem Gerät“ gibt es im Klon nicht
+  (dort Sprachfenster). Im Browser bleibt die Erkennung des Browsers. Proben je Programm mit Gegenprobe (Wahl „Google“ → nicht das
+  Plugin): `editor-mikro-probe.mjs` 25, `copilot-fenster-probe.mjs` 38, `wfpdf-probe.mjs` 24 (dazu: ohne Brücke ignoriert der Klon die
+  Wahl). Von Hand rot: `diktieren` ignoriert die Wahl → Co-Pilot-Probe rot.
+
 ## Workflow PDF 1.2.0 im Klon (09.12.2026, Fassung 0.1.9)
 
 Auftrag der Leitsitzung (Klaus hat bauen und zusammenführen freigegeben; Release-Abläufe startet die Hauptsitzung).

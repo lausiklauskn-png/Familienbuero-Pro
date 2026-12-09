@@ -18,6 +18,17 @@ class Falsch { constructor(){ this.lang=''; } start(){ window.__lauf = this; } s
   sage(t){ this.onresult?.({resultIndex:0, results:[Object.assign([{transcript:t}],{isFinal:true})]}); } }
 window.SpeechRecognition = Falsch; window.webkitSpeechRecognition = Falsch;`;
 const OHNE = 'delete window.SpeechRecognition; delete window.webkitSpeechRecognition;';
+// Android-App (gestellt): Plugin AndroidDiktat; die EINE Wahl der Einstellungen (fb-spracherkennung) gilt für alle Programme.
+const ANDROID = (weg) => `${ERKENNUNG}
+localStorage.setItem('fb-spracherkennung', JSON.stringify({ weg: '${weg}' }));
+window.__start = [];
+const h = {};
+window.Capacitor = { isNativePlatform: () => true, Plugins: { AndroidDiktat: {
+  verfuegbar: async () => ({ da: true }),
+  start: async (o) => { window.__start.push(o); setTimeout(() => (h.teil||[]).forEach(f => f({ text: 'Termin am Montag', fertig: true })), 50); return {}; },
+  stop: async () => { (h.ende||[]).forEach(f => f({})); return {}; },
+  addListener: (e, f) => { (h[e] ||= []).push(f); return { remove() { h[e] = h[e].filter(x => x !== f); } }; },
+} } };`;
 
 async function rahmen(p) {
   const t0 = Date.now();
@@ -67,6 +78,26 @@ try {
     const quer = await f.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     soll(quer <= 0, `${art}: Kopfleiste läuft nicht quer (${BREITE} px)`);
     await p.close();
+  }
+  // Wahl „Android“ wirkt in Text, Tabelle und Folien; Gegenprobe: mit Wahl „Google“ geht nichts ans Plugin.
+  for (const art of ['docx', 'xlsx', 'pptx']) {
+    for (const weg of ['android', 'google']) {
+      const p = await ctx.newPage();
+      await p.addInitScript(ANDROID(weg));
+      await p.goto(`${BASIS}/editor.html?locale=de&new=${art}`);
+      const f = await rahmen(p);
+      await f.waitForSelector('#fb-mikro-knopf', { timeout: 20000 }).catch(() => null);
+      await p.waitForTimeout(3000);
+      await f.click('#fb-mikro-knopf');
+      await p.waitForTimeout(1500);
+      const starts = await p.evaluate(() => window.__start.length);
+      const browserLauf = await p.evaluate(() => !!window.__lauf);
+      if (weg === 'android')
+        soll(starts === 1 && !browserLauf, `${art}: Wahl „Android“ → Mikrofon nimmt das Android-Plugin`);
+      else soll(starts === 0 && browserLauf, `Gegenprobe ${art}: Wahl „Google“ → nicht das Android-Plugin`);
+      await f.click('#fb-mikro-knopf').catch(() => null);
+      await p.close();
+    }
   }
   const p = await ctx.newPage();
   await p.addInitScript(OHNE);
