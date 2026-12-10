@@ -4,6 +4,10 @@
    (fail-soft). Geprüft von tests/sprache.mjs. */
 (function(){ (window.WFP=window.WFP||{}).SPRACH_TEXTE = {
  "en": {
+  // Texterkennung gescannter PDFs beim Öffnen (1.2.1)
+  "Text wird erkannt … Seite {} von {}": "Recognising text … page {1} of {2}",
+  "Text wird noch erkannt": "Text is still being recognised",
+  "🔎 Text wird noch erkannt – die Suche läuft danach von selbst": "🔎 Text is still being recognised – the search runs again by itself afterwards",
   // Stapel prüfen + Texterkennung (2026-12-09)
   "✂️ Stapel prüfen": "✂️ Check stack",
   "Stapel prüfen": "Check stack",
@@ -1162,6 +1166,10 @@
   "Details anzeigen": "Show details"
  },
  "ru": {
+  // Texterkennung gescannter PDFs beim Öffnen (1.2.1)
+  "Text wird erkannt … Seite {} von {}": "Распознавание текста … страница {1} из {2}",
+  "Text wird noch erkannt": "Текст ещё распознаётся",
+  "🔎 Text wird noch erkannt – die Suche läuft danach von selbst": "🔎 Текст ещё распознаётся – поиск потом запустится сам",
   // Stapel prüfen + Texterkennung (2026-12-09)
   "✂️ Stapel prüfen": "✂️ Проверить пачку",
   "Stapel prüfen": "Проверить пачку",
@@ -2320,6 +2328,10 @@
   "Details anzeigen": "Показать подробности"
  },
  "ar": {
+  // Texterkennung gescannter PDFs beim Öffnen (1.2.1)
+  "Text wird erkannt … Seite {} von {}": "جارٍ التعرف على النص … الصفحة {1} من {2}",
+  "Text wird noch erkannt": "لا يزال التعرف على النص جاريًا",
+  "🔎 Text wird noch erkannt – die Suche läuft danach von selbst": "🔎 لا يزال التعرف على النص جاريًا – سيتم البحث تلقائيًا بعد ذلك",
   // Stapel prüfen + Texterkennung (2026-12-09)
   "✂️ Stapel prüfen": "✂️ فحص الرزمة",
   "Stapel prüfen": "فحص الرزمة",

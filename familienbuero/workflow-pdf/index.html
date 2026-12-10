@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.2.0" data-cache="workfloh-pdf-v117">
+<meta name="wfp-version" content="1.2.1" data-cache="workfloh-pdf-v118">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -133,6 +133,7 @@
     <form class="ed-such" id="edSuchForm" role="search" autocomplete="off">
       <input class="bib-suche" id="edSuche" type="search" enterkeyhint="search" placeholder="🔎 Im Dokument suchen" aria-label="Im Dokument suchen">
       <span class="ed-such-zahl" id="edSuchZahl" aria-live="polite"></span>
+      <span class="ed-such-zahl ed-ocr" id="edOcr" data-ocr-stand role="status" hidden></span>
       <button class="knopf klein" id="edSuchZurueck" type="button" title="Vorheriger Treffer">▲</button>
       <button class="knopf klein" id="edSuchWeiter" type="submit" title="Nächster Treffer">▼</button>
     </form>
@@ -168,7 +169,7 @@
 <script defer src="assets/uebersetzung.js?v=13"></script>
 <!-- Strichgrafiken (Pro-Umbau 5) VOR sprache.js: ihr Beobachter läuft vor dem der Übersetzung -->
 <script defer src="assets/strich.js?v=1"></script>
-<script defer src="assets/sprache-texte.js?v=54"></script>
+<script defer src="assets/sprache-texte.js?v=55"></script>
 <script defer src="assets/sprache.js?v=4"></script>
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=1"></script>
@@ -181,7 +182,7 @@
 <script defer src="assets/sicherung.js?v=3"></script>
 <script defer src="assets/netz.js?v=1"></script>
 <script defer src="assets/stapel.js?v=1"></script>
-<script defer src="assets/app.js?v=80"></script>
+<script defer src="assets/app.js?v=81"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- SBKIM-Knoten (2026-10-13): Lampen, Siegel, Mycel-Blase. Die Module lädt sbkim-init.js erst nach dem Laden in einer Leerlauf-Pause; beim Laden geht nichts ins Netz. -->
