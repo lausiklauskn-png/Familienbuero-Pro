@@ -120,12 +120,19 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 
 ## Workflow PDF 1.2.1 im Klon (09.12.2026, Fassung 0.1.11)
 
+**Veröffentlicht 10.12.2026** (durch die Hauptsitzung, Stand main `e353f2d`): Web-App über Pages, Android `android-v0.1.11`
+(Lauf 48441063951, APK 253 930 153 B), Windows `windows-v0.1.11` (Lauf 48442176793, Setup 216 881 564 B) – **nicht erneut ausgeben;
+nächste Fassung 0.1.12.**
+
 Klon nachgezogen auf Workflow-PDF main @ `65c815d` (PR #147): gescannte PDFs werden beim Öffnen erkannt, die Suche findet erkannten Text
 und sagt währenddessen „Text wird noch erkannt“. Die Ergebnisse liegen im Fach `texte` der bestehenden Datenbank – über die Brücke
 `FamilienbueroWFPDF1`; keine neue Datenbank, kein neuer Schlüssel, Brücke unverändert. `wfpdf-probe.mjs` 29: Bild-PDF erkannt, Suche
 findet, Lesekern des Klons putzt, Ergebnis von außen in `FamilienbueroWFPDF1` (nicht `WorkflohPDF1`); Gegenprobe ohne Brücke.
 
 ## Wahl „Android“ geklärt (09.12.2026, Fassung 0.1.10)
+
+**Veröffentlicht nur für Android** (Hauptsitzung, Stand main `99b8ad1`): `android-v0.1.10` (Lauf 48435431948, APK 253 926 057 B);
+Windows 0.1.10 bewusst übersprungen (Windows ging von 0.1.9 direkt auf 0.1.11) – **nicht erneut ausgeben.**
 
 Klaus sah unter Einstellungen › Spracherkennung nur „Google“ und „Auf dem Gerät“. Befund: die Wahl „Android“ ist seit 0.1.7 gebaut und
 in der veröffentlichten APK 0.1.8 enthalten (Plugin `AndroidDiktat` in classes.dex, Knopf im Seitencode) – sie erscheint **nur in der
@@ -146,7 +153,7 @@ Google · Android · Auf dem Gerät, Browser 2, Gegenprobe App ohne Plugin → 2
 
 **Veröffentlicht 09.12.2026** (durch die Hauptsitzung, Stand main `92fb78e`): Web-App über Pages, Android `android-v0.1.9`
 (Lauf 48429747552, APK 253 926 057 B, signiert, Update-Server mit Feed), Windows `windows-v0.1.9` (Lauf 48430951011, Setup 216 865 965 B) –
-**nicht erneut ausgeben.** 0.1.10 (main `99b8ad1`) ist zusammengeführt, APK/Windows dazu noch nicht ausgegeben (Hauptsitzung).
+**nicht erneut ausgeben.**
 
 Auftrag der Leitsitzung (Klaus hat bauen und zusammenführen freigegeben; Release-Abläufe startet die Hauptsitzung).
 Klon nachgezogen auf Workflow-PDF main @ `ad056ce` (= PR #146 gemergt): Lesekern „Seiten putzen“, Texterkennung „Genau“
