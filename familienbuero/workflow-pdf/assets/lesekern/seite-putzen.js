@@ -30,7 +30,7 @@
   else welt.WFPSeitePutzen = api;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var FASSUNG = 1;
+  var FASSUNG = 2;
   // Zahlen aus dem Messstand (nicht verstellen ohne neue Messung)
   var P = Object.freeze({
     kachel: 16,          // Kachelgröße der Papierschätzung
@@ -38,6 +38,8 @@
     papierMin: 40,       // nie durch dunkleres „Papier“ teilen
     schwarzAnteil: 0.003, // dunkelste 0,3 % → schwarz
     weissAb: 235,        // heller als 92 % des Papiers → weiß
+    schwarzBis: 215,     // Fassung 2: fast leere Seite (Schrift < 0,3 %) – die „dunkelsten 0,3 %“ wären Papier und das Papier würde schwarz;
+                         // darum nie über weissAb − spreizMin. Bei normalen Seiten liegt die Grenze weit darunter (Rechnung wie O).
     spreizMin: 20,
     tinte: 110,          // Punkte für das Projektionsprofil
     spalte: 4,           // jede 4. Spalte
@@ -89,7 +91,7 @@
       }
     }
     var n2 = 0, lo = 0, grenze = w * h * P.schwarzAnteil;
-    while (lo < 255 && (n2 += hist[lo]) < grenze) lo++;
+    while (lo < P.schwarzBis && (n2 += hist[lo]) < grenze) lo++;
     var s2 = 255 / Math.max(P.spreizMin, P.weissAb - lo);
     for (var j = 0; j < out.length; j++) out[j] = (out[j] - lo) * s2;
     return { g: out, w: w, h: h };

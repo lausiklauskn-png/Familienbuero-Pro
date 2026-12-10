@@ -48,7 +48,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   der Offline-KI; Bilder als WebP (Datei 0,7 MB, damit die Vorschau im Chat sie lädt).
 - **Workflow PDF als eigener Teil (Klaus 17.11.: „Als eigener Teil daneben“):** Kachel „PDF“ auf der Startseite
   öffnet `workflow-pdf/index.html` – byte-gleicher Klon des Repos `lausiklauskn-png/Workflow-PDF` unter
-  `familienbuero/workflow-pdf/` (seit 09.12.2026 Workflow PDF 1.2.1 @ 65c815d: Lesekern „Seiten putzen“ + PaddleOCR, „Stapel prüfen“, gescannte PDFs beim Öffnen erkannt; siehe unten; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
+  `familienbuero/workflow-pdf/` (seit 10.12.2026 Workflow PDF 1.2.2 @ dff5a88: Lesekern „Seiten putzen“ (Fassung 2) + PaddleOCR, „Stapel prüfen“, gescannte PDFs beim Öffnen erkannt, Prüfung beim Öffnen; siehe unten; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
   getrenntes Programm, nicht mit dem Büro-Kern verwoben). **Nie von Hand ändern, nur
   `node bin/wfpdf-nachziehen.mjs`** (`--pruefen` vergleicht; läuft im Bau). Eigen: Brücke und Farben in
   `familienbuero/wfpdf/` (eigene Datenbank `FamilienbueroWFPDF1`, kein eigener Worker, „⟳“ ohne fremde
@@ -117,6 +117,14 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
+
+## Workflow PDF 1.2.2 im Klon (10.12.2026, Fassung 0.1.12)
+
+Klon nachgezogen auf Workflow-PDF main @ `dff5a88` (PR #148): Prüfung auf versteckte Anweisungen beim Öffnen (bis 60 Seiten von selbst,
+ab 61 die Frage), Lesekern Fassung 2, Band-Fix. Das Prüfergebnis liegt als `pruefung` im Fach `docs` der bestehenden Datenbank – über die
+Brücke `FamilienbueroWFPDF1`; Brücke unverändert. `wfpdf-probe.mjs` 32: Prüfung läuft beim Öffnen, Ergebnis von außen in `FamilienbueroWFPDF1`,
+Gegenprobe ohne Brücke → Datenbank der Web-App; Umhüllung prüft jetzt gegen `WFPSeitePutzen.FASSUNG` (vorher fest 1). Fund in der Probe:
+`waitForFunction` mit async-Prädikat wartet nicht (Promise gilt als wahr) – darum echtes Abwarten in einer Schleife.
 
 ## Workflow PDF 1.2.1 im Klon (09.12.2026, Fassung 0.1.11)
 
