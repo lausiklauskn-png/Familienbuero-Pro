@@ -460,7 +460,7 @@ export function fenster(o: FensterLage) {
     fo.innerHTML = `<div class="cp-kopf" id="cp-kopf"></div><div id="cp-mitte" style="display:contents"></div>
       <div class="cp-hinweis" id="cp-hinweis" role="status" hidden></div>
       <div class="cp-eing"><button class="cp-b" id="cp-bild-knopf" data-c="bild" aria-label="Bild dazu">${I.klammer}</button><input type="file" id="cp-bild-datei" accept="${BILD_ARTEN.join(',')}" multiple hidden>
-        <textarea id="cp-feld" rows="1" aria-label="Frage oder Auftrag" placeholder="Frag oder sag, was zu tun ist …"></textarea><button class="cp-m" id="cp-mikro" data-c="mikro" aria-label="Sprechen">${I.mik}</button><button class="cp-s" id="cp-senden" data-c="senden" aria-label="Senden">${I.send}</button></div>
+        <textarea id="cp-feld" rows="1" aria-label="Frage oder Auftrag" placeholder="Frag oder sag, was zu tun ist …"></textarea><button class="cp-m${Z.mikro ? ' an' : ''}" id="cp-mikro" data-c="mikro" aria-label="${Z.mikro ? 'Diktat beenden' : 'Sprechen'}" title="${Z.mikro ? 'Diktat beenden' : 'Sprechen'}">${Z.mikro ? I.halt : I.mik}</button><button class="cp-s" id="cp-senden" data-c="senden" aria-label="Senden">${I.send}</button></div>
       <div class="cp-fuss" id="cp-fuss"></div>`;
     doc.body.appendChild(fo);
     fo.addEventListener('click', (ev) => void klick(ev));
@@ -716,11 +716,20 @@ export function fenster(o: FensterLage) {
   }
 
   // ── Mikrofon: dasselbe Diktat wie in der Kopfleiste des Editors (Google oder auf dem Gerät) ──
+  // Regel Klaus 10.12.2026: auf dem Knopf steht, was ein Tipp tut – beim Zuhören „Diktat beenden“ (Stopp-Zeichen).
+  function mikroZeigen() {
+    const k = $('cp-mikro');
+    if (!k) return;
+    k.classList.toggle('an', Z.mikro);
+    k.innerHTML = Z.mikro ? I.halt : I.mik;
+    k.setAttribute('aria-label', Z.mikro ? 'Diktat beenden' : 'Sprechen');
+    k.title = k.getAttribute('aria-label')!;
+  }
   function mikroAus() {
     diktat?.stopp();
     diktat = null;
     Z.mikro = false;
-    $('cp-mikro')?.classList.remove('an');
+    mikroZeigen();
   }
   async function mikro() {
     if (Z.mikro) return mikroAus();
@@ -731,7 +740,7 @@ export function fenster(o: FensterLage) {
     const feld = $<HTMLTextAreaElement>('cp-feld')!;
     let stand = feld.value ? feld.value.replace(/\s*$/, ' ') : '';
     Z.mikro = true;
-    $('cp-mikro')?.classList.add('an');
+    mikroZeigen();
     try {
       diktat = await diktieren(
         diktatSprache(),
@@ -744,7 +753,7 @@ export function fenster(o: FensterLage) {
           beiEnde: (fehler) => {
             diktat = null;
             Z.mikro = false;
-            $('cp-mikro')?.classList.remove('an');
+            mikroZeigen();
             if (fehler) melden('Die Spracheingabe ging nicht. Bitte noch einmal versuchen oder tippen.');
           },
         },

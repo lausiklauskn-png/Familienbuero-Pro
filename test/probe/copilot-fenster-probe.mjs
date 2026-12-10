@@ -401,6 +401,29 @@ try {
     await p.click('#cp-mikro');
     await p.waitForTimeout(1500);
     const z = await p.evaluate(() => ({ starts: window.__start.length, lauf: !!window.__lauf }));
+    // Regel Klaus 10.12.2026: beim Zuhören steht auf dem Knopf, was ein Tipp tut (beenden), danach wieder „Sprechen“.
+    const knopf = () =>
+      p.evaluate(() => {
+        const k = document.getElementById('cp-mikro');
+        return {
+          label: k.getAttribute('aria-label'),
+          stopp: !!k.querySelector('rect[x="7"]'),
+          an: k.classList.contains('an'),
+        };
+      });
+    const waehrend = await knopf();
+    await p.click('#cp-mikro');
+    await p.waitForTimeout(800);
+    const danach = await knopf();
+    soll(
+      waehrend.label === 'Diktat beenden' &&
+        waehrend.stopp &&
+        waehrend.an &&
+        danach.label === 'Sprechen' &&
+        !danach.stopp,
+      `Co-Pilot (${weg}): Mikrofon zeigt beim Zuhören „Diktat beenden“, danach „Sprechen“`,
+      JSON.stringify({ waehrend, danach }),
+    );
     if (weg === 'android')
       soll(
         z.starts === 1 && !z.lauf,

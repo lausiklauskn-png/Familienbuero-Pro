@@ -126,6 +126,19 @@ kein neuer Schlüssel, Brücke unverändert; sichtbar ändert sich nichts (darum
 Aufzeichnung am Tesseract-Objekt – der Worker des Prüfkerns ist vor dem ersten Lesen stumm, keine Tesseract-Meldung in der Konsole;
 Gegenprobe mit dem Prüfkern aus 1.2.2 (4. Argument entfernt) → nicht stumm.
 
+Dazu die **Knopf-Regel** (Klaus 10.12.2026, unten unter „Feste Regeln“), nur eigene Teile (der Klon bekommt seine Knöpfe mit Workflow PDF 1.2.4):
+
+- Editor, Sprache des Diktats (`lib/sprache/editor-mikro.ts`): vorher „DE“ (die gewählte Sprache) → jetzt „🌐 Sprache“ / „🌐 Language“
+  (unter 480 px nur 🌐), öffnet die Liste der zehn Sprachen, die gewählte mit ✓; der Titel nennt die gewählte.
+- Co-Pilot, Mikrofon (`lib/copilot/fenster.ts`): beim Zuhören vorher weiter Mikrofon-Zeichen und „Sprechen“ → jetzt Stopp-Zeichen und
+  „Diktat beenden“ (wie das Mikrofon im Editor schon vorher).
+- Geprüft und bleibt: Mikrofon im Editor (schon Mikrofon/Stopp), Farbknopf „Farben“ (öffnet die Wahl, aktive markiert), Fenstergröße,
+  Weg und Maske im Co-Pilot sowie die Chips der Einstellungen (Auswahlgruppen mit markierter Wahl), „Installieren“, „Update X.Y.Z“.
+- **Offen (Frage an Klaus):** die Versionsnummer der Startseite ist der Update-Knopf (Klaus 17.11.) – sie zeigt den Stand; und das
+  Sprachmenü der Verlaufsseite der Vorlage („🌐 English ▾“).
+- Proben: `test/unit/spracheingabe.test.ts` 17 (Ziel in beiden Sprachen, Haken; von Hand rot mit dem alten Knopf: 3 rot),
+  `editor-mikro-probe.mjs` 31 (1280 und 360 px; Gegenprobe „EN“ fällt durch), `copilot-fenster-probe.mjs` 40 (von Hand rot mit altem Code: 2 rot).
+
 ## Workflow PDF 1.2.2 im Klon (10.12.2026, Fassung 0.1.12)
 
 **Veröffentlicht 10.12.2026** (durch die Hauptsitzung, Stand main `bc5a021`): Web-App über Pages, Android `android-v0.1.12`
@@ -290,7 +303,7 @@ Klaus 30.11.: „Familienbüro mit einer Spracheingabe versehen … zum Briefe s
 PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 - **Mikrofon im Editor** (`lib/sprache/editor-mikro.ts`, eingesetzt aus `guards/chrome.ts` wie der Farbknopf): rechts in der Kopfleiste
-  von Text, Tabelle, Folien (nicht im PDF-Betrachter) ein Mikrofon und die Sprachmarke „DE“ (Tipp: Sprache wählen, gemerkt
+  von Text, Tabelle, Folien (nicht im PDF-Betrachter) ein Mikrofon und der Knopf „🌐 Sprache“ (seit 0.1.13; vorher „DE“; Tipp: Sprache wählen, gemerkt
   `fb-diktat-sprache`). Tipp aufs Mikrofon hört zu (Knopf rot), noch ein Tipp beendet. Text kommt über `editor.pluginMethod_InputText`
   (Tabelle: `Asc.editor`) an die Cursorstelle wie getippt; geht das nicht, in die Zwischenablage mit Meldung. Kein Knopf, wenn weder
   Google noch ein Modell da ist. Kern unverändert.
@@ -364,6 +377,12 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   (PWA, APK, Windows), sobald die Prüfungen grün sind. Eine veröffentlichte Fassung nicht erneut ausgeben;
   für eine neue die Fassung erhöhen (`familienbuero/fassung.json`, `windows/package.json`,
   `windows/src-tauri/Cargo.toml`, `windows/src-tauri/tauri.conf.json`, `handy/package.json`).
+- **Auf dem Knopf steht das Ziel, nicht der Stand (Klaus 10.12.2026):** „Was ich beim Klicken auf einen Knopf erwarte, muss auf
+  dem Knopf stehen – nicht, was gerade ist.“ (Beispiel Klaus: die Bedienung ist auf Deutsch, oben steht „DE“ – wieso auf Deutsch
+  klicken, wenn es schon Deutsch ist?) Zwei Sprachen: der Knopf zeigt die andere („EN“/„English“ bei Deutsch, „DE“ bei Englisch);
+  mehr als zwei: „🌐 Sprache“ öffnet eine Liste, die aktive Sprache mit Haken. Ebenso Hell/Dunkel, Ein/Aus, Sperren/Entsperren:
+  auf dem Knopf die Handlung oder das Ziel. Ausgenommen: echte Schalter mit Ein/Aus-Optik und Auswahlgruppen mit markierter
+  aktiver Wahl (z. B. Spracherkennung „Google · Android · Auf dem Gerät“).
 - **Keine Erklärtexte** in der App. Sichtbare Texte ohne Personennamen (Ausnahme: die Geschenkbox).
 - **Der Kern wird nicht von Hand geändert:** `public/sdkjs/`, `public/web-apps/`, `public/fonts/` sind
   übernommene Bauten. Ausnahmen bisher: `AllFonts.js` (Calibri). Eigenes liegt in `familienbuero/`, `lib/`,

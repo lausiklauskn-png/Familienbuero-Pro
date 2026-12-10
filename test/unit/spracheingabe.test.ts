@@ -93,7 +93,7 @@ describe('Mikrofon im Editor', () => {
     expect(mikroEinsetzen(doc)).toBe(true);
     const knopf = doc.getElementById('fb-mikro-knopf')!;
     expect(doc.querySelector('.hedset')!.firstElementChild!.id).toBe('fb-mikro');
-    expect(doc.getElementById('fb-mikro-sprache')!.textContent).toBe('DE');
+    expect(doc.getElementById('fb-mikro-sprache')!.textContent).toMatch(/^🌐/);
     knopf.click();
     await vi.waitFor(() => expect(FalscheErkennung.letzte?.gestartet).toBe(true));
     expect(FalscheErkennung.letzte!.lang).toBe('de-DE');
@@ -111,10 +111,42 @@ describe('Mikrofon im Editor', () => {
     mikroEinsetzen(doc);
     doc.getElementById('fb-mikro-sprache')!.click();
     (doc.querySelector('[data-sprache="en-GB"]') as HTMLElement).click();
-    expect(doc.getElementById('fb-mikro-sprache')!.textContent).toBe('EN');
+    expect(doc.getElementById('fb-mikro-sprache')!.title).toMatch(/English/);
     doc.getElementById('fb-mikro-knopf')!.click();
     await vi.waitFor(() => expect(FalscheErkennung.letzte?.lang).toBe('en-GB'));
   });
+
+  // Regel Klaus 10.12.2026: „Was ich beim Klicken auf einen Knopf erwarte, muss auf dem Knopf stehen – nicht, was gerade ist.“
+  // Zehn Diktatsprachen → der Knopf heißt „🌐 Sprache“ (englische Oberfläche „🌐 Language“) und öffnet die Liste; die aktive
+  // Sprache trägt dort den Haken. Auf dem Knopf steht nie das Kurzzeichen der gewählten Sprache.
+  for (const [geraet, wort] of [
+    ['de-DE', 'Sprache'],
+    ['en-GB', 'Language'],
+  ] as const) {
+    it(`Sprachknopf zeigt das Ziel, nicht den Stand (Gerät ${geraet})`, () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue([geraet]);
+      for (const [gewaehlt, kurz] of [
+        ['de-DE', 'DE'],
+        ['en-GB', 'EN'],
+      ]) {
+        localStorage.setItem(SPRACHE_SPEICHER, JSON.stringify(gewaehlt));
+        const { doc } = editorRahmen();
+        mikroEinsetzen(doc);
+        const sk = doc.getElementById('fb-mikro-sprache')!;
+        expect(sk.textContent).toBe('🌐' + wort);
+        expect(sk.textContent).not.toContain(kurz);
+        sk.click();
+        const haken = [...doc.querySelectorAll<HTMLElement>('#fb-mikro-wahl button')].filter(
+          (b) => b.querySelector('.fb-haken')!.textContent === '✓',
+        );
+        expect(haken.map((b) => b.dataset.sprache)).toEqual([gewaehlt]);
+        expect(haken[0].getAttribute('aria-pressed')).toBe('true');
+        doc.getElementById('fb-mikro')!.remove();
+        doc.getElementById('fb-mikro-wahl')!.remove();
+      }
+      vi.restoreAllMocks();
+    });
+  }
 
   it('Gegenprobe: ohne Schnittstelle des Editors wird nicht eingefügt, sondern gemeldet', async () => {
     const { doc } = editorRahmen();
