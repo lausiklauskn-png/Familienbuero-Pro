@@ -212,9 +212,53 @@ soll(
 
 // Workflow PDF 1.2.1: gescanntes PDF (nur Bild) wird beim Öffnen erkannt; das Ergebnis liegt im Fach „texte“. Es muss in der
 // Datenbank des Familienbüros landen (FamilienbueroWFPDF1), nicht in der der Web-App Workflow PDF. Gegenprobe ohne Brücke.
-async function scanProbe(ohneBruecke = false) {
+// Workflow PDF 1.2.3: der Prüfkern richtet seinen Tesseract-Worker mit debug_file '/dev/null' ein (sonst Diagnosesätze als
+// console.error). Aufgezeichnet am Tesseract-Objekt, außen um die Hülle des Lesekerns. Gegenprobe „alterKern“: dieselbe Datei
+// ohne das 4. Argument (Stand 1.2.2) → der Worker des Prüfkerns ist nicht stumm.
+const TESS_AUFZEICHNEN = () => {
+  window.__tess = [];
+  const haken = setInterval(() => {
+    const T = window.Tesseract;
+    if (!T || T.__aufgezeichnet || typeof T.createWorker !== 'function') return;
+    const cw = T.createWorker;
+    T.createWorker = async function (sprachen, oem, cfg, init) {
+      const e = {
+        pruefkern: /pruefer-anhang\.js/.test(new Error().stack || ''),
+        init: init ? JSON.parse(JSON.stringify(init)) : null,
+        param: [],
+        vorErstemLesen: null,
+      };
+      window.__tess.push(e);
+      const w = await cw.apply(this, arguments);
+      const sp = w.setParameters.bind(w);
+      const rc = w.recognize.bind(w);
+      w.setParameters = (p) => (e.param.push(Object.assign({}, p)), sp(p));
+      w.recognize = function () {
+        if (e.vorErstemLesen === null) e.vorErstemLesen = e.param.map((p) => Object.assign({}, p));
+        return rc.apply(this, arguments);
+      };
+      return w;
+    };
+    Object.defineProperty(T, '__aufgezeichnet', { value: true });
+    clearInterval(haken);
+  }, 2);
+};
+const stumm = (e) =>
+  (e.init && e.init.debug_file === '/dev/null') || (e.vorErstemLesen || []).some((p) => p.debug_file === '/dev/null');
+
+async function scanProbe({ ohneBruecke = false, alterKern = false } = {}) {
   const c = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   const pg = await c.newPage();
+  const konsole = [];
+  pg.on('console', (m) => m.type() === 'error' && konsole.push(m.text()));
+  await pg.addInitScript(TESS_AUFZEICHNEN);
+  if (alterKern)
+    await pg.route('**/workflow-pdf/assets/pruefer-anhang.js*', async (r) => {
+      const a = await r.fetch();
+      const js = await a.text();
+      const alt = js.replace(', { debug_file: "/dev/null" });', ');');
+      await r.fulfill({ response: a, body: alt === js ? 'throw new Error("Stelle nicht gefunden")' : alt });
+    });
   if (ohneBruecke)
     await pg.route('**/fb-wfpdf-bruecke.js*', (r) =>
       r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
@@ -318,8 +362,9 @@ async function scanProbe(ohneBruecke = false) {
       pruefFremd: await pruefungen('WorkflohPDF1'),
     };
   });
+  const tess = await pg.evaluate(() => window.__tess);
   await c.close();
-  return { hinweis, fund, geputzt, geprueft, lage };
+  return { hinweis, fund, geputzt, geprueft, lage, kern: tess.filter((e) => e.pruefkern), konsole };
 }
 const scan = await scanProbe();
 soll(
@@ -337,7 +382,20 @@ soll(
   scan.lage.pruefFb === 1 && scan.lage.pruefFremd === null,
   `PDF 1.2.2: Prüfergebnis liegt in FamilienbueroWFPDF1, nicht in WorkflohPDF1 (fb ${scan.lage.pruefFb}, fremd ${scan.lage.pruefFremd})`,
 );
-const scanOhne = await scanProbe(true);
+soll(
+  scan.kern.length >= 1 && scan.kern.every(stumm),
+  `PDF 1.2.3: der Tesseract-Worker des Prüfkerns schreibt keine Diagnose (debug_file /dev/null vor dem ersten Lesen; ${scan.kern.length} Worker)`,
+);
+soll(
+  !scan.konsole.some((t) => /Image too small|Line cannot be recognized|tesseract/i.test(t)),
+  `PDF 1.2.3: keine Tesseract-Meldung in der Konsole nach Erkennung und Prüfung (${JSON.stringify(scan.konsole).slice(0, 200)})`,
+);
+const scanAlt = await scanProbe({ alterKern: true });
+soll(
+  scanAlt.geprueft && scanAlt.kern.length >= 1 && !scanAlt.kern.some(stumm),
+  `Gegenprobe PDF 1.2.3: mit dem Prüfkern aus 1.2.2 ist der Worker nicht stumm (rot erwartet → hier grün; ${scanAlt.kern.length} Worker)`,
+);
+const scanOhne = await scanProbe({ ohneBruecke: true });
 soll(
   !!scanOhne.lage.fremd && scanOhne.lage.fremd.length > 0,
   'Gegenprobe PDF 1.2.1: ohne Brücke landet das Ergebnis in der Datenbank der Web-App (rot erwartet → hier grün)',

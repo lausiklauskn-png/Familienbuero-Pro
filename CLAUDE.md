@@ -118,7 +118,19 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Workflow PDF 1.2.3 im Klon (10.12.2026, Fassung 0.1.13)
+
+Klon nachgezogen auf Workflow-PDF main @ `99e24b9` (PR #149): der Prüfkern richtet seinen Tesseract-Worker mit `debug_file: "/dev/null"`
+ein – keine Diagnosesätze („Image too small to scale!!“, „Line cannot be recognized!!“) mehr als `console.error`. Keine neue Datenbank,
+kein neuer Schlüssel, Brücke unverändert; sichtbar ändert sich nichts (darum in `was-kann.html` kein neuer Punkt). `wfpdf-probe.mjs` 35:
+Aufzeichnung am Tesseract-Objekt – der Worker des Prüfkerns ist vor dem ersten Lesen stumm, keine Tesseract-Meldung in der Konsole;
+Gegenprobe mit dem Prüfkern aus 1.2.2 (4. Argument entfernt) → nicht stumm.
+
 ## Workflow PDF 1.2.2 im Klon (10.12.2026, Fassung 0.1.12)
+
+**Veröffentlicht 10.12.2026** (durch die Hauptsitzung, Stand main `bc5a021`): Web-App über Pages, Android `android-v0.1.12`
+(Lauf 48463078554, APK 253 934 343 B), Windows `windows-v0.1.12` (Lauf 48464053526, Setup 217 001 110 B) – **nicht erneut ausgeben;
+nächste Fassung 0.1.13.**
 
 Klon nachgezogen auf Workflow-PDF main @ `dff5a88` (PR #148): Prüfung auf versteckte Anweisungen beim Öffnen (bis 60 Seiten von selbst,
 ab 61 die Frage), Lesekern Fassung 2, Band-Fix. Das Prüfergebnis liegt als `pruefung` im Fach `docs` der bestehenden Datenbank – über die
