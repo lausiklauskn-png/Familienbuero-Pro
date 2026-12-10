@@ -129,12 +129,16 @@ const huelle = await page.evaluate(async () => {
   const r = {
     tess: window.Tesseract.__seitePutzen,
     arbeiter: w.__seitePutzen,
+    kern: window.WFPSeitePutzen.FASSUNG,
     geputzt: window.WFPLesekern.stand.geputzt,
   };
   await w.terminate();
   return r;
 });
-soll(huelle.tess === 1 && huelle.arbeiter === 1, 'Tesseract einmal umhüllt (Lesekern Fassung 1)');
+soll(
+  huelle.tess === huelle.kern && huelle.arbeiter === huelle.kern && huelle.kern >= 1,
+  `Tesseract einmal umhüllt (Lesekern Fassung ${huelle.kern})`,
+);
 soll(huelle.geputzt === 1, `nach einer gelesenen Seite genau einmal geputzt (${huelle.geputzt})`);
 soll(/Rechnung/.test(t.text) && /4711/.test(t.text), `Tesseract liest: ${JSON.stringify(t.text.trim().slice(0, 60))}`);
 const p = await lesen('genau')(page);
@@ -260,6 +264,14 @@ async function scanProbe(ohneBruecke = false) {
     .waitForFunction(() => /^1 \/ 1$/.test(document.getElementById('edSuchZahl').textContent), null, { timeout: 15000 })
     .then(() => true)
     .catch(() => false);
+  // 1.2.2: die Prüfung auf versteckte Anweisungen läuft beim Öffnen von selbst (≤ 60 Seiten); ihr Ergebnis steht als
+  // „pruefung“ im Fach „docs“.
+  // Echtes Abwarten (waitForFunction mit async-Prädikat sähe das Promise als „wahr“ und wartete nicht).
+  let geprueft = false;
+  for (let i = 0; i < 180 && !geprueft; i++) {
+    geprueft = await pg.evaluate(async () => !!(await window.WFP.DB.get('docs', window.__scanId))?.pruefung);
+    if (!geprueft) await pg.waitForTimeout(1000);
+  }
   const geputzt = await pg.evaluate(() => window.WFPLesekern.stand.geputzt);
   const draussen = await c.newPage();
   await draussen.goto(new URL('../sprache.html', URL_).href);
@@ -288,10 +300,26 @@ async function scanProbe(ohneBruecke = false) {
           );
         };
       });
-    return { fb: await lies('FamilienbueroWFPDF1'), fremd: await lies('WorkflohPDF1') };
+    const pruefungen = (name) =>
+      new Promise((ok) => {
+        if (!namen.includes(name)) return ok(null);
+        const r = indexedDB.open(name);
+        r.onsuccess = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('docs')) return (db.close(), ok(0));
+          const q = db.transaction('docs').objectStore('docs').getAll();
+          q.onsuccess = () => (db.close(), ok(q.result.filter((d) => d.pruefung).length));
+        };
+      });
+    return {
+      fb: await lies('FamilienbueroWFPDF1'),
+      fremd: await lies('WorkflohPDF1'),
+      pruefFb: await pruefungen('FamilienbueroWFPDF1'),
+      pruefFremd: await pruefungen('WorkflohPDF1'),
+    };
   });
   await c.close();
-  return { hinweis, fund, geputzt, lage };
+  return { hinweis, fund, geputzt, geprueft, lage };
 }
 const scan = await scanProbe();
 soll(
@@ -304,10 +332,19 @@ soll(
   !!scan.lage.fb && scan.lage.fb.some((t) => /Zitronenbaum/.test(t)) && !scan.lage.fremd,
   `PDF 1.2.1: Erkennungsergebnis liegt in FamilienbueroWFPDF1, nicht in WorkflohPDF1 (${JSON.stringify(scan.lage).slice(0, 160)})`,
 );
+soll(scan.geprueft, 'PDF 1.2.2: Prüfung beim Öffnen läuft von selbst (1 Seite ≤ 60) und legt ein Ergebnis ab');
+soll(
+  scan.lage.pruefFb === 1 && scan.lage.pruefFremd === null,
+  `PDF 1.2.2: Prüfergebnis liegt in FamilienbueroWFPDF1, nicht in WorkflohPDF1 (fb ${scan.lage.pruefFb}, fremd ${scan.lage.pruefFremd})`,
+);
 const scanOhne = await scanProbe(true);
 soll(
   !!scanOhne.lage.fremd && scanOhne.lage.fremd.length > 0,
   'Gegenprobe PDF 1.2.1: ohne Brücke landet das Ergebnis in der Datenbank der Web-App (rot erwartet → hier grün)',
+);
+soll(
+  scanOhne.lage.pruefFremd === 1 && scanOhne.lage.pruefFb === null,
+  'Gegenprobe PDF 1.2.2: ohne Brücke landet das Prüfergebnis in der Datenbank der Web-App (rot erwartet → hier grün)',
 );
 
 // Spracheingabe: die EINE Wahl des Familienbüros gilt auch im Klon (Klaus 09.12.2026). Android-App gestellt; das

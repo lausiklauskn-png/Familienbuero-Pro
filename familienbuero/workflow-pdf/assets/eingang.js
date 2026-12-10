@@ -24,7 +24,7 @@
 (function () {
   'use strict';
   const WFP = window.WFP = window.WFP || {};
-  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=2', 'assets/pruefer-anhang.js?v=4'];
+  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=2', 'assets/pruefer-anhang.js?v=5'];
   const WARN = ['KI-ANWEISUNG', 'PDF-KI-ANWEISUNG', 'BILD-KI-ANWEISUNG', 'PDF-VERSTECKTER-TEXT', 'VERSTECKTER-TEXT',
     'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG'];
   const NAME = {
@@ -93,13 +93,16 @@
   }
 
   /* Die eine Tür. @returns {stand:'warnung'|'sauber'|'ungeprueft', funde:[{kennung,satz}], hinweise:[],
-     markiert:dataURL|null, art, zeit}. Wirft nie: was schiefgeht, heißt „ungeprueft" mit Grund. */
-  async function pruefen(name, bytes) {
+     markiert:dataURL|null, art, zeit, abgebrochen, nichtGanz}. Wirft nie: was schiefgeht, heißt „ungeprueft" mit Grund.
+     opt geht unverändert an den Prüfkern (pruefe(name, bytes, opt), Auslieferungsprüfer #67, Klaus 2026-12-10):
+     ocrSeitenMax (Scan-Seiten, die die Texterkennung liest; ohne: 10), fortschritt(i, n, seite), abbrechen() → true hält
+     vor der nächsten Seite an. Ohne opt prüft der Kern wie bisher. */
+  async function pruefen(name, bytes, opt) {
     const zeit = new Date().toISOString();
     try {
       const A = await bereit();
       const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-      const r = await A.pruefe(name, b);
+      const r = opt ? await A.pruefe(name, b, opt) : await A.pruefe(name, b);
       let alle = r.befunde.slice(), hinweise = r.hinweise.slice();
       // Bildpunkte: nur bei verlustfreien Bildern messbar (PNG, verlustfreies WebP) — günstig, also immer
       if (/^(png|webp)$/.test(r.art) && A.verdachtPruefen) {
@@ -113,7 +116,7 @@
       // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine ANGABE, nie ein Befund — ändert den Stand nicht.
       const herkunft = alle.filter(x => HERKUNFT.includes(x.kennung)).map(x => ({ kennung: x.kennung, satz: x.satz, daten: Array.isArray(x.daten) ? x.daten.map(z => [String(z[0]), String(z[1])]) : null }));
       const angaben = alle.filter(x => !WARN.includes(x.kennung) && !HERKUNFT.includes(x.kennung)).map(x => ({ kennung: x.kennung, satz: x.satz }));
-      return { stand, funde, hinweise, markiert: m, art: r.art, zeit, herkunft, angaben };
+      return { stand, funde, hinweise, markiert: m, art: r.art, zeit, herkunft, angaben, abgebrochen: !!r.abgebrochen, nichtGanz: !!r.nichtGanzGeprueft };
     } catch (e) {
       return { stand: 'ungeprueft', funde: [], hinweise: ['Die Prüfung lief nicht: ' + (e && e.message || e)], markiert: null, art: '', zeit, herkunft: [], angaben: [] };
     }

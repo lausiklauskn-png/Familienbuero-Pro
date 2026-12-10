@@ -1,0 +1,24 @@
+{
+  "_": "Prüfkern byte-gleich aus dem Auslieferungsprüfer (dort pflegen, hier neu kopieren). Pins auch in tests/eingang.mjs. Probe: tests/herkunft.mjs. Seit 1.2.2: pruefe(name, bytes, opt) mit ocrSeitenMax, fortschritt, abbrechen.",
+  "quelle": {
+    "repo": "lausiklauskn-png/Auslieferung-Pruefer",
+    "commit": "4a7080a925985304cb6d06a62b09c5fedbbdc429",
+    "stand": "main nach #67",
+    "pfad": "assets/"
+  },
+  "ziel": "assets/",
+  "dateien": {
+    "pruefer-anhang.js": {
+      "sha256": "345c43d887d1cb4bf7a6d1dd3890395d30b6a2c230a19467205261246be5b0d2",
+      "bytes": 88422
+    },
+    "pruefer-mail.js": {
+      "sha256": "cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7",
+      "bytes": 53042
+    },
+    "pruefer-formate.js": {
+      "sha256": "c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd",
+      "bytes": 46010
+    }
+  }
+}

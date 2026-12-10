@@ -3,9 +3,12 @@
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
-  "fassung": 1,
-  "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
-  "bytes": 22699,
+  "fassung": 2,
+  "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
+  "bytes": 22994,
+  "aenderungen": {
+    "2": "09.12.2026, Befund L (Familienakte): fast leere Seite (Schrift < 0,3 % der Fläche) wurde geputzt schwarz und las sich leer. Schwarz-Grenze jetzt höchstens 215 (PARAMETER.schwarzBis = weissAb − spreizMin). O's 16 Briefe bleiben Pixel für Pixel gleich."
+  },
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
     "messung": "Recherche-Sitzung O, Meine-Familienakte PR #343, docs/OCR-VERGLEICH-2026-12-09.md, tools/ocr-vergleich/ocr-kern.mjs (Verfahren L_heute_vor), Zweig claude/o-ocr-vergleich @ 9683fe1",
@@ -24,7 +27,7 @@
     "tessdata_best",
     "PSM 6"
   ],
-  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt. PaddleOCR („Genau“): den GANZEN Ordner lesekern/ byte-gleich übernehmen (paddle-leser.js, modelle/, onnxruntime/ – alle in „dateien“ gepinnt), paddle-leser.js als <script> laden und fensterAnbinden(window, { leser: () => 'paddle'|'tesseract', paddle: () => window.WFPPaddleLeser, … }) – Vorlage native/native-lesekern.js (Vorgabe „Genau“ nur bei crossOriginIsolated, Kasten „Texterkennung“). Braucht worker-src 'self' und 'wasm-unsafe-eval'; mehrere Rechenfäden nur mit COOP/COEP. Mehrere Fäden: Hülle muss die Seite isolieren – COOP same-origin + COEP credentialless auf ALLEN eigenen Antworten (Tauri: app.security.headers; Android: Isolation.java in Workflow PDF Pro). Android-WebView kann das nicht (kein SharedArrayBuffer, gemessen) → dort 1 Faden. Gemessen: Genau 2,5× (Windows) bzw. 4,4× (Android) die Zeit von Schnell → „Schnell“ ab Werk (GENAU_AB_WERK = false).",
+  "anschluss": "Ein Aufruf je App, bevor Tesseract geladen wird: WFPSeitePutzen.fensterAnbinden(window, { auslassen: () => <Prüfkern?> }). Jede Leinwand, die recognize() bekommt, wird geputzt; Kästen und Grundlinien werden auf die ungeputzte Seite zurückgerechnet. Node: WFPSeitePutzen.putzen(leinwand, { leinwand: (w, h) => createCanvas(w, h) }). Prüfkerne (pruefer-anhang.js) bleiben ungeputzt. PaddleOCR („Genau“): den GANZEN Ordner lesekern/ byte-gleich übernehmen (paddle-leser.js, modelle/, onnxruntime/ – alle in „dateien“ gepinnt), paddle-leser.js als <script> laden und fensterAnbinden(window, { leser: () => 'paddle'|'tesseract', paddle: () => window.WFPPaddleLeser, … }) – Vorlage native/native-lesekern.js (Vorgabe „Genau“ nur bei crossOriginIsolated, Kasten „Texterkennung“). Braucht worker-src 'self' und 'wasm-unsafe-eval'; mehrere Rechenfäden nur mit COOP/COEP. Mehrere Fäden: Hülle muss die Seite isolieren – COOP same-origin + COEP credentialless auf ALLEN eigenen Antworten (Tauri: app.security.headers; Android: Isolation.java in Workflow PDF Pro). Android-WebView kann das nicht (kein SharedArrayBuffer, gemessen) → dort 1 Faden. Gemessen: Genau 2,5× (Windows) bzw. 4,4× (Android) die Zeit von Schnell → Klaus' Entscheidung 09.12.2026: Windows-Hüllen „Genau“ ab Werk, Android/PWA „Schnell“ (GENAU_AB_WERK = Windows-Plattform).",
   "nachziehen": [
     {
       "app": "Workflow PDF Pro",
@@ -117,8 +120,8 @@
       "bytes": 17860
     },
     "seite-putzen.js": {
-      "sha256": "ad3233b60cb7bcb4192021b61a8d53493f6af62afe4aeae163d08bd0e6148c8c",
-      "bytes": 22699
+      "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
+      "bytes": 22994
     }
   }
 }

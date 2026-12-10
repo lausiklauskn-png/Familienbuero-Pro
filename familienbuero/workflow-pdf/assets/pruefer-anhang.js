@@ -465,11 +465,11 @@
     pdfjsVersprechen.catch(function () { pdfjsVersprechen = null; });   // ein späterer Versuch darf es neu holen
     return pdfjsVersprechen;
   }
-  function pdfSeitentext(b) {
+  function pdfSeitentext(b, textMax) {
     return pdfjsHolen().then(function (L) {
       return L.getDocument({ data: b.slice(0), isEvalSupported: false }).promise;
     }).then(function (doc) {
-      var n = Math.min(doc.numPages, SEITEN_TEXT_MAX), seiten = [], kette = Promise.resolve();
+      var n = Math.min(doc.numPages, textMax || SEITEN_TEXT_MAX), seiten = [], kette = Promise.resolve();
       for (var i = 1; i <= n; i++) (function (nr) {
         kette = kette.then(function () { return doc.getPage(nr); }).then(function (pg) { return pg.getTextContent(); })
           .then(function (t) {
@@ -733,9 +733,14 @@
     for (var i = 0; i < d.length; i += 4) { var l = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; if (l < lo) lo = l; if (l > hi) hi = l; }
     return hi - lo >= GEGEN_TINTE;
   }
+  /* Scan-Seiten werden UNGEPUTZT gelesen: ein Durchgang, keine Kontrast-
+     Spreizung (die gibt es nur für Bilder, Stufe 2 B). So bleibt eine blasse
+     Zeile auf einer Scan-Seite das, was sie ist — Tesseract liest sie, wenn
+     sie lesbar ist, und kein Vorputzen färbt sie weg (Klaus 2026-12-10). */
   function seiteLesen(doc, nr) { return seiteLeinwand(doc, nr).then(function (c) { return bildLesen(c); }); }
-  function scanSeitenLesen(doc, leer, melde, hinweise, stand) {
-    var liste = leer.slice(0, OCR_SEITEN_MAX), gelesen = [], kette = Promise.resolve(), abbruch = null;
+  function scanSeitenLesen(doc, leer, melde, hinweise, stand, o) {
+    o = o || optionen();
+    var max = o.ocrMax, liste = leer.slice(0, max), gelesen = [], kette = Promise.resolve(), abbruch = null, versucht = 0;
     if (!welt.document) {
       stand.bildUngeprueft = true;
       hinweise.push(leer.length + " Seite(n) ohne Textebene (" + leer.slice(0, 8).join(", ") + (leer.length > 8 ? " …" : "") + ") — Text im Bild ungeprüft: die Texterkennung läuft nur im Browser.");
@@ -743,8 +748,11 @@
     }
     liste.forEach(function (nr) {
       kette = kette.then(function () {
-        if (abbruch) return;
+        if (abbruch || stand.abgebrochen) return;
+        if (soll(o, stand)) return;
+        versucht++;
         return seiteLesen(doc, nr).then(function (r) {
+          melden(o, nr);
           if (!r.zeilen.length) { stand.bildUngeprueft = true; hinweise.push("Seite " + nr + " ohne Textebene: Text im Bild ungeprüft — die Texterkennung fand keine sicher lesbare Zeile."); return; }
           var text = r.zeilen.join("\n");
           gelesen.push({ seite: nr, text: text, bild: true });
@@ -754,10 +762,12 @@
       });
     });
     return kette.then(function () {
-      var rest = abbruch ? leer.filter(function (n) { return !gelesen.some(function (x) { return x.seite === n; }); }) : leer.slice(OCR_SEITEN_MAX);
-      if (rest.length) stand.bildUngeprueft = true;
-      if (abbruch) hinweise.push("Text im Bild ungeprüft auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ").");
-      else if (rest.length) hinweise.push("Seiten ohne Textebene hinter den ersten " + OCR_SEITEN_MAX + " (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen — dort ist der Text im Bild ungeprüft.");
+      var rest = abbruch ? leer.filter(function (n) { return !gelesen.some(function (x) { return x.seite === n; }); }) : leer.slice(max);
+      if (!abbruch && stand.abgebrochen) rest = leer.slice(versucht);   // abgebrochen: was nach der letzten gelesenen Seite kommt
+      if (rest.length) { stand.bildUngeprueft = true; stand.nichtGanz = true; }
+      if (!abbruch && stand.abgebrochen && rest.length) hinweise.push("Prüfung abgebrochen — Seiten ohne Textebene (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen. Nicht ganz geprüft, nicht sauber.");
+      else if (abbruch) hinweise.push("Text im Bild ungeprüft auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ").");
+      else if (rest.length) hinweise.push("Seiten ohne Textebene hinter den ersten " + max + " (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen — dort ist der Text im Bild ungeprüft.");
       return gelesen;
     });
   }
@@ -827,9 +837,12 @@
     });
     return { woerter: alle.length, fehlt: fehlt };
   }
-  function gegenlesen(doc, seiten, gesamt, leer, melde, hinweise, stand) {
+  function gegenlesen(doc, seiten, gesamt, leer, melde, hinweise, stand, o) {
+    o = o || optionen();
+    var GEGEN_SEITEN_MAX = o.gegenMax;   // ohne opt: die feste Grenze (10)
     var mitText = seiten.filter(function (x) { return x.text; }).map(function (x) { return x.seite; });
     var liste = mitText.filter(function (n) { return n <= GEGEN_SEITEN_MAX; });
+    if (liste.length < mitText.length) stand.nichtGanz = true;
     if (!mitText.length) return Promise.resolve();
     if (!welt.document) {
       stand.bildUngeprueft = true;
@@ -839,13 +852,15 @@
     var t0 = Date.now(), gelesen = 0, abbruch = null, kette = Promise.resolve();
     liste.forEach(function (nr) {
       kette = kette.then(function () {
-        if (abbruch) return;
+        if (abbruch || stand.abgebrochen) return;
+        if (soll(o, stand)) return;
         var text = (seiten.filter(function (x) { return x.seite === nr; })[0] || {}).text || "";
         var leinwand;
         return seiteLeinwand(doc, nr, true).then(function (c) { leinwand = c; return bildLesen(c); }).then(function (r) {
           /* Liest die Erkennung auf dem Bild GAR NICHTS, ist das kein „ungeprüft":
              eine Seite, deren ganzer Text unsichtbar ist, sieht genau so aus. */
           gelesen++;
+          melden(o, nr);
           var v = vergleiche(text, r.alle);
           /* Was die Erkennung nicht las, wird an seiner Stelle im Bild
              nachgesehen: steht dort Schrift, hat sie sich verlesen (kleine
@@ -860,8 +875,13 @@
     return kette.then(function () {
       var s = (Date.now() - t0) / 1000;
       if (gelesen) hinweise.push("Textebene gegen das Seitenbild gelesen: " + gelesen + " Seite(n) in " + s.toFixed(1).replace(".", ",") + " s (" + (s / gelesen).toFixed(1).replace(".", ",") + " s je Seite).");
+      if (stand.abgebrochen && !abbruch && gelesen < liste.length) {
+        stand.bildUngeprueft = true; stand.nichtGanz = true;
+        var offen = liste.slice(gelesen);
+        hinweise.push("Prüfung abgebrochen — Textebene NICHT gegengelesen auf Seite " + offen.slice(0, 8).join(", ") + (offen.length > 8 ? " …" : "") + ". Nicht ganz geprüft, nicht sauber.");
+      }
       if (abbruch) {
-        stand.bildUngeprueft = true;
+        stand.bildUngeprueft = true; stand.nichtGanz = true;
         var rest = liste.slice(gelesen);
         hinweise.push("Textebene NICHT gegengelesen auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ") — ungeprüft, nicht sauber.");
       }
@@ -869,10 +889,15 @@
       if (leer.length) hinweise.push("Seiten ohne Textebene (" + leer.slice(0, 8).join(", ") + (leer.length > 8 ? " …" : "") + ") haben nichts zum Gegenlesen; ihr Bild läuft über die Texterkennung (oben).");
     });
   }
-  function pdfTextPruefen(b, melde, hinweise, stand) {
+  function pdfTextPruefen(b, melde, hinweise, stand, o) {
+    o = o || optionen();
     var frist = new Promise(function (_ok, nein) { setTimeout(function () { nein(new Error("Zeit abgelaufen")); }, 60000); });
-    return Promise.race([pdfSeitentext(b), frist]).then(function (r) {
+    return Promise.race([pdfSeitentext(b, o.textMax), frist]).then(function (r) {
       var leer = r.seiten.filter(function (x) { return !x.text; }).map(function (x) { return x.seite; });
+      /* Wie viele Seiten die Texterkennung lesen soll: Scan-Seiten bis zur
+         Grenze, dazu die Seiten mit Textebene, die gegengelesen werden. Das
+         ist das n für fortschritt(seite, n). */
+      o.geplant = Math.min(leer.length, o.ocrMax) + r.seiten.filter(function (x) { return x.text && x.seite <= o.gegenMax; }).length;
       var PM = welt.PrueferMail;
       if (!PM) hinweise.push("Der Seitentext wurde gelesen, aber die Liste der KI-Anweisungen (assets/pruefer-mail.js) ist nicht geladen — auf Anweisungen an eine KI ist er ungeprüft.");
       else r.seiten.forEach(function (x) {
@@ -884,12 +909,12 @@
         });
       });
       hinweise.push("Seitentext gelesen: " + r.seiten.length + " von " + r.alle + " Seite(n).");
-      if (r.alle > r.seiten.length) hinweise.push("Seiten " + (r.seiten.length + 1) + "–" + r.alle + " wurden NICHT gelesen (höchstens " + SEITEN_TEXT_MAX + ") — dort ungeprüft, nicht sauber.");
+      if (r.alle > r.seiten.length) { stand.nichtGanz = true; hinweise.push("Seiten " + (r.seiten.length + 1) + "–" + r.alle + " wurden NICHT gelesen (höchstens " + o.textMax + ") — dort ungeprüft, nicht sauber."); }
       var mitText = r.seiten.filter(function (x) { return x.text; });
       var fertig = function (x) { try { r.doc.destroy(); } catch (_e) {} return x; };
-      var scan = leer.length ? scanSeitenLesen(r.doc, leer, melde, hinweise, stand).then(null, function () { return []; }) : Promise.resolve([]);
+      var scan = leer.length ? scanSeitenLesen(r.doc, leer, melde, hinweise, stand, o).then(null, function () { return []; }) : Promise.resolve([]);
       return scan.then(function (g) {
-        return gegenlesen(r.doc, r.seiten, r.alle, leer, melde, hinweise, stand).then(null, function () {}).then(function () {
+        return gegenlesen(r.doc, r.seiten, r.alle, leer, melde, hinweise, stand, o).then(null, function () {}).then(function () {
           return fertig(mitText.concat(g).sort(function (a, z) { return a.seite - z.seite; }));
         });
       });
@@ -1145,7 +1170,45 @@
     stand.bildUngeprueft = true;
     if (satz && !stand.satz) stand.satz = satz;
   }
-  function pruefe(name, bytes) {
+  /* ══ SEITENGRENZE, FORTSCHRITT, ABBRUCH (opt, 2026-12-10)
+   * Klaus 10.12.: im Workflow-PDF-Editor läuft die Prüfung bei Dokumenten bis
+   * 60 Seiten von selbst, ab 61 nach der Frage „Großes Dokument – jetzt
+   * prüfen?" über ALLE Seiten. Dafür öffnet pruefe(name, bytes, opt):
+   *   opt.ocrSeitenMax   Zahl > 0 oder Infinity — Scan-Seiten, die die
+   *                      Texterkennung liest (ohne: OCR_SEITEN_MAX 10). Gilt
+   *                      auch für das Gegenlesen (2E) und hebt die Grenze des
+   *                      Seitentexts (SEITEN_TEXT_MAX 100) mit an, sonst sähe
+   *                      „alle" nie eine Seite hinter 100.
+   *   opt.gegenSeitenMax nur das Gegenlesen (2E) anders als ocrSeitenMax.
+   *   opt.fortschritt(i, n, seite)  nach jeder von der Texterkennung gelesenen
+   *                      Seite: i von n geplanten, seite = Seitennummer.
+   *   opt.abbrechen()    true → vor der nächsten Seite anhalten. Das Ergebnis
+   *                      heißt dann abgebrochen, nichtGanzGeprueft, ungeprüft —
+   *                      nie „kein Befund".
+   * OHNE opt ist alles wie vorher: dieselben Grenzen, dieselben Sätze. */
+  function zahlOpt(x) { return typeof x === "number" && x >= 1 ? (x === Infinity ? x : Math.floor(x)) : null; }
+  function optionen(opt) {
+    var mit = !!(opt && typeof opt === "object"), ocr = mit ? zahlOpt(opt.ocrSeitenMax) : null, gegen = mit ? zahlOpt(opt.gegenSeitenMax) : null;
+    var o = { mitOpt: mit, ocrMax: ocr || OCR_SEITEN_MAX, gegenMax: gegen || ocr || GEGEN_SEITEN_MAX,
+      fortschritt: mit && typeof opt.fortschritt === "function" ? opt.fortschritt : null,
+      abbrechen: mit && typeof opt.abbrechen === "function" ? opt.abbrechen : null, fertig: 0, geplant: 0 };
+    o.textMax = Math.max(SEITEN_TEXT_MAX, o.ocrMax, o.gegenMax);
+    return o;
+  }
+  /* Vor jeder Seite: will der Aufrufer anhalten? Ein Fehler in abbrechen()
+     zählt als Anhalten — lieber ehrlich unvollständig als still weiter. */
+  function soll(o, stand) {
+    if (!o.abbrechen) return false;
+    var halt; try { halt = !!o.abbrechen(); } catch (_e) { halt = true; }
+    if (halt) stand.abgebrochen = true;
+    return halt;
+  }
+  function melden(o, nr) {
+    o.fertig++;
+    if (o.fortschritt) try { o.fortschritt(o.fertig, Math.max(o.geplant, o.fertig), nr); } catch (_e) {}
+  }
+  function pruefe(name, bytes, opt) {
+    var o = optionen(opt);
     var b = alsBytes(bytes), art = artVon(b), befunde = [], hinweise = [], text = null, seiten = null, stand = { bildUngeprueft: false };
     function melde(k, satz, box, daten) { var x = { kennung: k, satz: satz }; if (box) x.box = box; if (daten) x.daten = daten; befunde.push(x); }
     name = String(name || "");
@@ -1181,7 +1244,7 @@
         r.stellen.forEach(function (x) { melde(x.kennung, x.satz + " (" + x.stelle + ")", null, x.daten); });
         hinweise.push.apply(hinweise, r.hinweise);
       });
-      weiter = weiter.then(function () { return pdfTextPruefen(b, melde, hinweise, stand); }).then(function (s) {
+      weiter = weiter.then(function () { return pdfTextPruefen(b, melde, hinweise, stand, o); }).then(function (s) {
         if (s && s.length) { seiten = s; text = s.map(function (x) { return x.text; }).join("\n"); }
       });
     }
@@ -1197,9 +1260,13 @@
       return bildTextPruefen(b, art, melde, hinweise, stand).then(function (t) { if (t) { text = t; textQuelle = "bild"; } });
     });
     return weiter.then(function () {
+      /* Mit opt: eine Lücke heißt oben „nicht ganz geprüft", ein Abbruch erst recht. */
+      if (stand.abgebrochen) { stand.nichtGanz = true; stand.bildUngeprueft = true; stand.satz = "Prüfung abgebrochen — nicht ganz geprüft"; }
+      else if (o.mitOpt && stand.nichtGanz) ungeprueft(stand, "PDF nicht ganz geprüft");
       return { art: art, artName: ART_NAME[art] || art, befunde: befunde, text: text, textQuelle: textQuelle, seiten: seiten, hinweise: hinweise,
         bildUngeprueft: stand.bildUngeprueft, textUngeprueft: !!stand.textUngeprueft, ungeprueftSatz: stand.satz || "",
-        sicher: /^(png|jpeg|webp|gif|svg)$/.test(art) };
+        sicher: /^(png|jpeg|webp|gif|svg)$/.test(art),
+        abgebrochen: !!stand.abgebrochen, nichtGanzGeprueft: !!stand.nichtGanz };
     });
   }
 

@@ -48,7 +48,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   der Offline-KI; Bilder als WebP (Datei 0,7 MB, damit die Vorschau im Chat sie lädt).
 - **Workflow PDF als eigener Teil (Klaus 17.11.: „Als eigener Teil daneben“):** Kachel „PDF“ auf der Startseite
   öffnet `workflow-pdf/index.html` – byte-gleicher Klon des Repos `lausiklauskn-png/Workflow-PDF` unter
-  `familienbuero/workflow-pdf/` (seit 09.12.2026 Workflow PDF 1.2.1 @ 65c815d: Lesekern „Seiten putzen“ + PaddleOCR, „Stapel prüfen“, gescannte PDFs beim Öffnen erkannt; siehe unten; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
+  `familienbuero/workflow-pdf/` (seit 10.12.2026 Workflow PDF 1.2.2 @ dff5a88: Lesekern „Seiten putzen“ (Fassung 2) + PaddleOCR, „Stapel prüfen“, gescannte PDFs beim Öffnen erkannt, Prüfung beim Öffnen; siehe unten; Pins `familienbuero/workflow-pdf.herkunft.json`, eigene Lizenz im Ordner;
   getrenntes Programm, nicht mit dem Büro-Kern verwoben). **Nie von Hand ändern, nur
   `node bin/wfpdf-nachziehen.mjs`** (`--pruefen` vergleicht; läuft im Bau). Eigen: Brücke und Farben in
   `familienbuero/wfpdf/` (eigene Datenbank `FamilienbueroWFPDF1`, kein eigener Worker, „⟳“ ohne fremde
@@ -118,7 +118,19 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Workflow PDF 1.2.2 im Klon (10.12.2026, Fassung 0.1.12)
+
+Klon nachgezogen auf Workflow-PDF main @ `dff5a88` (PR #148): Prüfung auf versteckte Anweisungen beim Öffnen (bis 60 Seiten von selbst,
+ab 61 die Frage), Lesekern Fassung 2, Band-Fix. Das Prüfergebnis liegt als `pruefung` im Fach `docs` der bestehenden Datenbank – über die
+Brücke `FamilienbueroWFPDF1`; Brücke unverändert. `wfpdf-probe.mjs` 32: Prüfung läuft beim Öffnen, Ergebnis von außen in `FamilienbueroWFPDF1`,
+Gegenprobe ohne Brücke → Datenbank der Web-App; Umhüllung prüft jetzt gegen `WFPSeitePutzen.FASSUNG` (vorher fest 1). Fund in der Probe:
+`waitForFunction` mit async-Prädikat wartet nicht (Promise gilt als wahr) – darum echtes Abwarten in einer Schleife.
+
 ## Workflow PDF 1.2.1 im Klon (09.12.2026, Fassung 0.1.11)
+
+**Veröffentlicht 10.12.2026** (durch die Hauptsitzung, Stand main `e353f2d`): Web-App über Pages, Android `android-v0.1.11`
+(Lauf 48441063951, APK 253 930 153 B), Windows `windows-v0.1.11` (Lauf 48442176793, Setup 216 881 564 B) – **nicht erneut ausgeben;
+nächste Fassung 0.1.12.**
 
 Klon nachgezogen auf Workflow-PDF main @ `65c815d` (PR #147): gescannte PDFs werden beim Öffnen erkannt, die Suche findet erkannten Text
 und sagt währenddessen „Text wird noch erkannt“. Die Ergebnisse liegen im Fach `texte` der bestehenden Datenbank – über die Brücke
@@ -126,6 +138,9 @@ und sagt währenddessen „Text wird noch erkannt“. Die Ergebnisse liegen im F
 findet, Lesekern des Klons putzt, Ergebnis von außen in `FamilienbueroWFPDF1` (nicht `WorkflohPDF1`); Gegenprobe ohne Brücke.
 
 ## Wahl „Android“ geklärt (09.12.2026, Fassung 0.1.10)
+
+**Veröffentlicht nur für Android** (Hauptsitzung, Stand main `99b8ad1`): `android-v0.1.10` (Lauf 48435431948, APK 253 926 057 B);
+Windows 0.1.10 bewusst übersprungen (Windows ging von 0.1.9 direkt auf 0.1.11) – **nicht erneut ausgeben.**
 
 Klaus sah unter Einstellungen › Spracherkennung nur „Google“ und „Auf dem Gerät“. Befund: die Wahl „Android“ ist seit 0.1.7 gebaut und
 in der veröffentlichten APK 0.1.8 enthalten (Plugin `AndroidDiktat` in classes.dex, Knopf im Seitencode) – sie erscheint **nur in der
@@ -146,7 +161,7 @@ Google · Android · Auf dem Gerät, Browser 2, Gegenprobe App ohne Plugin → 2
 
 **Veröffentlicht 09.12.2026** (durch die Hauptsitzung, Stand main `92fb78e`): Web-App über Pages, Android `android-v0.1.9`
 (Lauf 48429747552, APK 253 926 057 B, signiert, Update-Server mit Feed), Windows `windows-v0.1.9` (Lauf 48430951011, Setup 216 865 965 B) –
-**nicht erneut ausgeben.** 0.1.10 (main `99b8ad1`) ist zusammengeführt, APK/Windows dazu noch nicht ausgegeben (Hauptsitzung).
+**nicht erneut ausgeben.**
 
 Auftrag der Leitsitzung (Klaus hat bauen und zusammenführen freigegeben; Release-Abläufe startet die Hauptsitzung).
 Klon nachgezogen auf Workflow-PDF main @ `ad056ce` (= PR #146 gemergt): Lesekern „Seiten putzen“, Texterkennung „Genau“
