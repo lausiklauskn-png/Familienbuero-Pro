@@ -10,7 +10,7 @@
  */
 import { DENKT_CSS, denktPlatz } from './denkt';
 import { diktatMoeglich, diktieren, type Phase } from './diktat';
-import { DIKTAT_SPRACHEN, L, diktatSprache, diktatSpracheSichern, kurzzeichen } from './erkennung';
+import { DIKTAT_SPRACHEN, L, diktatSprache, diktatSpracheSichern } from './erkennung';
 
 interface EditorApi {
   pluginMethod_InputText?: (text: string) => void;
@@ -46,12 +46,15 @@ function css(): string {
     '#fb-mikro button:hover { background: var(--highlight-header-button-hover, rgba(255,255,255,.3)); }',
     '#fb-mikro button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }',
     '#fb-mikro-knopf[aria-pressed="true"] { background: #b3261e !important; color: #fff !important; }',
-    '#fb-mikro-sprache { letter-spacing: .02em; }',
+    '#fb-mikro-sprache { gap: 3px; white-space: nowrap; }',
+    '#fb-mikro-sprache .fb-kugel { font-size: 13px; }',
+    '@media (max-width: 480px) { #fb-mikro-sprache .fb-wort { display: none; } }',
     '#fb-mikro-wahl, #fb-mikro-stand { position: fixed; z-index: 10000; border-radius: 10px; background: #fff; color: #16324f; box-shadow: 0 8px 28px rgba(15,40,70,.22), 0 0 0 1px rgba(15,40,70,.08); }',
     '#fb-mikro-wahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; }',
     '#fb-mikro-wahl[hidden], #fb-mikro-stand[hidden] { display: none; }',
     '#fb-mikro-wahl button { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: left; cursor: pointer; font-family: inherit; font-size: 13px; line-height: 1.2; }',
     '#fb-mikro-wahl button[aria-pressed="true"] { background: #dcebf8; font-weight: 600; }',
+    '#fb-mikro-wahl .fb-haken { display: inline-block; width: 1.2em; }',
     '#fb-mikro-stand { padding: 8px 12px; font-size: 13px; max-width: min(320px, calc(100vw - 16px)); }',
     DENKT_CSS,
   ].join('\n');
@@ -111,9 +114,24 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
     knopf.setAttribute('aria-pressed', String(an));
     knopf.title = an ? L('Diktat beenden', 'Stop dictation') : L('Diktieren', 'Dictate');
     knopf.setAttribute('aria-label', knopf.title);
-    sprachKnopf.textContent = kurzzeichen(s);
+    // Regel Klaus 10.12.2026: auf dem Knopf steht, was ein Tipp tut – hier: die Sprache wählen (mehr als zwei
+    // Sprachen → „🌐 Sprache“ mit Liste, die aktive mit Haken), nicht die gerade gewählte Sprache.
+    sprachKnopf.innerHTML = '';
+    const kugel = doc.createElement('span');
+    kugel.className = 'fb-kugel';
+    kugel.setAttribute('aria-hidden', 'true');
+    kugel.textContent = '🌐';
+    const wort = doc.createElement('span');
+    wort.className = 'fb-wort';
+    wort.textContent = L('Sprache', 'Language');
+    sprachKnopf.append(kugel, wort);
     sprachKnopf.title =
-      L('Sprache des Diktats', 'Dictation language') + ': ' + (DIKTAT_SPRACHEN.find(([c]) => c === s)?.[2] ?? s);
+      L('Sprache des Diktats wählen', 'Choose dictation language') +
+      ' (' +
+      L('jetzt', 'now') +
+      ': ' +
+      (DIKTAT_SPRACHEN.find(([c]) => c === s)?.[2] ?? s) +
+      ')';
     sprachKnopf.setAttribute('aria-label', sprachKnopf.title);
   };
   const legen = (el: HTMLElement, unter: HTMLElement): void => {
@@ -200,7 +218,10 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
     const b = doc.createElement('button');
     b.type = 'button';
     b.dataset.sprache = code;
-    b.textContent = `${kurz} · ${name}`;
+    const haken = doc.createElement('span');
+    haken.className = 'fb-haken';
+    haken.setAttribute('aria-hidden', 'true');
+    b.append(haken, `${kurz} · ${name}`);
     b.addEventListener('click', () => {
       diktatSpracheSichern(code);
       wahl.hidden = true;
@@ -215,9 +236,11 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
       return;
     }
     const s = diktatSprache();
-    wahl
-      .querySelectorAll<HTMLButtonElement>('button')
-      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sprache === s)));
+    wahl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      const aktiv = b.dataset.sprache === s;
+      b.setAttribute('aria-pressed', String(aktiv));
+      b.querySelector('.fb-haken')!.textContent = aktiv ? '✓' : '';
+    });
     wahl.hidden = false;
     legen(wahl, sprachKnopf);
   });

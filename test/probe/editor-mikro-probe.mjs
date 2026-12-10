@@ -30,6 +30,37 @@ window.Capacitor = { isNativePlatform: () => true, Plugins: { AndroidDiktat: {
   addListener: (e, f) => { (h[e] ||= []).push(f); return { remove() { h[e] = h[e].filter(x => x !== f); } }; },
 } } };`;
 
+// Regel Klaus 10.12.2026: auf dem Knopf steht das Ziel, nicht der Stand. Zehn Diktatsprachen → „🌐 Sprache“ (englisch
+// „🌐 Language“; unter 480 px nur 🌐), die Liste trägt den Haken an der gewählten Sprache. Nie das Kurzzeichen der gewählten Sprache.
+const zielKnopf = (f, wort, gewaehlt) =>
+  f.evaluate(
+    ([wort, gewaehlt]) => {
+      const k = document.getElementById('fb-mikro-sprache');
+      const sichtbar = k.innerText.trim();
+      const erwartet = window.innerWidth <= 480 ? '🌐' : '🌐' + wort;
+      const r = k.getBoundingClientRect();
+      return {
+        ok:
+          sichtbar.replace(/\s+/g, '') === erwartet &&
+          !/^(DE|EN|FR|ES|IT|PT|PL|TR|RU|UK)$/.test(sichtbar) &&
+          r.right <= window.innerWidth,
+        sichtbar,
+        gewaehlt,
+      };
+    },
+    [wort, gewaehlt],
+  );
+const hakenListe = async (f) => {
+  await f.click('#fb-mikro-sprache');
+  const h = await f.evaluate(() =>
+    [...document.querySelectorAll('#fb-mikro-wahl button')]
+      .filter((b) => b.querySelector('.fb-haken')?.textContent === '✓')
+      .map((b) => b.dataset.sprache),
+  );
+  await f.click('#fb-mikro-sprache');
+  return h;
+};
+
 async function rahmen(p) {
   const t0 = Date.now();
   while (Date.now() - t0 < 120000) {
@@ -52,7 +83,13 @@ try {
     const f = await rahmen(p);
     await f.waitForSelector('#fb-mikro-knopf', { timeout: 20000 }).catch(() => null);
     soll(!!(await f.$('#fb-mikro-knopf')), `${art}: Mikrofon in der Kopfleiste`);
-    soll((await f.textContent('#fb-mikro-sprache').catch(() => '')) === 'DE', `${art}: Sprachmarke „DE“`);
+    const zk = await zielKnopf(f, 'Sprache', 'de-DE');
+    soll(
+      zk.ok,
+      `${art}: Sprachknopf zeigt das Ziel „🌐 Sprache“, nicht „DE“ (sichtbar: ${JSON.stringify(zk.sichtbar)})`,
+    );
+    const hk = await hakenListe(f);
+    soll(hk.length === 1 && hk[0] === 'de-DE', `${art}: Liste mit Haken an der gewählten Sprache (${hk.join(',')})`);
     await p.waitForTimeout(3000);
     await f.click('#fb-mikro-knopf');
     await p.waitForFunction(() => window.__lauf, null, { timeout: 10000 });
@@ -99,6 +136,25 @@ try {
       await p.close();
     }
   }
+  // Englische Oberfläche, Diktat auf Englisch: „🌐 Language“, Haken an en-GB. Gegenprobe: das alte „EN“ fällt bei derselben Prüfung durch.
+  const en = await browser.newContext({ viewport: { width: BREITE, height: 800 }, locale: 'en-GB' });
+  const pe = await en.newPage();
+  await pe.addInitScript(ERKENNUNG.replace("'de-DE'", "'en-GB'"));
+  await pe.goto(`${BASIS}/editor.html?locale=en&new=docx`);
+  const fe = await rahmen(pe);
+  await fe.waitForSelector('#fb-mikro-sprache', { timeout: 20000 }).catch(() => null);
+  const zke = await zielKnopf(fe, 'Language', 'en-GB');
+  soll(
+    zke.ok,
+    `englisch: Sprachknopf zeigt das Ziel „🌐 Language“, nicht „EN“ (sichtbar: ${JSON.stringify(zke.sichtbar)})`,
+  );
+  const hke = await hakenListe(fe);
+  soll(hke.length === 1 && hke[0] === 'en-GB', `englisch: Haken an der gewählten Sprache (${hke.join(',')})`);
+  await fe.evaluate(() => (document.getElementById('fb-mikro-sprache').textContent = 'EN'));
+  const alt = await zielKnopf(fe, 'Language', 'en-GB');
+  soll(!alt.ok, 'Gegenprobe: die alte Beschriftung „EN“ (Stand statt Ziel) fällt durch (rot erwartet → hier grün)');
+  await en.close();
+
   const p = await ctx.newPage();
   await p.addInitScript(OHNE);
   await p.goto(`${BASIS}/editor.html?locale=de&new=docx`);
