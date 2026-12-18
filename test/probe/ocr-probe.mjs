@@ -145,47 +145,51 @@ try {
     let f = await rahmen(p);
     soll(!!f, `${breite}: Schreibprogramm offen`);
     await f.waitForSelector('#fb-ocr-knopf', { timeout: 30000 });
+    // Runder Knopf mit Klaus' Zeichen und Lampe: Maß, Form, Lampenfarbe und deren Kontrast (gegen den hellen Rand und
+    // gegen das Orange des Zeichens) im echten Editor messen.
     const KNOPF = () => {
       const k = document.getElementById('fb-ocr-knopf');
       const r = k.getBoundingClientRect();
       const cs = getComputedStyle(k);
-      const rgb = (c) =>
-        c
-          .match(/\d+(\.\d+)?/g)
-          .slice(0, 3)
-          .map(Number);
-      const hell = (c) => {
-        const [R, G, B] = rgb(c).map((v) => {
+      const lampe = k.querySelector('.fb-ocr-lampe');
+      const farbe = lampe ? getComputedStyle(lampe).getPropertyValue('--farbe').trim().toLowerCase() : '';
+      const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const hell = (h) => {
+        const [R, G, B] = hex(h).map((v) => {
           v /= 255;
           return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
         });
         return 0.2126 * R + 0.7152 * G + 0.0722 * B;
       };
-      const a = hell(cs.color);
-      const b = hell(cs.backgroundColor);
+      const kr = (x, y) => {
+        const a = hell(x);
+        const b = hell(y);
+        return Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10;
+      };
       return {
         h: r.height,
-        schrift: cs.fontSize,
-        gewicht: cs.fontWeight,
-        text: k.textContent,
+        w: r.width,
+        rund: cs.borderTopLeftRadius === '50%',
+        zeichen: !!k.querySelector('svg path') && k.textContent.trim() === '',
         an: k.getAttribute('aria-pressed'),
         name: k.getAttribute('aria-label'),
-        flaeche: cs.backgroundColor,
-        kontrast: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10,
+        farbe,
+        gegenRand: /^#[0-9a-f]{6}$/.test(farbe) ? kr(farbe, '#ffffff') : 0,
+        gegenOrange: /^#[0-9a-f]{6}$/.test(farbe) ? kr(farbe, '#ff7d14') : 0,
       };
     };
     const masse = await f.evaluate(KNOPF);
     soll(
-      masse.text === 'OCR' && masse.h === 28 && masse.schrift === '13px' && masse.gewicht === '600',
-      `${breite}: Knopf „OCR“ 28 px hoch, 13 px Schrift, Gewicht 600 (${masse.h}/${masse.schrift}/${masse.gewicht})`,
+      masse.zeichen && masse.rund && masse.h === 28 && masse.w === 28,
+      `${breite}: runder Knopf 28×28 nur mit dem O-C-R-Zeichen (${masse.w}×${masse.h})`,
     );
     soll(
       masse.an === 'true' && masse.name === 'Texterkennung ausschalten',
       `${breite}: ab Werk an (grün), Name sagt, was ein Druck bewirkt`,
     );
     soll(
-      masse.flaeche === 'rgb(31, 122, 58)' && masse.kontrast >= 4.5,
-      `${breite}: grün, „OCR“ gut lesbar (Kontrast ${masse.kontrast}:1, mindestens 4,5)`,
+      masse.farbe === '#3f9b5a' && masse.gegenRand >= 3,
+      `${breite}: Lampe grün #3f9b5a, Kontrast gegen hellen Rand ${masse.gegenRand}:1 (mind. 3), gegen Orange ${masse.gegenOrange}:1`,
     );
     if (BILDER) await p.waitForTimeout(5000); // Foto erst, wenn der Editor fertig geladen hat
     if (BILDER)
@@ -212,11 +216,8 @@ try {
       await f.click('#fb-ocr-knopf');
       const aus = await f.evaluate(KNOPF);
       soll(
-        aus.an === 'false' &&
-          aus.name === 'Texterkennung einschalten' &&
-          aus.flaeche === 'rgb(179, 38, 30)' &&
-          aus.kontrast >= 4.5,
-        `B: Knopf antwortet sofort: aus (rot), „OCR“ gut lesbar (Kontrast ${aus.kontrast}:1)`,
+        aus.an === 'false' && aus.name === 'Texterkennung einschalten' && aus.farbe === '#c62828' && aus.gegenRand >= 3,
+        `B: Knopf antwortet sofort: aus, Lampe rot #c62828 (gegen Rand ${aus.gegenRand}:1, gegen Orange ${aus.gegenOrange}:1)`,
       );
       if (BILDER)
         await p.screenshot({
@@ -258,8 +259,8 @@ try {
       await tippen(p, f);
       const nachEins = await f.evaluate(KNOPF);
       soll(
-        nachEins.an === 'false' && nachEins.flaeche === 'rgb(179, 38, 30)' && nachEins.kontrast >= 4.5,
-        `360: Tippen → aus (rot), „OCR“ gut lesbar (Kontrast ${nachEins.kontrast}:1)`,
+        nachEins.an === 'false' && nachEins.farbe === '#c62828' && nachEins.gegenRand >= 3,
+        `360: Tippen → aus, Lampe rot (gegen Rand ${nachEins.gegenRand}:1)`,
       );
       if (BILDER)
         await p.screenshot({

@@ -119,13 +119,16 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 
 ## Texterkennung „OCR“ im Schreib- und Folienprogramm (Klaus 18.12.2026, Fassung 0.1.13)
 
-Klaus (über die Hauptsitzung, nach drei Vorschauen): **EIN kleiner Knopf „OCR“** oben in der Kopfleiste, grün = an, rot = aus,
-**ab Werk an**; der Name sagt, was ein Druck bewirkt (`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“), Knopfmaß der
-Familienakte (28 px hoch, 13 px Schrift, Gewicht 600); Zustand als Fläche (grün `#1f7a3a` / rot `#b3261e`), „OCR“ weiß darauf
-(Kontrast in der Probe gemessen, ≥ 4,5:1). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
+Klaus (über die Hauptsitzung, nach mehreren Vorschauen): **EIN runder Knopf mit Klaus' O-C-R-Zeichen** oben in der Kopfleiste
+(Ring links weiß/rechts orange, C orange, R weiß; Vorlage `docs/vorlagen/ocr-knopf-vorlage.png` vom Zweig `claude/ocr-knopf-bild`,
+als SVG nachgebaut, `OCR_ZEICHEN`), **kein Text**. Eine kleine Lampe unten rechts (Neon: heller Kern, weißer Rand, weicher Schein)
+leuchtet **grün `#3f9b5a` = an, rot `#c62828` = aus** (Variante A), **ab Werk an**; der Name sagt, was ein Druck bewirkt
+(`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“). Symbolknopf 28 × 28. Kontrast in der Probe gemessen: Lampe gegen
+hellen Rand 3,5:1 (grün) / 5,6:1 (rot), gegen Orange 1,4:1 / 2,2:1 (Grün und Orange trennt vor allem der Farbton – darum der weiße
+Rand). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
 `lib/onlyoffice/ocr-knopf.ts` (gesetzt wie Farbknopf/Mikrofon vorn in die rechte Knopfgruppe), gemerkt `fb-ocr`.
 **Handy (unter 760 px, Klaus' Wahl A):** der Knopf steht in der zweiten Zeile rechts neben „Mehr“ (Werkzeuge und „Mehr“ rücken
-70 px nach links), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
+42 px nach links), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
 beim Drehen wechselt er den Platz (`ocrKnopfPlatzieren`).
 
 - **Vorbild „Ordnung auf Japanisch“** (PDF mit eingebauter Textschicht): gescannte Seiten sollen danach genauso wirken. Darum geht

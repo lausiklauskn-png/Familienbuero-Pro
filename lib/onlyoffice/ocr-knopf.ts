@@ -1,7 +1,7 @@
 /**
- * Familienbüro Pro: Knopf „OCR“ in der Kopfleiste (Klaus 18.12.2026). EIN kleiner Knopf: grün = Texterkennung an,
- * rot = aus, ab Werk an. Die Aufschrift bleibt „OCR“; was ein Druck bewirkt, steht im Namen für Vorleser und im
- * Hinweis („Texterkennung einschalten“/„ausschalten“). Gesetzt wie Farbknopf und Mikrofon in die rechte Knopfgruppe
+ * Familienbüro Pro: Knopf „OCR“ in der Kopfleiste (Klaus 18.12.2026). EIN runder Knopf mit Klaus' O-C-R-Zeichen; eine
+ * kleine Lampe darin leuchtet grün = Texterkennung an, rot = aus, ab Werk an. Was ein Druck bewirkt, steht im Namen für
+ * Vorleser und im Hinweis („Texterkennung einschalten“/„ausschalten“). Gesetzt wie Farbknopf und Mikrofon in die rechte Knopfgruppe
  * der Kopfleiste, ohne Eingriff in den Kern.
  *
  * Wirkt dort, wo eine PDF hereinkommt: im Schreibprogramm (PDF öffnen / „PDF importieren“) und im Folienprogramm
@@ -15,21 +15,40 @@ import { getLanguage } from '@ranuts/shared/i18n';
 import { getDocmentObj } from '@ranuts/shared/store';
 import { fortschrittsZeile, ocrAn, ocrSetzen } from '../pdf-import/ocr';
 
+/**
+ * Klaus' Zeichen (Vorlage `docs/vorlagen/ocr-knopf-vorlage.png` auf dem Zweig `claude/ocr-knopf-bild`, als SVG
+ * nachgebaut, damit es bei 28 px scharf ist): Ring links weiß, rechts orange, darin C orange und R weiß, dunkle Kontur.
+ */
+export const OCR_ZEICHEN =
+  '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
+  '<defs><linearGradient id="fb-ocr-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc23a"/><stop offset=".55" stop-color="#ff7d14"/><stop offset="1" stop-color="#f2450c"/></linearGradient>' +
+  '<linearGradient id="fb-ocr-ws" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4e8f2"/></linearGradient></defs>' +
+  '<path d="M50 2.5 A47.5 47.5 0 0 0 50 97.5 L50 88.5 A38.5 38.5 0 0 1 50 11.5 Z" fill="url(#fb-ocr-ws)" stroke="#5b6473" stroke-width="1.5"/>' +
+  '<path d="M50 2.5 A47.5 47.5 0 0 1 50 97.5 L50 88.5 A38.5 38.5 0 0 0 50 11.5 Z" fill="url(#fb-ocr-or)" stroke="#b8360a" stroke-width="1.5"/>' +
+  '<path d="M46 28.2 A22.5 22.5 0 1 0 46 69.8 L46 57.5 A12 12 0 1 1 46 40.5 Z" fill="url(#fb-ocr-or)" stroke="#7a2a0c" stroke-width="1.5"/>' +
+  '<path fill-rule="evenodd" d="M46.5 26.5 H66 A13.5 13.5 0 0 1 69.5 53 L82 72 H70.5 L59.5 54.5 H56.5 V72 H46.5 Z M56.5 35 V46 H65 A5.5 5.5 0 0 0 65 35 Z" fill="url(#fb-ocr-ws)" stroke="#3d4552" stroke-width="1.5"/>' +
+  '</svg>';
+
+/** Lampe (Klaus' Wahl A, 18.12.2026): ruhiges Grün = an, klares Rot = aus. */
+export const LAMPE = { an: '#3f9b5a', aus: '#c62828' } as const;
+
 const CSS = [
   '#fb-ocr { display: inline-flex; align-items: center; margin: 0 4px; }',
-  // Knopfmaß der Familienakte: 28 px hoch, Schrift 13 px, Gewicht 600. Zustand als Fläche: grün = an, rot = aus,
-  // „OCR“ weiß darauf (Kontrast 5,4:1 auf Grün, 6,2:1 auf Rot; Klaus: „OCR muss gut lesbar sein“).
-  '#fb-ocr-knopf { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 14px; border: 0; background: #b3261e; color: #fff; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: .03em; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }',
-  '#fb-ocr-knopf::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .55; }',
-  '#fb-ocr-knopf[aria-pressed="true"] { background: #1f7a3a; }',
-  '#fb-ocr-knopf[aria-pressed="true"]::before { opacity: 1; }',
-  '#fb-ocr-knopf[aria-busy="true"] { opacity: .85; }',
-  '#fb-ocr-knopf:hover { filter: brightness(1.08); }',
-  '#fb-ocr-knopf:focus-visible { outline: 2px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 2px #16324f; }',
-  '#fb-ocr-knopf:active { transform: scale(.96); }',
+  // Rund, Symbolknopf 28 × 28 (Knopfmaß der Familienakte). Nur das Zeichen, kein Text; der Zustand leuchtet als Lampe
+  // unten rechts mit hellem Rand und weichem Schein („Neon“: heller Kern, Farbe, dunkler Rand, Schein nach außen).
+  '#fb-ocr-knopf { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex: none; }',
+  '#fb-ocr-knopf svg { width: 28px; height: 28px; display: block; }',
+  `#fb-ocr-knopf .fb-ocr-lampe { --farbe: ${LAMPE.aus}; --hell: #e48686; --tief: #811a1a; --schein: rgba(198,40,40,.6); position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff 0 14%, var(--hell) 34%, var(--farbe) 62%, var(--tief) 100%); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.3px rgba(0,0,0,.28), 0 0 4px 1px var(--farbe), 0 0 10px 3px var(--schein); transition: background .2s, box-shadow .2s; }`,
+  `#fb-ocr-knopf[aria-pressed="true"] .fb-ocr-lampe { --farbe: ${LAMPE.an}; --hell: #97c8a5; --tief: #29653b; --schein: rgba(63,155,90,.6); }`,
+  '#fb-ocr-knopf[aria-busy="true"] .fb-ocr-lampe { animation: fb-ocr-puls 1s ease-in-out infinite; }',
+  '@keyframes fb-ocr-puls { 50% { opacity: .55; } }',
+  '#fb-ocr-knopf:hover svg { filter: brightness(1.06); }',
+  '#fb-ocr-knopf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }',
+  '#fb-ocr-knopf:active { transform: scale(.94); }',
+  '@media (prefers-reduced-motion: reduce) { #fb-ocr-knopf .fb-ocr-lampe { transition: none; animation: none; } }',
   // Handy (unter 760 px, Klaus 18.12.2026: Wahl A): der Knopf steht in der zweiten Zeile rechts neben „Mehr“, die Reiter
   // oben behalten ihren Platz. Die Werkzeuge rücken dafür um die Breite des Knopfs nach links (auch „Mehr“).
-  '@media (max-width: 760px) { #toolbar .box-controls { position: relative; } #toolbar .box-controls .box-panels { margin-right: 70px !important; } #toolbar .box-controls .more-box { right: 70px !important; } #fb-ocr.fb-ocr-zeile2 { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; } }',
+  '@media (max-width: 760px) { #toolbar .box-controls { position: relative; } #toolbar .box-controls .box-panels { margin-right: 42px !important; } #toolbar .box-controls .more-box { right: 42px !important; } #fb-ocr.fb-ocr-zeile2 { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; } }',
 ].join('\n');
 
 function beschriften(knopf: HTMLButtonElement, deutsch: boolean, an: boolean): void {
@@ -95,7 +114,7 @@ export function ocrKnopfEinsetzen(doc: Document, parent: Window = window, wahl: 
   const knopf = doc.createElement('button');
   knopf.id = 'fb-ocr-knopf';
   knopf.type = 'button';
-  knopf.textContent = 'OCR';
+  knopf.innerHTML = OCR_ZEICHEN + '<span class="fb-ocr-lampe" aria-hidden="true"></span>';
   beschriften(knopf, deutsch, ocrAn(parent));
   slot.appendChild(knopf);
 
