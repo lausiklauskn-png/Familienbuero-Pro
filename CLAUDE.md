@@ -124,6 +124,9 @@ Klaus (über die Hauptsitzung, nach drei Vorschauen): **EIN kleiner Knopf „OCR
 Familienakte (28 px hoch, 13 px Schrift, Gewicht 600); Zustand als Fläche (grün `#1f7a3a` / rot `#b3261e`), „OCR“ weiß darauf
 (Kontrast in der Probe gemessen, ≥ 4,5:1). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
 `lib/onlyoffice/ocr-knopf.ts` (gesetzt wie Farbknopf/Mikrofon vorn in die rechte Knopfgruppe), gemerkt `fb-ocr`.
+**Handy (unter 760 px, Klaus' Wahl A):** der Knopf steht in der zweiten Zeile rechts neben „Mehr“ (Werkzeuge und „Mehr“ rücken
+70 px nach links), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
+beim Drehen wechselt er den Platz (`ocrKnopfPlatzieren`).
 
 - **Vorbild „Ordnung auf Japanisch“** (PDF mit eingebauter Textschicht): gescannte Seiten sollen danach genauso wirken. Darum geht
   das Ergebnis der Erkennung als „Stücke“ in **denselben Weg** wie eine Textschicht (`pdfLesen` in `lib/pdf-import/lesen.ts`): jede
@@ -140,7 +143,7 @@ Familienakte (28 px hoch, 13 px Schrift, Gewicht 600); Zustand als Fläche (grü
   Original (IndexedDB `FamilienbueroOCR1`, nur das letzte; Name = Datei im Editor) wird mit Erkennung neu gebaut und im selben Editor
   geöffnet, Zeile unter der Kopfleiste; seit dem Import geändert → eine Rückfrage. Original-PDF unverändert.
 - ⚠ Gefunden: PDF.js übergibt die Bytes an seinen Worker – danach ist das `Uint8Array` leer; das Original darum vorher als Blob kopieren.
-- Proben: `test/unit/ocr.test.ts` 11, `ocr-knopf.test.ts` 4; Browser `test/probe/ocr-probe.mjs` 27 (echter Lesekern, erfundener
+- Proben: `test/unit/ocr.test.ts` 11, `ocr-knopf.test.ts` 5; Browser `test/probe/ocr-probe.mjs` 30 (echter Lesekern, erfundener
   4-seitiger Scan: vorher kein Text, nachher 4/4 Seiten mit Text; **Gegenprobe Knopf aus → nichts gelesen**; nachträglich per Knopf
   4/4; 1280 und 360 px; Folien ja, Tabelle nein). Diagnose für Proben: `sessionStorage fb-ocr-lauf`. Nicht am Gerät, nicht an echten Scans.
 

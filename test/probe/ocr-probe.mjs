@@ -274,6 +274,42 @@ try {
         r.links >= 0 && r.rechts <= r.breite,
         `360: Knopf ganz sichtbar (${Math.round(r.links)}–${Math.round(r.rechts)} von ${r.breite})`,
       );
+      // Wahl A (Klaus): zweite Zeile rechts neben „Mehr“, nichts überdeckt; die Reiter oben so breit wie ohne Knopf.
+      const lage = await f.evaluate(() => {
+        const r = (e) => e && e.getBoundingClientRect();
+        const k = r(document.getElementById('fb-ocr-knopf'));
+        const mehr = r(document.querySelector('#toolbar .more-box'));
+        const zeile = document.getElementById('fb-ocr').parentElement?.className || '';
+        const tabs = r(document.querySelector('#toolbar .box-tabs .tabs'));
+        const start = r(document.querySelector('#toolbar .box-tabs .tabs li:nth-child(2)'));
+        // alles Sichtbare in der Werkzeugzeile, das sich mit dem Knopf überschneidet
+        const deckt = [
+          ...document.querySelectorAll(
+            '#toolbar .box-panels .btn-slot, #toolbar .box-panels button, #toolbar .more-box',
+          ),
+        ]
+          .map(r)
+          .filter(
+            (b) => b.width > 0 && b.right > k.left + 1 && b.left < k.right - 1 && b.bottom > k.top && b.top < k.bottom,
+          ).length;
+        return {
+          zeile,
+          oben: k.top > (tabs?.bottom ?? 0),
+          rechtsVonMehr: mehr ? Math.round(k.left - mehr.right) : null,
+          deckt,
+          tabsBreite: tabs ? Math.round(tabs.width) : 0,
+          startGanz: start && tabs ? start.right <= tabs.right : false,
+        };
+      });
+      soll(
+        /box-controls/.test(lage.zeile) && lage.oben && lage.rechtsVonMehr !== null && lage.rechtsVonMehr >= 0,
+        `360: Knopf in der zweiten Zeile rechts neben „Mehr“ (Abstand ${lage.rechtsVonMehr} px)`,
+      );
+      soll(lage.deckt === 0, `360: Knopf überdeckt kein Werkzeug (${lage.deckt})`);
+      soll(
+        lage.tabsBreite >= 140 && lage.startGanz,
+        `360: Reiter oben wie ohne Knopf (${lage.tabsBreite} px, „Startseite“ ganz)`,
+      );
       // Auch am Handy: Import mit OCR an, schmale Zeile, danach Text.
       const h = await importieren(p, f, { zeileSehen: true });
       soll(

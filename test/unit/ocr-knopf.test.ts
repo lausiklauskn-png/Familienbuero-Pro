@@ -15,7 +15,7 @@ let offen: string | undefined = 'Brief.docx';
 vi.mock('@ranuts/shared/store', () => ({ getDocmentObj: () => ({ fileName: offen }) }));
 
 import { OCR_SCHLUESSEL } from '../../lib/pdf-import/ocr';
-import { ocrKnopfEinrichten, ocrKnopfEinsetzen } from '../../lib/onlyoffice/ocr-knopf';
+import { ocrKnopfEinrichten, ocrKnopfEinsetzen, ocrKnopfPlatzieren } from '../../lib/onlyoffice/ocr-knopf';
 
 /** Ein Editor-Rahmen in klein: Kopfleiste mit rechter Knopfgruppe. */
 const TEXT = '/web-apps/apps/documenteditor/main/index.html';
@@ -112,5 +112,36 @@ describe('Knopf „OCR“', () => {
     knopf.click(); // aus
     knopf.click(); // an, diesmal Ja
     await vi.waitFor(() => expect(nachtraeglichLesen).toHaveBeenCalledTimes(1));
+  });
+
+  it('am Handy (unter 760 px) in der zweiten Zeile neben „Mehr“, breit wieder oben (Klaus: Wahl A)', () => {
+    const doc = rahmen();
+    doc.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="toolbar"><section class="box-controls"><section class="box-panels"></section></section></div>',
+    );
+    let schmal = true;
+    const lauscher: (() => void)[] = [];
+    Object.defineProperty(doc.defaultView!, 'matchMedia', {
+      configurable: true,
+      value: () => ({
+        get matches() {
+          return schmal;
+        },
+        addEventListener: (_: string, f: () => void) => lauscher.push(f),
+      }),
+    });
+    einrichten(doc);
+    const slot = doc.getElementById('fb-ocr')!;
+    expect(slot.parentElement?.classList.contains('box-controls')).toBe(true);
+    expect(slot.classList.contains('fb-ocr-zeile2')).toBe(true);
+    expect(doc.querySelector('.hedset')?.querySelector('#fb-ocr')).toBeNull();
+    expect(doc.getElementById('fb-ocr-css')?.textContent).toContain('margin-right: 70px');
+    expect(ocrKnopfPlatzieren(doc)).toBe(false); // schon am Platz
+    // Gerät gedreht / Fenster breit: zurück vorn in die Kopfleiste.
+    schmal = false;
+    lauscher.forEach((f) => f());
+    expect(doc.querySelector('.hedset')?.firstElementChild?.id).toBe('fb-ocr');
+    expect(slot.classList.contains('fb-ocr-zeile2')).toBe(false);
   });
 });

@@ -27,6 +27,9 @@ const CSS = [
   '#fb-ocr-knopf:hover { filter: brightness(1.08); }',
   '#fb-ocr-knopf:focus-visible { outline: 2px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 2px #16324f; }',
   '#fb-ocr-knopf:active { transform: scale(.96); }',
+  // Handy (unter 760 px, Klaus 18.12.2026: Wahl A): der Knopf steht in der zweiten Zeile rechts neben „Mehr“, die Reiter
+  // oben behalten ihren Platz. Die Werkzeuge rücken dafür um die Breite des Knopfs nach links (auch „Mehr“).
+  '@media (max-width: 760px) { #toolbar .box-controls { position: relative; } #toolbar .box-controls .box-panels { margin-right: 70px !important; } #toolbar .box-controls .more-box { right: 70px !important; } #fb-ocr.fb-ocr-zeile2 { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; } }',
 ].join('\n');
 
 function beschriften(knopf: HTMLButtonElement, deutsch: boolean, an: boolean): void {
@@ -54,11 +57,37 @@ export interface KnopfWahl {
 const istDeutsch = (doc: Document, wahl: KnopfWahl): boolean =>
   wahl.deutsch ?? (/[?&]lang=de/.test(doc.defaultView?.location.search ?? '') || getLanguage() === 'de');
 
+const SCHMAL = '(max-width: 760px)';
+
+/** Wohin der Knopf gehört: Kopfleiste (vorn in der rechten Knopfgruppe) oder am Handy die Werkzeugzeile. */
+function ziel(doc: Document): Element | null {
+  const win = doc.defaultView;
+  if (win?.matchMedia?.(SCHMAL).matches) {
+    const zeile = doc.querySelector('#toolbar .box-controls');
+    if (zeile) return zeile;
+  }
+  const gruppen = doc.querySelectorAll('#box-right-btn-group .hedset');
+  return gruppen[gruppen.length - 1] ?? null;
+}
+
+/** Den Knopf an seinen Platz setzen (auch nach Drehen des Geräts); true = verschoben. */
+export function ocrKnopfPlatzieren(doc: Document): boolean {
+  const slot = doc.getElementById('fb-ocr');
+  const z = ziel(doc);
+  if (!slot || !z) return false;
+  const zeile2 = z.matches('.box-controls');
+  slot.classList.toggle('fb-ocr-zeile2', zeile2);
+  if (zeile2 ? slot.parentElement === z : z.firstChild === slot) return false;
+  if (zeile2) z.appendChild(slot);
+  else z.insertBefore(slot, z.firstChild);
+  // Der Editor verteilt seine Werkzeuge (und „Mehr“) nach der Breite neu.
+  doc.defaultView?.dispatchEvent(new Event('resize'));
+  return true;
+}
+
 export function ocrKnopfEinsetzen(doc: Document, parent: Window = window, wahl: KnopfWahl = {}): boolean {
   if (doc.getElementById('fb-ocr')) return false;
-  const gruppen = doc.querySelectorAll('#box-right-btn-group .hedset');
-  const ziel = gruppen[gruppen.length - 1];
-  if (!ziel) return false;
+  if (!ziel(doc)) return false;
   const deutsch = istDeutsch(doc, wahl);
 
   const slot = doc.createElement('div');
@@ -113,7 +142,12 @@ export function ocrKnopfEinsetzen(doc: Document, parent: Window = window, wahl: 
     })();
   });
 
-  ziel.insertBefore(slot, ziel.firstChild);
+  // Erst in die Kopfleiste (falls vorhanden), dann an den richtigen Platz.
+  const kopf = doc.querySelectorAll('#box-right-btn-group .hedset');
+  const oben = kopf[kopf.length - 1];
+  if (oben) oben.insertBefore(slot, oben.firstChild);
+  else ziel(doc)?.appendChild(slot);
+  ocrKnopfPlatzieren(doc);
   return true;
 }
 
@@ -131,12 +165,17 @@ export function ocrKnopfEinrichten(doc: Document, parent: Window = window, wahl:
   if (Observer) {
     let geplant = false;
     new Observer(() => {
-      if (geplant || doc.getElementById('fb-ocr')) return;
+      if (geplant) return;
       geplant = true;
       win.setTimeout(() => {
         geplant = false;
-        ocrKnopfEinsetzen(doc, parent, wahl);
+        if (!ocrKnopfEinsetzen(doc, parent, wahl)) ocrKnopfPlatzieren(doc);
       }, 200);
     }).observe(doc.body, { childList: true, subtree: true });
+  }
+  // Drehen des Geräts oder Fenster schmaler/breiter: Platz wechseln.
+  const mq = win.matchMedia?.(SCHMAL);
+  if (mq && typeof mq.addEventListener === 'function') {
+    mq.addEventListener('change', () => ocrKnopfPlatzieren(doc));
   }
 }
