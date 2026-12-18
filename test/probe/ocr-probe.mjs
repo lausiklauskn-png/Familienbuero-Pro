@@ -30,6 +30,24 @@ const SEITEN = [
   ['Mit freundlichen Grüßen', 'Ihre Stadtwerke Musterstadt', 'Kundenservice Montag bis Freitag'],
 ];
 
+/** Auskunft des Imports lesen; das Neuladen des Editors darf dazwischenkommen. */
+async function laufLesen(p) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 300000) {
+    const roh = await p.evaluate(() => sessionStorage.getItem('fb-ocr-lauf')).catch(() => null);
+    if (roh) return JSON.parse(roh);
+    await p.waitForTimeout(500);
+  }
+  throw new Error('kein Ergebnis des Imports');
+}
+
+/** Den Knopf antippen wie am Handy (Mitte des Knopfs, in Bildschirm-Koordinaten). */
+async function tippen(p, f) {
+  const k = await (await f.$('#fb-ocr-knopf')).boundingBox();
+  await p.touchscreen.tap(k.x + k.width / 2, k.y + k.height / 2);
+  await p.waitForTimeout(500);
+}
+
 async function rahmen(p) {
   const t0 = Date.now();
   while (Date.now() - t0 < 120000) {
@@ -107,8 +125,7 @@ try {
         .catch(() => null);
       if (BILDER) await p.screenshot({ path: `${BILDER}/waehrend-${p.viewportSize().width}.png` });
     }
-    await p.waitForFunction(() => sessionStorage.getItem('fb-ocr-lauf'), null, { timeout: 300000 });
-    const lauf = JSON.parse(await p.evaluate(() => sessionStorage.getItem('fb-ocr-lauf')));
+    const lauf = await laufLesen(p);
     if (lauf.text.trim() || lauf.ohneText) await p.waitForURL(/open=local/, { timeout: 60000 }).catch(() => null);
     await p.waitForLoadState('load');
     return { lauf, zeile };
@@ -116,35 +133,61 @@ try {
 
   for (const breite of [1280, 360]) {
     const hoehe = breite === 360 ? 740 : 800;
-    const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, locale: 'de-DE' });
+    // Handy wie am Gerät: mit dem Finger tippen (ein Maus-Klick der Probe schob die Ansicht seitlich, ein Tippen nicht).
+    const ctx = await browser.newContext({
+      viewport: { width: breite, height: hoehe },
+      locale: 'de-DE',
+      hasTouch: breite === 360,
+    });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => console.log('Seitenfehler:', e.message));
     await p.goto(`${BASIS}/editor.html?locale=de&new=docx`);
     let f = await rahmen(p);
     soll(!!f, `${breite}: Schreibprogramm offen`);
     await f.waitForSelector('#fb-ocr-knopf', { timeout: 30000 });
-    const masse = await f.evaluate(() => {
+    const KNOPF = () => {
       const k = document.getElementById('fb-ocr-knopf');
       const r = k.getBoundingClientRect();
       const cs = getComputedStyle(k);
+      const rgb = (c) =>
+        c
+          .match(/\d+(\.\d+)?/g)
+          .slice(0, 3)
+          .map(Number);
+      const hell = (c) => {
+        const [R, G, B] = rgb(c).map((v) => {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      };
+      const a = hell(cs.color);
+      const b = hell(cs.backgroundColor);
       return {
         h: r.height,
         schrift: cs.fontSize,
+        gewicht: cs.fontWeight,
         text: k.textContent,
         an: k.getAttribute('aria-pressed'),
         name: k.getAttribute('aria-label'),
-        rand: cs.borderTopColor,
+        flaeche: cs.backgroundColor,
+        kontrast: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10,
       };
-    });
+    };
+    const masse = await f.evaluate(KNOPF);
     soll(
-      masse.text === 'OCR' && masse.h === 28 && masse.schrift === '13px',
-      `${breite}: Knopf „OCR“ 28 px hoch, 13 px Schrift (${masse.h}/${masse.schrift})`,
+      masse.text === 'OCR' && masse.h === 28 && masse.schrift === '13px' && masse.gewicht === '600',
+      `${breite}: Knopf „OCR“ 28 px hoch, 13 px Schrift, Gewicht 600 (${masse.h}/${masse.schrift}/${masse.gewicht})`,
     );
     soll(
       masse.an === 'true' && masse.name === 'Texterkennung ausschalten',
       `${breite}: ab Werk an (grün), Name sagt, was ein Druck bewirkt`,
     );
-    soll(masse.rand === 'rgb(35, 122, 63)', `${breite}: Rand grün (${masse.rand})`);
+    soll(
+      masse.flaeche === 'rgb(31, 122, 58)' && masse.kontrast >= 4.5,
+      `${breite}: grün, „OCR“ gut lesbar (Kontrast ${masse.kontrast}:1, mindestens 4,5)`,
+    );
+    if (BILDER) await p.waitForTimeout(5000); // Foto erst, wenn der Editor fertig geladen hat
     if (BILDER)
       await p.screenshot({
         path: `${BILDER}/leiste-an-${breite}.png`,
@@ -167,17 +210,13 @@ try {
 
       // B: Gegenprobe – Knopf aus, nichts gelesen
       await f.click('#fb-ocr-knopf');
-      const aus = await f.evaluate(() => {
-        const k = document.getElementById('fb-ocr-knopf');
-        return {
-          an: k.getAttribute('aria-pressed'),
-          name: k.getAttribute('aria-label'),
-          rand: getComputedStyle(k).borderTopColor,
-        };
-      });
+      const aus = await f.evaluate(KNOPF);
       soll(
-        aus.an === 'false' && aus.name === 'Texterkennung einschalten' && aus.rand === 'rgb(179, 38, 30)',
-        'B: Knopf antwortet sofort: aus (rot)',
+        aus.an === 'false' &&
+          aus.name === 'Texterkennung einschalten' &&
+          aus.flaeche === 'rgb(179, 38, 30)' &&
+          aus.kontrast >= 4.5,
+        `B: Knopf antwortet sofort: aus (rot), „OCR“ gut lesbar (Kontrast ${aus.kontrast}:1)`,
       );
       if (BILDER)
         await p.screenshot({
@@ -200,8 +239,7 @@ try {
         .catch(() => null);
       if (BILDER) await p.screenshot({ path: `${BILDER}/nachtraeglich-${breite}.png` });
       soll(/wird gelesen/.test(zeileC || ''), `C: nachträglich, Zeile im Editor „${zeileC}“`);
-      await p.waitForFunction(() => sessionStorage.getItem('fb-ocr-lauf'), null, { timeout: 300000 });
-      const c = JSON.parse(await p.evaluate(() => sessionStorage.getItem('fb-ocr-lauf')));
+      const c = await laufLesen(p);
       soll(
         c.ocr && c.erkannt === 4 && c.text.includes('Stadtwerke'),
         `C: nachträglich 4 Seiten erkannt (${c.erkannt})`,
@@ -214,16 +252,24 @@ try {
         await p.screenshot({ path: `${BILDER}/nachtraeglich-danach-${breite}.png` });
       }
     } else {
-      await f.click('#fb-ocr-knopf');
+      // Erst tippen, wenn der Editor fertig geladen hat (vorher liegt seine Ladefläche über der Kopfleiste).
+      f = await knopfRahmen(p);
+      await p.waitForTimeout(3000);
+      await tippen(p, f);
+      const nachEins = await f.evaluate(KNOPF);
+      soll(
+        nachEins.an === 'false' && nachEins.flaeche === 'rgb(179, 38, 30)' && nachEins.kontrast >= 4.5,
+        `360: Tippen → aus (rot), „OCR“ gut lesbar (Kontrast ${nachEins.kontrast}:1)`,
+      );
       if (BILDER)
         await p.screenshot({
           path: `${BILDER}/leiste-aus-${breite}.png`,
         });
-      await f.click('#fb-ocr-knopf');
-      const r = await f.evaluate(() => {
-        const k = document.getElementById('fb-ocr-knopf').getBoundingClientRect();
-        return { rechts: k.right, links: k.left, breite: innerWidth };
-      });
+      await tippen(p, f);
+      await p.waitForTimeout(800);
+      soll((await f.evaluate(KNOPF)).an === 'true', '360: nochmal tippen → an (grün)');
+      const kasten = await (await f.$('#fb-ocr-knopf')).boundingBox();
+      const r = { links: kasten.x, rechts: kasten.x + kasten.width, breite: 360 };
       soll(
         r.links >= 0 && r.rechts <= r.breite,
         `360: Knopf ganz sichtbar (${Math.round(r.links)}–${Math.round(r.rechts)} von ${r.breite})`,
@@ -232,7 +278,7 @@ try {
       const h = await importieren(p, f, { zeileSehen: true });
       soll(
         /wird gelesen/.test(h.zeile || '') && h.lauf.erkannt === 4,
-        `360: Import mit Zeile „${h.zeile}“, 4 Seiten erkannt`,
+        `360: Import mit Zeile „${h.zeile}“, ${h.lauf.erkannt} von 4 Seiten erkannt`,
       );
       f = await knopfRahmen(p);
       if (BILDER) {

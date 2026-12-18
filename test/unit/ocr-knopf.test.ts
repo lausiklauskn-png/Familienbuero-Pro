@@ -50,6 +50,7 @@ describe('Knopf „OCR“', () => {
     expect(text.querySelector('.hedset')?.firstElementChild?.id).toBe('fb-ocr');
     expect(text.getElementById('fb-ocr-css')?.textContent).toContain('height: 28px');
     expect(text.getElementById('fb-ocr-css')?.textContent).toContain('font-size: 13px');
+    expect(text.getElementById('fb-ocr-css')?.textContent).toContain('font-weight: 600');
     const folien = rahmen();
     einrichten(folien, '/web-apps/apps/presentationeditor/main/index.html');
     expect(folien.getElementById('fb-ocr-knopf')).not.toBeNull();

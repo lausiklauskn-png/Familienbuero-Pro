@@ -17,14 +17,15 @@ import { fortschrittsZeile, ocrAn, ocrSetzen } from '../pdf-import/ocr';
 
 const CSS = [
   '#fb-ocr { display: inline-flex; align-items: center; margin: 0 4px; }',
-  // Knopfmaß der Familienakte: 28 px hoch, Schrift 13 px, Punkt statt Symbol 16 px Fläche.
-  '#fb-ocr-knopf { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 14px; border: 1.5px solid #b3261e; background: rgba(255,255,255,.92); color: #16324f; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1; letter-spacing: .02em; }',
-  '#fb-ocr-knopf::before { content: ""; width: 10px; height: 10px; margin: 3px; border-radius: 50%; background: #c8432f; box-shadow: 0 0 0 2px rgba(200,67,47,.22); }',
-  '#fb-ocr-knopf[aria-pressed="true"] { border-color: #237a3f; }',
-  '#fb-ocr-knopf[aria-pressed="true"]::before { background: #2f9a50; box-shadow: 0 0 0 2px rgba(47,154,80,.25); }',
+  // Knopfmaß der Familienakte: 28 px hoch, Schrift 13 px, Gewicht 600. Zustand als Fläche: grün = an, rot = aus,
+  // „OCR“ weiß darauf (Kontrast 5,4:1 auf Grün, 6,2:1 auf Rot; Klaus: „OCR muss gut lesbar sein“).
+  '#fb-ocr-knopf { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 14px; border: 0; background: #b3261e; color: #fff; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: .03em; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }',
+  '#fb-ocr-knopf::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; opacity: .55; }',
+  '#fb-ocr-knopf[aria-pressed="true"] { background: #1f7a3a; }',
+  '#fb-ocr-knopf[aria-pressed="true"]::before { opacity: 1; }',
   '#fb-ocr-knopf[aria-busy="true"] { opacity: .85; }',
-  '#fb-ocr-knopf:hover { background: #fff; }',
-  '#fb-ocr-knopf:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }',
+  '#fb-ocr-knopf:hover { filter: brightness(1.08); }',
+  '#fb-ocr-knopf:focus-visible { outline: 2px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 2px #16324f; }',
   '#fb-ocr-knopf:active { transform: scale(.96); }',
 ].join('\n');
 
