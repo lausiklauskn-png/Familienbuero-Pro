@@ -2,6 +2,7 @@ import { COMPACT_VIEWPORT_MAX_WIDTH } from '../viewport';
 import { farbpaletteEinrichten } from '../farbpalette';
 import { dateiMenueEinrichten } from '../datei-menue';
 import { mikroEinrichten } from '../../sprache/editor-mikro';
+import { ocrKnopfEinrichten } from '../ocr-knopf';
 
 /**
  * 1. Strip the OnlyOffice chrome that has no place in a single-user local editor
@@ -17,6 +18,7 @@ export function injectLocalChromeCss(doc: Document): void {
   farbpaletteEinrichten(doc);
   dateiMenueEinrichten(doc);
   mikroEinrichten(doc);
+  ocrKnopfEinrichten(doc);
   if (!doc.getElementById('oo-local-chrome-css')) {
     const style = doc.createElement('style');
     style.id = 'oo-local-chrome-css';
