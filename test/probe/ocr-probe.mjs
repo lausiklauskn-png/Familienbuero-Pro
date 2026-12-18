@@ -153,6 +153,17 @@ try {
       const cs = getComputedStyle(k);
       const lampe = k.querySelector('.fb-ocr-lampe');
       const farbe = lampe ? getComputedStyle(lampe).getPropertyValue('--farbe').trim().toLowerCase() : '';
+      // Lampe samt weißem Rand (1 px) ganz innerhalb des runden Knopfs: Abstand der Mitten + Radius der Lampe ≤ Radius
+      const l = lampe?.getBoundingClientRect();
+      const lampeInnen =
+        !!l &&
+        Math.hypot(l.left + l.width / 2 - (r.left + r.width / 2), l.top + l.height / 2 - (r.top + r.height / 2)) +
+          l.width / 2 +
+          1 <=
+          r.width / 2 + 0.25;
+      !!l &&
+        Math.hypot(l.right + 1.2 - (r.left + r.width / 2), l.bottom + 1.2 - (r.top + r.height / 2)) <=
+          r.width / 2 + 0.5;
       const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
       const hell = (h) => {
         const [R, G, B] = hex(h).map((v) => {
@@ -170,6 +181,7 @@ try {
         h: r.height,
         w: r.width,
         rund: cs.borderTopLeftRadius === '50%',
+        lampeInnen,
         zeichen: !!k.querySelector('svg path') && k.textContent.trim() === '',
         an: k.getAttribute('aria-pressed'),
         name: k.getAttribute('aria-label'),
@@ -180,8 +192,8 @@ try {
     };
     const masse = await f.evaluate(KNOPF);
     soll(
-      masse.zeichen && masse.rund && masse.h === 28 && masse.w === 28,
-      `${breite}: runder Knopf 28×28 nur mit dem O-C-R-Zeichen (${masse.w}×${masse.h})`,
+      masse.zeichen && masse.rund && masse.h === 32 && masse.w === 32 && masse.lampeInnen,
+      `${breite}: runder Knopf 32×32 nur mit dem O-C-R-Zeichen, Lampe ganz im Kreis (${masse.w}×${masse.h})`,
     );
     soll(
       masse.an === 'true' && masse.name === 'Texterkennung ausschalten',
@@ -272,8 +284,8 @@ try {
       const kasten = await (await f.$('#fb-ocr-knopf')).boundingBox();
       const r = { links: kasten.x, rechts: kasten.x + kasten.width, breite: 360 };
       soll(
-        r.links >= 0 && r.rechts <= r.breite,
-        `360: Knopf ganz sichtbar (${Math.round(r.links)}–${Math.round(r.rechts)} von ${r.breite})`,
+        r.links >= 0 && r.breite - r.rechts >= 8,
+        `360: Knopf ganz sichtbar, mind. 8 px zum Rand (${Math.round(r.links)}–${Math.round(r.rechts)} von ${r.breite})`,
       );
       // Wahl A (Klaus): zweite Zeile rechts neben „Mehr“, nichts überdeckt; die Reiter oben so breit wie ohne Knopf.
       const lage = await f.evaluate(() => {

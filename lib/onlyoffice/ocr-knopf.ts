@@ -34,11 +34,12 @@ export const LAMPE = { an: '#3f9b5a', aus: '#c62828' } as const;
 
 const CSS = [
   '#fb-ocr { display: inline-flex; align-items: center; margin: 0 4px; }',
-  // Rund, Symbolknopf 28 × 28 (Knopfmaß der Familienakte). Nur das Zeichen, kein Text; der Zustand leuchtet als Lampe
-  // unten rechts mit hellem Rand und weichem Schein („Neon“: heller Kern, Farbe, dunkler Rand, Schein nach außen).
-  '#fb-ocr-knopf { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex: none; }',
-  '#fb-ocr-knopf svg { width: 28px; height: 28px; display: block; }',
-  `#fb-ocr-knopf .fb-ocr-lampe { --farbe: ${LAMPE.aus}; --hell: #e48686; --tief: #811a1a; --schein: rgba(198,40,40,.6); position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff 0 14%, var(--hell) 34%, var(--farbe) 62%, var(--tief) 100%); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.3px rgba(0,0,0,.28), 0 0 4px 1px var(--farbe), 0 0 10px 3px var(--schein); transition: background .2s, box-shadow .2s; }`,
+  // Rund, 32 × 32 – Ausnahme vom Knopfmaß 28 (Klaus 18.12.2026: O, C und R müssen gut erkennbar sein; bei 28 px war das
+  // „R“ kaum lesbar). Nur das Zeichen, kein Text; der Zustand leuchtet als kleine Lampe ganz innerhalb des Knopfs unten
+  // rechts auf dem Ring (nicht auf dem R), mit hellem Rand und weichem Schein („Neon“: heller Kern, Farbe, Schein).
+  '#fb-ocr-knopf { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex: none; }',
+  '#fb-ocr-knopf svg { width: 32px; height: 32px; display: block; }',
+  `#fb-ocr-knopf .fb-ocr-lampe { --farbe: ${LAMPE.aus}; --hell: #e48686; --tief: #811a1a; --schein: rgba(198,40,40,.6); position: absolute; right: 8px; bottom: 2.5px; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff 0 14%, var(--hell) 34%, var(--farbe) 62%, var(--tief) 100%); box-shadow: 0 0 0 1px #fff, 0 0 0 1.6px rgba(0,0,0,.3), 0 0 3px 1px var(--farbe), 0 0 7px 2px var(--schein); transition: background .2s, box-shadow .2s; }`,
   `#fb-ocr-knopf[aria-pressed="true"] .fb-ocr-lampe { --farbe: ${LAMPE.an}; --hell: #97c8a5; --tief: #29653b; --schein: rgba(63,155,90,.6); }`,
   '#fb-ocr-knopf[aria-busy="true"] .fb-ocr-lampe { animation: fb-ocr-puls 1s ease-in-out infinite; }',
   '@keyframes fb-ocr-puls { 50% { opacity: .55; } }',
@@ -48,7 +49,7 @@ const CSS = [
   '@media (prefers-reduced-motion: reduce) { #fb-ocr-knopf .fb-ocr-lampe { transition: none; animation: none; } }',
   // Handy (unter 760 px, Klaus 18.12.2026: Wahl A): der Knopf steht in der zweiten Zeile rechts neben „Mehr“, die Reiter
   // oben behalten ihren Platz. Die Werkzeuge rücken dafür um die Breite des Knopfs nach links (auch „Mehr“).
-  '@media (max-width: 760px) { #toolbar .box-controls { position: relative; } #toolbar .box-controls .box-panels { margin-right: 42px !important; } #toolbar .box-controls .more-box { right: 42px !important; } #fb-ocr.fb-ocr-zeile2 { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; } }',
+  '@media (max-width: 760px) { #toolbar .box-controls { position: relative; } #toolbar .box-controls .box-panels { margin-right: 52px !important; } #toolbar .box-controls .more-box { right: 52px !important; } #fb-ocr.fb-ocr-zeile2 { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); margin: 0; } }',
 ].join('\n');
 
 function beschriften(knopf: HTMLButtonElement, deutsch: boolean, an: boolean): void {

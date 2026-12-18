@@ -51,8 +51,8 @@ describe('Knopf „OCR“', () => {
     expect(knopf.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 100 100');
     expect(knopf.querySelector('.fb-ocr-lampe')).not.toBeNull();
     expect(text.querySelector('.hedset')?.firstElementChild?.id).toBe('fb-ocr');
-    expect(text.getElementById('fb-ocr-css')?.textContent).toContain('height: 28px');
-    expect(text.getElementById('fb-ocr-css')?.textContent).toContain('width: 28px');
+    expect(text.getElementById('fb-ocr-css')?.textContent).toContain('height: 32px');
+    expect(text.getElementById('fb-ocr-css')?.textContent).toContain('width: 32px');
     expect(text.getElementById('fb-ocr-css')?.textContent).toContain('border-radius: 50%');
     // Lampe: ruhiges Grün an, klares Rot aus (Klaus' Wahl A).
     expect(text.getElementById('fb-ocr-css')?.textContent).toContain('--farbe: #3f9b5a');
@@ -142,7 +142,7 @@ describe('Knopf „OCR“', () => {
     expect(slot.parentElement?.classList.contains('box-controls')).toBe(true);
     expect(slot.classList.contains('fb-ocr-zeile2')).toBe(true);
     expect(doc.querySelector('.hedset')?.querySelector('#fb-ocr')).toBeNull();
-    expect(doc.getElementById('fb-ocr-css')?.textContent).toContain('margin-right: 42px');
+    expect(doc.getElementById('fb-ocr-css')?.textContent).toContain('margin-right: 52px');
     expect(ocrKnopfPlatzieren(doc)).toBe(false); // schon am Platz
     // Gerät gedreht / Fenster breit: zurück vorn in die Kopfleiste.
     schmal = false;

@@ -123,12 +123,13 @@ Klaus (über die Hauptsitzung, nach mehreren Vorschauen): **EIN runder Knopf mit
 (Ring links weiß/rechts orange, C orange, R weiß; Vorlage `docs/vorlagen/ocr-knopf-vorlage.png` vom Zweig `claude/ocr-knopf-bild`,
 als SVG nachgebaut, `OCR_ZEICHEN`), **kein Text**. Eine kleine Lampe unten rechts (Neon: heller Kern, weißer Rand, weicher Schein)
 leuchtet **grün `#3f9b5a` = an, rot `#c62828` = aus** (Variante A), **ab Werk an**; der Name sagt, was ein Druck bewirkt
-(`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“). Symbolknopf 28 × 28. Kontrast in der Probe gemessen: Lampe gegen
+(`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“). **Ausnahme vom Knopfmaß 28: 32 × 32**, weil bei 28 px das „R“
+kaum lesbar war (Klaus: O, C, R müssen gut erkennbar sein). Lampe 6 px ganz innerhalb des Kreises unten auf dem Ring (nicht auf dem R). Kontrast in der Probe gemessen: Lampe gegen
 hellen Rand 3,5:1 (grün) / 5,6:1 (rot), gegen Orange 1,4:1 / 2,2:1 (Grün und Orange trennt vor allem der Farbton – darum der weiße
 Rand). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
 `lib/onlyoffice/ocr-knopf.ts` (gesetzt wie Farbknopf/Mikrofon vorn in die rechte Knopfgruppe), gemerkt `fb-ocr`.
 **Handy (unter 760 px, Klaus' Wahl A):** der Knopf steht in der zweiten Zeile rechts neben „Mehr“ (Werkzeuge und „Mehr“ rücken
-42 px nach links), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
+52 px nach links, 12 px Abstand zum Rand), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
 beim Drehen wechselt er den Platz (`ocrKnopfPlatzieren`).
 
 - **Vorbild „Ordnung auf Japanisch“** (PDF mit eingebauter Textschicht): gescannte Seiten sollen danach genauso wirken. Darum geht
