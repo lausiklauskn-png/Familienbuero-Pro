@@ -124,7 +124,8 @@ Klaus (über die Hauptsitzung, nach mehreren Vorschauen): **EIN runder Knopf mit
 als SVG nachgebaut, `OCR_ZEICHEN`), **kein Text**. Eine kleine Lampe unten rechts (Neon: heller Kern, weißer Rand, weicher Schein)
 leuchtet **grün `#3f9b5a` = an, rot `#c62828` = aus** (Variante A), **ab Werk an**; der Name sagt, was ein Druck bewirkt
 (`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“). **Ausnahme vom Knopfmaß 28: 32 × 32**, weil bei 28 px das „R“
-kaum lesbar war (Klaus: O, C, R müssen gut erkennbar sein). Lampe 6 px ganz innerhalb des Kreises unten auf dem Ring (nicht auf dem R). Kontrast in der Probe gemessen: Lampe gegen
+kaum lesbar war (Klaus: O, C, R müssen gut erkennbar sein). Zeichen 26 px oben links, Lampe 9 px (weißer Rand 1,5 px, Neon-Schein ~3 px) als Plakette in der freien Ecke
+unten rechts – berührt nur den Ring, nicht C oder R, bleibt im 32er-Feld (Proben „Lampe ganz im Knopf“, „nicht über C oder R“). Kontrast in der Probe gemessen: Lampe gegen
 hellen Rand 3,5:1 (grün) / 5,6:1 (rot), gegen Orange 1,4:1 / 2,2:1 (Grün und Orange trennt vor allem der Farbton – darum der weiße
 Rand). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
 `lib/onlyoffice/ocr-knopf.ts` (gesetzt wie Farbknopf/Mikrofon vorn in die rechte Knopfgruppe), gemerkt `fb-ocr`.
@@ -147,7 +148,7 @@ beim Drehen wechselt er den Platz (`ocrKnopfPlatzieren`).
   Original (IndexedDB `FamilienbueroOCR1`, nur das letzte; Name = Datei im Editor) wird mit Erkennung neu gebaut und im selben Editor
   geöffnet, Zeile unter der Kopfleiste; seit dem Import geändert → eine Rückfrage. Original-PDF unverändert.
 - ⚠ Gefunden: PDF.js übergibt die Bytes an seinen Worker – danach ist das `Uint8Array` leer; das Original darum vorher als Blob kopieren.
-- Proben: `test/unit/ocr.test.ts` 11, `ocr-knopf.test.ts` 5; Browser `test/probe/ocr-probe.mjs` 30 (echter Lesekern, erfundener
+- Proben: `test/unit/ocr.test.ts` 11, `ocr-knopf.test.ts` 5; Browser `test/probe/ocr-probe.mjs` 34 (echter Lesekern, erfundener
   4-seitiger Scan: vorher kein Text, nachher 4/4 Seiten mit Text; **Gegenprobe Knopf aus → nichts gelesen**; nachträglich per Knopf
   4/4; 1280 und 360 px; Folien ja, Tabelle nein). Diagnose für Proben: `sessionStorage fb-ocr-lauf`. Nicht am Gerät, nicht an echten Scans.
 

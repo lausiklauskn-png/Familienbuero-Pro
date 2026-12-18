@@ -153,14 +153,26 @@ try {
       const cs = getComputedStyle(k);
       const lampe = k.querySelector('.fb-ocr-lampe');
       const farbe = lampe ? getComputedStyle(lampe).getPropertyValue('--farbe').trim().toLowerCase() : '';
-      // Lampe samt weißem Rand (1 px) ganz innerhalb des runden Knopfs: Abstand der Mitten + Radius der Lampe ≤ Radius
+      // Lampe samt weißem Rand (1,5 px) ganz im 32er-Feld des Knopfs, und nicht über C oder R (Kreis gegen die
+      // Umrisskästen der beiden Buchstaben).
       const l = lampe?.getBoundingClientRect();
       const lampeInnen =
         !!l &&
-        Math.hypot(l.left + l.width / 2 - (r.left + r.width / 2), l.top + l.height / 2 - (r.top + r.height / 2)) +
-          l.width / 2 +
-          1 <=
-          r.width / 2 + 0.25;
+        l.left - 1.5 >= r.left - 0.25 &&
+        l.top - 1.5 >= r.top - 0.25 &&
+        l.right + 1.5 <= r.right + 0.25 &&
+        l.bottom + 1.5 <= r.bottom + 0.25;
+      const ueberBuchstabe = (sel) => {
+        const e = k.querySelector(sel);
+        if (!e || !l) return true;
+        const kb = e.getBoundingClientRect();
+        const cx = l.left + l.width / 2;
+        const cy = l.top + l.height / 2;
+        const nx = Math.max(kb.left, Math.min(cx, kb.right));
+        const ny = Math.max(kb.top, Math.min(cy, kb.bottom));
+        return Math.hypot(cx - nx, cy - ny) < l.width / 2 + 1.5;
+      };
+      const freiVonCR = !ueberBuchstabe('.fb-ocr-c') && !ueberBuchstabe('.fb-ocr-r');
       !!l &&
         Math.hypot(l.right + 1.2 - (r.left + r.width / 2), l.bottom + 1.2 - (r.top + r.height / 2)) <=
           r.width / 2 + 0.5;
@@ -182,6 +194,8 @@ try {
         w: r.width,
         rund: cs.borderTopLeftRadius === '50%',
         lampeInnen,
+        freiVonCR,
+        lampeGroesse: l ? Math.round(l.width) : 0,
         zeichen: !!k.querySelector('svg path') && k.textContent.trim() === '',
         an: k.getAttribute('aria-pressed'),
         name: k.getAttribute('aria-label'),
@@ -192,9 +206,14 @@ try {
     };
     const masse = await f.evaluate(KNOPF);
     soll(
-      masse.zeichen && masse.rund && masse.h === 32 && masse.w === 32 && masse.lampeInnen,
-      `${breite}: runder Knopf 32×32 nur mit dem O-C-R-Zeichen, Lampe ganz im Kreis (${masse.w}×${masse.h})`,
+      masse.zeichen && masse.rund && masse.h === 32 && masse.w === 32,
+      `${breite}: Knopf 32×32 nur mit dem O-C-R-Zeichen (${masse.w}×${masse.h})`,
     );
+    soll(
+      masse.lampeInnen && masse.lampeGroesse >= 9,
+      `${breite}: Lampe ${masse.lampeGroesse} px samt Rand ganz im Knopf`,
+    );
+    soll(masse.freiVonCR, `${breite}: Lampe liegt nicht über C oder R`);
     soll(
       masse.an === 'true' && masse.name === 'Texterkennung ausschalten',
       `${breite}: ab Werk an (grün), Name sagt, was ein Druck bewirkt`,
