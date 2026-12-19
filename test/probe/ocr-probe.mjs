@@ -173,9 +173,6 @@ try {
         return Math.hypot(cx - nx, cy - ny) < l.width / 2 + 1.5;
       };
       const freiVonCR = !ueberBuchstabe('.fb-ocr-c') && !ueberBuchstabe('.fb-ocr-r');
-      !!l &&
-        Math.hypot(l.right + 1.2 - (r.left + r.width / 2), l.bottom + 1.2 - (r.top + r.height / 2)) <=
-          r.width / 2 + 0.5;
       const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
       const hell = (h) => {
         const [R, G, B] = hex(h).map((v) => {
