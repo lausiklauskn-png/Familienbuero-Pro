@@ -64,9 +64,8 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Tabellenrahmen, Flächen) als Seitenbild im Hintergrund, in dem jedes Textstück in der Farbe seines Untergrunds übermalt
   ist (weiße Schrift auf rotem Balken hinterlässt den roten Balken, nicht Weiß). Gesperrte Schrift („B E I U N S“, kommt aus dem
   PDF-Leser mit Leerzeichen zwischen den Buchstaben) wird wieder zu Wörtern mit Zeichenabstand (`w:spacing`, mindestens ein
-  Zehntel der Schriftgröße); die Rahmen sind 15 % breiter als der Text, damit nichts in die nächste Zeile rutscht. **Keine Texterkennung in Bildern (Klaus
-  17.11.: „das geht nur mit KI“):** Seiten ohne Textebene (Scans, Titelbilder) bleiben ein Bild; Scannen ist Sache der
-  Kachel „PDF“. Menü „Datei“ hat dazu „Öffnen“ und (nur im Schreibprogramm) „PDF importieren“ mit der Wahl „Als Fließtext“
+  Zehntel der Schriftgröße); die Rahmen sind 15 % breiter als der Text, damit nichts in die nächste Zeile rutscht. **Texterkennung in Bildern:** bis 0.1.12 blieben Seiten ohne Textebene
+  ein Bild (Klaus 17.11.); seit 0.1.13 liest sie der Knopf „OCR“ (Abschnitt unten). Scannen bleibt Sache der Kachel „PDF“. Menü „Datei“ hat dazu „Öffnen“ und (nur im Schreibprogramm) „PDF importieren“ mit der Wahl „Als Fließtext“
   (Überschriften, Absätze, ohne Bilder) oder „Seitengetreu“ (wie oben) (`lib/onlyoffice/datei-menue.ts`). Bau: `lesen.ts`
   (PDF.js, Seitenbild, Bilder, Farben), `modell.ts` (Zeilen, Läufe, Absätze, Bildkästen, `kastenFarben`, `schriftArt`),
   `docx.ts`, eigener ZIP-Schreiber `zip.ts`. **Die Zeichnungen einer Seite hängen am ersten Textrahmen** – ein eigener
@@ -117,6 +116,41 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
+
+## Texterkennung „OCR“ im Schreib- und Folienprogramm (Klaus 18.12.2026, Fassung 0.1.13)
+
+Klaus (über die Hauptsitzung, nach mehreren Vorschauen): **EIN runder Knopf mit Klaus' O-C-R-Zeichen** oben in der Kopfleiste
+(Ring links weiß/rechts orange, C orange, R weiß; Vorlage `docs/vorlagen/ocr-knopf-vorlage.png` vom Zweig `claude/ocr-knopf-bild`,
+als SVG nachgebaut, `OCR_ZEICHEN`), **kein Text**. Eine kleine Lampe unten rechts (Neon: heller Kern, weißer Rand, weicher Schein)
+leuchtet **grün `#3f9b5a` = an, rot `#c62828` = aus** (Variante A), **ab Werk an**; der Name sagt, was ein Druck bewirkt
+(`aria-label`/Hinweis „Texterkennung einschalten/ausschalten“). **Ausnahme vom Knopfmaß 28: 32 × 32**, weil bei 28 px das „R“
+kaum lesbar war (Klaus: O, C, R müssen gut erkennbar sein). Zeichen 26 px oben links, Lampe 9 px (weißer Rand 1,5 px, Neon-Schein ~3 px) als Plakette in der freien Ecke
+unten rechts – berührt nur den Ring, nicht C oder R, bleibt im 32er-Feld (Proben „Lampe ganz im Knopf“, „nicht über C oder R“). Kontrast in der Probe gemessen: Lampe gegen
+hellen Rand 3,5:1 (grün) / 5,6:1 (rot), gegen Orange 1,4:1 / 2,2:1 (Grün und Orange trennt vor allem der Farbton – darum der weiße
+Rand). Nur Schreib- und Folienprogramm (dort gibt es den PDF-Import), nicht in der Tabelle.
+`lib/onlyoffice/ocr-knopf.ts` (gesetzt wie Farbknopf/Mikrofon vorn in die rechte Knopfgruppe), gemerkt `fb-ocr`.
+**Handy (unter 760 px, Klaus' Wahl A):** der Knopf steht in der zweiten Zeile rechts neben „Mehr“ (Werkzeuge und „Mehr“ rücken
+52 px nach links, 12 px Abstand zum Rand), die Reiter oben bleiben wie ohne Knopf (in der Kopfleiste hätte er „Startseite“ abgeschnitten: 141 → 71 px);
+beim Drehen wechselt er den Platz (`ocrKnopfPlatzieren`).
+
+- **Vorbild „Ordnung auf Japanisch“** (PDF mit eingebauter Textschicht): gescannte Seiten sollen danach genauso wirken. Darum geht
+  das Ergebnis der Erkennung als „Stücke“ in **denselben Weg** wie eine Textschicht (`pdfLesen` in `lib/pdf-import/lesen.ts`): jede
+  Zeile ein Textrahmen an ihrer Stelle, die Schrift im Seitenbild übermalt, der Scan bleibt Hintergrund (erkannte Seite: keine
+  ausgeschnittenen Bilder, sonst läge der Scan über dem Text). Seite „ohne Text“ = unter 20 Zeichen Textschicht (wie die Scan-Suche).
+- **Erkennung:** nur „Genau“ – der Lesekern aus dem Klon (`workflow-pdf/assets/lesekern/seite-putzen.js` + `paddle-leser.js`, per
+  `<script>` geladen, Klon byte-gleich), putzen → PaddleOCR → Kästen zurückgerechnet (`lib/pdf-import/ocr.ts`). Gemessen am
+  Lesekern: Oberkante des Zeilenkastens = Grundlinie − 0,8 Größen (= `oben`), Höhe hängt an Unterlängen → Größe aus Höhe UND
+  Breite (≤ 1,1 × Höhe, nicht breiter als die Zeile im Scan). Wortkästen sind am Rand zu knapp → **ein Stück je Zeile**, nur eine
+  große Lücke (Spalte) trennt. Scheitert die Erkennung, bleibt die Seite Bild, Meldung „Texterkennung ging nicht …“.
+- **An:** beim Import (Datei öffnen PDF, „PDF importieren“ Fließtext/seitengetreu, Folien) werden Scan-Seiten gelesen; statt des
+  Kastens eine **schmale Zeile** „Seite 2 von 4 wird gelesen …“ mit wackelnden Punkten (`fortschrittsZeile`). **Aus:** nichts wird
+  gelesen. **Nachträglich:** Einschalten, während ein importiertes Dokument mit ungelesenen Scan-Seiten offen ist → das gemerkte
+  Original (IndexedDB `FamilienbueroOCR1`, nur das letzte; Name = Datei im Editor) wird mit Erkennung neu gebaut und im selben Editor
+  geöffnet, Zeile unter der Kopfleiste; seit dem Import geändert → eine Rückfrage. Original-PDF unverändert.
+- ⚠ Gefunden: PDF.js übergibt die Bytes an seinen Worker – danach ist das `Uint8Array` leer; das Original darum vorher als Blob kopieren.
+- Proben: `test/unit/ocr.test.ts` 11, `ocr-knopf.test.ts` 5; Browser `test/probe/ocr-probe.mjs` 34 (echter Lesekern, erfundener
+  4-seitiger Scan: vorher kein Text, nachher 4/4 Seiten mit Text; **Gegenprobe Knopf aus → nichts gelesen**; nachträglich per Knopf
+  4/4; 1280 und 360 px; Folien ja, Tabelle nein). Diagnose für Proben: `sessionStorage fb-ocr-lauf`. Nicht am Gerät, nicht an echten Scans.
 
 ## Workflow PDF 1.2.2 im Klon (10.12.2026, Fassung 0.1.12)
 

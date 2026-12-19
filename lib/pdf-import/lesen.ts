@@ -1,3 +1,5 @@
+import type { OcrErgebnis } from './ocr';
+import { seiteOhneText, stueckeAusOcr } from './ocr';
 import {
   bildKaesten,
   kastenFarben,
@@ -14,6 +16,53 @@ export interface LeseWahl {
   bilder?: boolean;
   /** Fortschritt: Seite `n` von `von`. */
   fortschritt?: (n: number, von: number) => void;
+  /**
+   * Familienbüro Pro: Seiten ohne Textschicht (Scans) mit der Texterkennung lesen. Das Ergebnis geht als Stücke in
+   * denselben Weg wie eine eingebaute Textschicht; der Scan bleibt als Seitenbild dahinter (die Schrift übermalt).
+   */
+  ocr?: {
+    erkennen: (leinwand: HTMLCanvasElement) => Promise<OcrErgebnis>;
+    /** Seite `n` von `von` wird gerade erkannt. */
+    fortschritt?: (n: number, von: number) => void;
+  };
+}
+
+/** Eine Seite für die Texterkennung zeichnen (ohne seitengetreuen Import gibt es sonst keine Leinwand). */
+async function seiteZeichnen(
+  seite: {
+    getViewport: (o: { scale: number }) => { width: number; height: number };
+    render: (o: object) => { promise: Promise<unknown> };
+  },
+  massstab: number,
+): Promise<HTMLCanvasElement> {
+  const gross = seite.getViewport({ scale: massstab });
+  const leinwand = document.createElement('canvas');
+  leinwand.width = Math.ceil(gross.width);
+  leinwand.height = Math.ceil(gross.height);
+  const flaeche = leinwand.getContext('2d', { willReadFrequently: true });
+  if (flaeche) {
+    flaeche.fillStyle = '#fff';
+    flaeche.fillRect(0, 0, leinwand.width, leinwand.height);
+    await seite.render({ canvas: leinwand, canvasContext: flaeche, viewport: gross }).promise;
+  }
+  return leinwand;
+}
+
+/** Erkennen und als Stücke anhängen; scheitert die Erkennung, bleibt die Seite ein Bild. */
+async function erkennenDazu(
+  wahl: NonNullable<LeseWahl['ocr']>,
+  leinwand: HTMLCanvasElement,
+  massstab: number,
+  stuecke: Stueck[],
+): Promise<boolean> {
+  try {
+    const neu = stueckeAusOcr(await wahl.erkennen(leinwand), massstab);
+    stuecke.push(...neu);
+    return true;
+  } catch (fehler) {
+    console.warn('Texterkennung', fehler);
+    return false;
+  }
 }
 
 /** Ein Stück mit seinem Kasten im Seitenbild. */
@@ -142,6 +191,10 @@ export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<
         stuecke.push(stueck);
         schriften.set(stueck, teil.fontName);
       }
+      const ohneText = seiteOhneText(stuecke);
+      const ocr = ohneText ? wahl.ocr : undefined;
+      let erkannt = false;
+      if (ocr) ocr.fortschritt?.(n, pdf.numPages);
       let bild: Uint8Array<ArrayBuffer> | undefined;
       let bilder: Bild[] | undefined;
       if (wahl.bilder === true) {
@@ -156,6 +209,8 @@ export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<
           flaeche.fillStyle = '#fff';
           flaeche.fillRect(0, 0, leinwand.width, leinwand.height);
           await seite.render({ canvas: leinwand, canvasContext: flaeche, viewport: gross }).promise;
+          // Scan: auf der frisch gezeichneten Seite lesen, bevor etwas übermalt wird.
+          if (ocr) erkannt = await erkennenDazu(ocr, leinwand, massstab, stuecke);
           // Nach dem Zeichnen kennt die Seite ihre Schriften beim Namen: Schnitt und Art.
           for (const [stueck, name] of schriften) {
             try {
@@ -180,17 +235,32 @@ export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<
             },
             { breite: blick.width, hoehe: blick.height },
           );
-          bilder = await bilderHolen(leinwand, kaesten, massstab);
+          // Eine erkannte Scan-Seite ist als Ganzes ein Bild: es bleibt Hintergrund (sonst läge der Scan als
+          // bewegliches Bild über dem erkannten Text), nur die Schrift darin wird übermalt.
+          bilder = erkannt ? [] : await bilderHolen(leinwand, kaesten, massstab);
           for (const k of bilder) bildAusBild(flaeche, k, massstab);
           textAusBild(flaeche, stuecke, massstab);
           bild = await alsJpeg(leinwand);
         }
         leinwand.width = 0;
         leinwand.height = 0;
+      } else if (ocr) {
+        // Fließtext: keine Seitenbilder, nur für die Erkennung zeichnen (rund 144 dpi).
+        const leinwand = await seiteZeichnen(seite as never, 2);
+        erkannt = await erkennenDazu(ocr, leinwand, 2, stuecke);
+        leinwand.width = 0;
+        leinwand.height = 0;
       }
       const zeilen = zeilenAus(stuecke);
       if (wahl.bilder === true) weitenSetzen(zeilen);
-      seiten.push({ breite: blick.width, hoehe: blick.height, zeilen, bild, bilder });
+      seiten.push({
+        breite: blick.width,
+        hoehe: blick.height,
+        zeilen,
+        bild,
+        bilder,
+        ...(ohneText ? { ohneText: true, erkannt } : {}),
+      });
       seite.cleanup();
     }
     return seiten;

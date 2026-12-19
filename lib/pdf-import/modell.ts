@@ -66,6 +66,12 @@ export interface Seite {
   bild?: Uint8Array<ArrayBuffer>;
   /** Die Bilder der Seite als eigene Objekte (seitengetreuer Import). */
   bilder?: Bild[];
+  /**
+   * Familienbüro Pro (Texterkennung, Klaus 18.12.2026): die Seite hatte keine Textschicht (Scan). `erkannt` = ihr Text
+   * kam aus der Texterkennung; sonst blieb sie ein Bild.
+   */
+  ohneText?: boolean;
+  erkannt?: boolean;
 }
 
 export interface Absatz {

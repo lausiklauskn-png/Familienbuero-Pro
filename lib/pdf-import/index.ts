@@ -3,6 +3,8 @@ import { isNativeShell } from '../offline-worker-control';
 import { FARBEN, farbeFuer, gemerkteFarbe } from '../onlyoffice/farbpalette';
 import { stashPendingFile } from '../pending-open';
 import type { ImportArt } from './docx';
+import * as ocr from './ocr';
+import { ocrAn, type Fortschritt } from './ocr';
 
 /**
  * Familienbüro Pro: „Datei → Öffnen“ und „Datei → PDF importieren“ im Editor
@@ -163,32 +165,87 @@ export function ladebalken(programm: 'documenteditor' | 'presentationeditor' = '
   };
 }
 
-/** Die PDF auf dem Gerät lesen und als Word-Datei bauen; `null`, wenn nichts Lesbares darin steht. */
-async function alsWord(datei: File, art: ImportArt): Promise<File | null> {
-  const [{ pdfLesen }, { docxAus }] = await Promise.all([import('./lesen'), import('./docx')]);
-  const balken = ladebalken();
+type Ziel = 'text' | 'folien';
+
+/** Was beim Bauen herauskam: die Datei und ob Scan-Seiten ohne Text blieben (Texterkennung aus oder gescheitert). */
+interface Gebaut {
+  datei: File | null;
+  /** Seiten ohne Textschicht, die nicht gelesen wurden. */
+  offen: number;
+  /** Seiten, bei denen die Texterkennung lief, aber scheiterte. */
+  gescheitert: number;
+}
+
+/**
+ * Die PDF auf dem Gerät lesen und als Word-Datei (`ziel: 'text'`) oder Folien bauen. Ist die Texterkennung an
+ * (Knopf „OCR“, Klaus 18.12.2026), werden Seiten ohne Textschicht gelesen; der Fortschritt steht dann in einer
+ * schmalen Zeile („Seite 2 von 4 wird gelesen“) statt im Kasten.
+ */
+async function bauen(datei: File, art: ImportArt, ziel: Ziel, mitOcr = ocrAn(), zeile?: Fortschritt): Promise<Gebaut> {
+  const [{ pdfLesen }, bau] = await Promise.all([
+    import('./lesen'),
+    ziel === 'folien' ? import('./pptx') : import('./docx'),
+  ]);
+  const balken = mitOcr
+    ? (zeile ?? ocr.fortschrittsZeile())
+    : ladebalken(ziel === 'folien' ? 'presentationeditor' : 'documenteditor');
   try {
-    const seiten = await pdfLesen(new Uint8Array(await datei.arrayBuffer()), {
-      bilder: art === 'seitengetreu',
+    const pdf = new Uint8Array(await datei.arrayBuffer());
+    // Vor dem Lesen kopieren: PDF.js übergibt die Bytes an seinen Worker, danach ist `pdf` leer.
+    const original = new Blob([pdf], { type: 'application/pdf' });
+    const seiten = await pdfLesen(pdf, {
+      bilder: ziel === 'folien' || art === 'seitengetreu',
       fortschritt: balken.zeigen,
+      ...(mitOcr ? { ocr: { erkennen: ocr.seiteErkennen } } : {}),
     });
-    if (!seiten.some((seite) => seite.zeilen.length > 0 || seite.bild)) return null;
-    return new File([docxAus(seiten, art)], datei.name.replace(/\.pdf$/i, '') + '.docx', { type: WORD });
+    const offen = seiten.filter((s) => s.ohneText && !s.erkannt).length;
+    // Für Proben (wie `__wfpdfScanText` im Klon): was gelesen wurde, übersteht das Neuladen des Editors.
+    try {
+      sessionStorage.setItem(
+        'fb-ocr-lauf',
+        JSON.stringify({
+          ocr: mitOcr,
+          seiten: seiten.length,
+          ohneText: seiten.filter((s) => s.ohneText).length,
+          erkannt: seiten.filter((s) => s.erkannt).length,
+          text: seiten
+            .map((s) => s.zeilen.map((z) => z.text).join('\n'))
+            .join('\n\f')
+            .slice(0, 2000),
+        }),
+      );
+    } catch {
+      // ohne Sitzungsspeicher keine Auskunft
+    }
+    const gescheitert = mitOcr ? offen : 0;
+    const name = datei.name.replace(/\.pdf$/i, '') + (ziel === 'folien' ? '.pptx' : '.docx');
+    // Das Original merken, solange Scan-Seiten ohne Text blieben: dann liest der Knopf sie nachträglich.
+    await ocr.quelleMerken(offen > 0 ? { name, pdf: original, pdfName: datei.name, art, ziel, offen } : null);
+    if (!seiten.some((seite) => seite.zeilen.length > 0 || seite.bild)) return { datei: null, offen, gescheitert };
+    const inhalt =
+      ziel === 'folien'
+        ? (bau as typeof import('./pptx')).pptxAus(seiten)
+        : (bau as typeof import('./docx')).docxAus(seiten, art);
+    return { datei: new File([inhalt], name, { type: ziel === 'folien' ? FOLIEN : WORD }), offen, gescheitert };
   } finally {
     balken.weg();
   }
 }
 
+const OCR_GESCHEITERT = 'Texterkennung ging nicht – Scan-Seiten bleiben ein Bild.';
+
 /**
  * Eine über „Datei öffnen“ gewählte PDF (Klaus 17.11.2026): sie geht im Schreibprogramm auf --
  * das Bild jeder Seite im Hintergrund, der Text als bearbeitbare Zeilen an seiner Stelle. Seiten
- * ohne Text (Scans, Titelbilder) bleiben ein Bild -- keine Texterkennung in Bildern (Klaus 17.11.). Nur bei deutscher Oberfläche; sonst und bei einem Fehler bleibt
- * es bei der Datei selbst.
+ * ohne Text (Scans) liest die Texterkennung, wenn der Knopf „OCR“ an ist (Klaus 18.12.2026; vorher blieben
+ * sie ein Bild). Nur bei deutscher Oberfläche; sonst und bei einem Fehler bleibt es bei der Datei selbst.
  */
 export async function pdfBearbeitbar(datei: File): Promise<File> {
   if (!deutsch() || !istPdf(datei)) return datei;
   try {
-    return (await alsWord(datei, 'seitengetreu')) ?? datei;
+    const gebaut = await bauen(datei, 'seitengetreu', 'text');
+    if (gebaut.gescheitert) melden(OCR_GESCHEITERT);
+    return gebaut.datei ?? datei;
   } catch {
     return datei;
   }
@@ -196,19 +253,30 @@ export async function pdfBearbeitbar(datei: File): Promise<File> {
 
 const FOLIEN = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
-/** Die PDF auf dem Gerät lesen und als Folien bauen: jede Seite eine Folie. */
-async function alsFolien(datei: File): Promise<File | null> {
-  const [{ pdfLesen }, { pptxAus }] = await Promise.all([import('./lesen'), import('./pptx')]);
-  const balken = ladebalken('presentationeditor');
+/**
+ * Knopf „OCR“ eingeschaltet, während ein importiertes Dokument offen ist (Klaus 18.12.2026: „reicht ein Druck auf den
+ * einen Knopf“): das gemerkte Original neu lesen, diesmal mit Texterkennung, und im selben Editor öffnen.
+ * `offenerName` = Name der Datei im Editor. Ergebnis: 'fertig' (öffnet gleich), 'nichts' (nichts zu lesen), 'fehler'.
+ */
+export async function nachtraeglichLesen(
+  offenerName: string,
+  zeile?: Fortschritt,
+): Promise<'fertig' | 'nichts' | 'fehler'> {
+  const q = await ocr.quelleHolen();
+  if (!q || q.offen <= 0 || q.name !== offenerName) return 'nichts';
   try {
-    const seiten = await pdfLesen(new Uint8Array(await datei.arrayBuffer()), {
-      bilder: true,
-      fortschritt: balken.zeigen,
-    });
-    if (!seiten.some((seite) => seite.zeilen.length > 0 || seite.bild)) return null;
-    return new File([pptxAus(seiten)], datei.name.replace(/\.pdf$/i, '') + '.pptx', { type: FOLIEN });
-  } finally {
-    balken.weg();
+    const pdf = new File([q.pdf], q.pdfName, { type: 'application/pdf' });
+    const gebaut = await bauen(pdf, q.art, q.ziel, true, zeile);
+    if (!gebaut.datei || gebaut.gescheitert) {
+      melden(OCR_GESCHEITERT);
+      return 'fehler';
+    }
+    if (await stashPendingFile(gebaut.datei)) zumEditor();
+    return 'fertig';
+  } catch (fehler) {
+    console.warn('Texterkennung nachträglich', fehler);
+    melden(OCR_GESCHEITERT);
+    return 'fehler';
   }
 }
 
@@ -219,15 +287,19 @@ export async function pdfImportieren(vorgabe?: File, ziel: 'text' | 'folien' = '
   const art = ziel === 'folien' ? 'seitengetreu' : await artWaehlen();
   if (!art) return;
   try {
-    const docx = ziel === 'folien' ? await alsFolien(datei) : await alsWord(datei, art);
+    const gebaut = await bauen(datei, art, ziel);
+    const docx = gebaut.datei;
     if (!docx) {
       melden(
         deutsch()
-          ? 'Diese PDF enthält keinen Text (Scan). Scannen: Kachel „PDF“.'
+          ? gebaut.gescheitert
+            ? OCR_GESCHEITERT
+            : 'Diese PDF enthält keinen Text (Scan). Oben „OCR“ einschalten, dann wird sie gelesen.'
           : 'This PDF has no text layer (scan).',
       );
       return;
     }
+    if (gebaut.gescheitert) melden(OCR_GESCHEITERT);
     // Schon fertig gebaut: der Editor soll die Word-Datei öffnen, nicht noch einmal umwandeln.
     if (await stashPendingFile(docx)) zumEditor();
   } catch {
