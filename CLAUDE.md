@@ -119,6 +119,11 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 
 ## Texterkennung „OCR“ im Schreib- und Folienprogramm (Klaus 18.12.2026, Fassung 0.1.13)
 
+**Veröffentlicht 19.12.2026** (Hauptsitzung HS5, Stand main `2e3eeeb` = #53): Web-App über Pages (Lauf 50417117937), Android `android-v0.1.13`
+(Lauf 50417116765, APK 253 943 338 B, SHA-256 `ea16a0b8…b232`, versionCode 113, Zertifikat `f3c5b518…ff0c`), Windows `windows-v0.1.13`
+(Lauf 50417119033, Setup 217 018 201 B, SHA-256 `719797a8…255a`). Beide Dateien ohne Anmeldung geladen, SHA-256 gleich der `.sha256`-Datei
+bzw. der Prüfsumme der Veröffentlichung – **nicht erneut ausgeben; nächste Fassung 0.1.14.** Abschluss: `docs/BRIEF_ABSCHLUSS_2026-12-19_OCR-KNOPF.md`.
+
 Klaus (über die Hauptsitzung, nach mehreren Vorschauen): **EIN runder Knopf mit Klaus' O-C-R-Zeichen** oben in der Kopfleiste
 (Ring links weiß/rechts orange, C orange, R weiß; Vorlage `docs/vorlagen/ocr-knopf-vorlage.png` vom Zweig `claude/ocr-knopf-bild`,
 als SVG nachgebaut, `OCR_ZEICHEN`), **kein Text**. Eine kleine Lampe unten rechts (Neon: heller Kern, weißer Rand, weicher Schein)
