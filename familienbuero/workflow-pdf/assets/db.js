@@ -47,7 +47,32 @@
   const vektorenWeg = id => tx('vektoren', 'readwrite', st => { st.delete(id); return st.delete(IDBKeyRange.bound(id + '#', id + '#\uffff')); });
   const abgeleitetWeg = id => tx('texte', 'readwrite', st => st.delete(id)).then(() => vektorenWeg(id));
 
+  /* Einen vorhandenen Datensatz ändern (1.2.5): lesen, fn(datensatz) setzt nur die eigenen Felder, schreiben — in EINER Transaktion.
+     Mit get und put einzeln ging verloren, was jemand anders dazwischen speicherte (Umbenennen, Feldwert). fn darf nicht warten;
+     gibt fn false zurück, wird nichts geschrieben. Ergebnis: der geschriebene Datensatz, sonst null. Fehlt der Datensatz
+     (inzwischen gelöscht), wird er nicht wieder angelegt. */
+  const aendern = (store, id, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction(store, 'readwrite'), st = t.objectStore(store);
+    let out = null, fehler = null;
+    const r = st.get(id);
+    r.onsuccess = () => {
+      const d = r.result; if (!d) return;
+      try { if (fn(d) === false) return; st.put(d); out = d; } catch (e) { fehler = e; t.abort(); }
+    };
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(fehler || t.error);
+    t.onabort = () => rej(fehler || t.error || new Error('Speichern abgebrochen'));
+  }));
+  /* Der Weg für die App: eine andere Ablage (Tresor der Pro-App ersetzt WFP.DB) kennt „aendern“ vielleicht nicht —
+     dann wie früher mit get und put. */
+  async function dbAendern(db, store, id, fn) {
+    if (typeof db.aendern === 'function') return db.aendern(store, id, fn);
+    const d = await db.get(store, id); if (!d || fn(d) === false) return null;
+    await db.put(store, d); return d;
+  }
+
   const DB = {
+    aendern,
     all: store => tx(store, 'readonly', st => st.getAll()),
     keys: store => tx(store, 'readonly', st => st.getAllKeys()),
     get: (store, id) => tx(store, 'readonly', st => st.get(id)),
@@ -68,4 +93,5 @@
   };
   window.WFP = window.WFP || {};
   window.WFP.DB = DB;
+  window.WFP.dbAendern = dbAendern;
 })();
