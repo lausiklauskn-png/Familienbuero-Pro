@@ -117,7 +117,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
-## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14 – nicht veröffentlicht)
+## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
 
 Klon nachgezogen auf Workflow-PDF main @ `82efe68` (PR #151, darin 1.2.3 #149): „Seite anhängen“ bleibt beim Dokument, das beim Start
 offen war (vorher überschrieb ein Wechsel das andere), und das Ergebnis der Prüfung beim Öffnen wird mit `DB.aendern(store, id, fn)` in
@@ -125,6 +125,14 @@ einer Transaktion geschrieben (vorher ging eine gleichzeitige Änderung verloren
 über eine feste Liste oder `structuredClone` weiterreicht, muss `aendern` anbieten.** Die Hülle hat keins (die Brücke benennt nur
 Datenbanken um, unverändert); Probe `test/unit/workflow-pdf.test.ts` mit Gegenprobe. Browser `test/probe/wfpdf-datenverlust-probe.mjs` 9
 (gebauter Stand; Gegenproben ohne Brücke, mit get/put, mit `app.js` aus 1.2.2 → B überschrieben) · `wfpdf-probe.mjs` 32. Am Gerät ungeprüft.
+
+**Veröffentlicht 21.12.2026** (Hauptsitzung HS5, Stand main `22d6523` = #55): Web-App über Pages (Lauf 50922457114), Android
+`android-v0.1.14` (Lauf 50922511249, APK 253 947 434 B, SHA-256 `b4cae1bd…61f7`, versionCode 114, Zertifikat `f3c5b518…ff0c`; im selben Lauf auch auf den
+Update-Server gelegt und von außen geprüft), Windows `windows-v0.1.14` (Lauf 50922515191, Setup 217 019 070 B, SHA-256
+`b91721dd…a996`). Größen und Prüfsummen gleich den Angaben an den Releases; ohne Anmeldung geprüft laut Hauptsitzung –
+**nicht erneut ausgeben; nächste Fassung 0.1.15.** Marktplätze: keine Fassung einzutragen – Marktplatz Spezial spiegelt die Releases
+selbst (family-project `server/spezial`), die Einträge in PWA Toolpoint und family-projekt.de tragen keine Nummer. Ob der Spiegel
+0.1.14 schon zeigt, ist nicht gemessen.
 
 ## Texterkennung „OCR“ im Schreib- und Folienprogramm (Klaus 18.12.2026, Fassung 0.1.13)
 
