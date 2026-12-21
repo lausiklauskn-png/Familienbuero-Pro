@@ -509,8 +509,12 @@
       s.onerror = function () { clearTimeout(uhr); nein(new Error("die Texterkennung kam nicht an")); };
       welt.document.head.appendChild(s);
     })).then(function (T) {
+      /* debug_file: Tesseract schreibt Diagnosesätze („Image too small to scale!!",
+         „Line cannot be recognized!!") sonst als console.error in die Konsole der
+         Seite — bei schmalen Streifen im Scan. Am Ergebnis ändert das nichts
+         (Befund aus Workflow-PDF-CI, 2026-12-10; die App dort setzt es ebenso). */
       return T.createWorker(OCR_SPRACHEN, 1, { workerPath: basis + "worker.min.js", corePath: basis, langPath: basis + "lang",
-        gzip: false, cacheMethod: "none" });
+        gzip: false, cacheMethod: "none" }, { debug_file: "/dev/null" });
     });
     tessVersprechen.catch(function () { tessVersprechen = null; });   // ein späterer Versuch darf neu holen
     return tessVersprechen;

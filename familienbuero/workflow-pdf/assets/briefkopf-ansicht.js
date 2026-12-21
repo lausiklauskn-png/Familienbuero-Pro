@@ -13,6 +13,18 @@
 
   function init(naehte) { N = naehte; }
 
+  /** Nur den Briefkopf ablegen (k = null: wegnehmen), nie den ganzen Datensatz aus dem Arbeitsspeicher: der kann älter sein als der
+      gespeicherte (Feldwert, Name im Editor geändert). Erst im Arbeitsspeicher, dann in der Datenbank. hand = darf Hand-Angaben ersetzen. */
+  async function merken(id, k, hand) {
+    const setze = x => { if (!hand && x.briefkopf && x.briefkopf.hand) return false; if (k) x.briefkopf = k; else delete x.briefkopf; };
+    const imSpeicher = () => { for (const x of [N.S.docs.find(y => y.id === id), N.S.doc]) if (x && x.id === id) setze(x); };
+    imSpeicher();
+    try { if (!await WFP.dbAendern(N.DB, 'docs', id, setze)) return false; } catch (_) { return false; }
+    imSpeicher();
+    if (N.S.doc && N.S.doc.id === id) editor(N.S.doc);
+    return true;
+  }
+
   /** Nach dem Seitentext: Briefkopf lesen und merken (nicht, wenn von Hand geändert). true = geändert. */
   async function setzen(id, seiten) {
     if (!N || !BK()) return false;
@@ -24,9 +36,7 @@
     const neu = Object.assign({}, k, { aus: 'seitentext' });
     if (d.briefkopf && JSON.stringify(Object.assign({}, d.briefkopf, { am: 0 })) === JSON.stringify(Object.assign({}, neu, { am: 0 }))) return false;
     neu.am = new Date().toISOString();
-    d.briefkopf = neu;
-    try { await N.DB.put('docs', d); } catch (_) { return false; }
-    return true;
+    return merken(id, neu);
   }
 
   /** Für die Sortierung: Dokumente ohne Briefkopf aus dem gemerkten Seitentext nachziehen (Texte sonst erst lesen). */
@@ -96,15 +106,15 @@
         betreff: mit(k.betreff, wert('betreff').trim()), thema: mit(k.thema, wert('thema')), nummern,
         wichtigkeit: Object.assign({}, k.wichtigkeit || {}, { stufe: +wert('wichtigkeit') || 0 }),
       });
-      try { await N.DB.put('docs', d); } catch (_) {}
+      await merken(d.id, d.briefkopf, true);
       zu(); N.neu(); N.toast('Briefkopf gespeichert');
     };
     box.querySelector('[data-bk-neu]').onclick = async () => {
       // Hand-Angaben bewusst zurücknehmen und aus dem gemerkten Seitentext neu lesen
-      delete d.briefkopf; let r = null;
+      delete d.briefkopf; await merken(d.id, null, true); let r = null;
       try { r = await N.DB.get('texte', d.id); } catch (_) {}
-      if (r && r.seiten) await setzen(d.id, r.seiten); else { try { await N.DB.put('docs', d); } catch (_) {} if (N.texteNachholen) N.texteNachholen(); }
-      zu(); N.neu(); aendern(d);
+      if (r && r.seiten) await setzen(d.id, r.seiten); else if (N.texteNachholen) N.texteNachholen();
+      zu(); N.neu(); aendern([N.S.doc, ...N.S.docs].find(x => x && x.id === d.id) || d);
     };
     });
   }

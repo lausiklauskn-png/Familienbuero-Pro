@@ -110,4 +110,16 @@ describe('Workflow PDF als eigener Teil', () => {
     expect(tabelle).not.toBeNull();
     for (const name of namen) expect(tabelle![1], name).toContain(name + ':');
   });
+
+  it('die Hülle ersetzt oder umhüllt die Ablage des Klons nicht (sonst müsste sie „DB.aendern“ anbieten)', () => {
+    // Workflow PDF 1.2.5: DB.aendern(store, id, fn) nimmt eine Funktion. Ein Tor, das DB-Methoden über eine feste
+    // Liste oder structuredClone weiterreicht, ließe sie fallen. Die Brücke benennt nur die Datenbanken um.
+    const ersetzt = /WFP\.DB\b|WFP\s*\[\s*['"]DB['"]\s*\]|structuredClone/;
+    for (const datei of ['familienbuero/wfpdf/fb-wfpdf-bruecke.js', 'bin/wfpdf-nachziehen.mjs']) {
+      expect(lies(datei), datei).not.toMatch(ersetzt);
+    }
+    // Gegenprobe: so ein Tor würde gefunden.
+    expect('const o = WFP.DB; WFP.DB = { get: (...a) => o.get(...structuredClone(a)) };').toMatch(ersetzt);
+    expect(lies('familienbuero/workflow-pdf/assets/db.js')).toMatch(/const DB = \{\s*aendern,/);
+  });
 });

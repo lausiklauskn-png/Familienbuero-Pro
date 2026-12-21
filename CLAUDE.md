@@ -117,6 +117,15 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14 – nicht veröffentlicht)
+
+Klon nachgezogen auf Workflow-PDF main @ `82efe68` (PR #151, darin 1.2.3 #149): „Seite anhängen“ bleibt beim Dokument, das beim Start
+offen war (vorher überschrieb ein Wechsel das andere), und das Ergebnis der Prüfung beim Öffnen wird mit `DB.aendern(store, id, fn)` in
+einer Transaktion geschrieben (vorher ging eine gleichzeitige Änderung verloren). `aendern` nimmt eine Funktion: **ein Tor, das DB-Methoden
+über eine feste Liste oder `structuredClone` weiterreicht, muss `aendern` anbieten.** Die Hülle hat keins (die Brücke benennt nur
+Datenbanken um, unverändert); Probe `test/unit/workflow-pdf.test.ts` mit Gegenprobe. Browser `test/probe/wfpdf-datenverlust-probe.mjs` 9
+(gebauter Stand; Gegenproben ohne Brücke, mit get/put, mit `app.js` aus 1.2.2 → B überschrieben) · `wfpdf-probe.mjs` 32. Am Gerät ungeprüft.
+
 ## Texterkennung „OCR“ im Schreib- und Folienprogramm (Klaus 18.12.2026, Fassung 0.1.13)
 
 **Veröffentlicht 19.12.2026** (Hauptsitzung HS5, Stand main `2e3eeeb` = #53): Web-App über Pages (Lauf 50417117937), Android `android-v0.1.13`

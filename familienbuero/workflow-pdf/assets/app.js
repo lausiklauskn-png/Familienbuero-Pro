@@ -1141,13 +1141,13 @@
       PRUEF.stand.delete(id);
       // „■ Abbrechen“: der Prüfkern hält vor der nächsten Seite an; das halbe Ergebnis wird verworfen, das Dokument bleibt „noch nicht geprüft“
       if (PRUEF.verwerfen.has(id) || r.abgebrochen) { PRUEF.verwerfen.delete(id); PRUEF.laufend.delete(id); markeErneuern(id); return; }
-      const d = await DB.get('docs', id);
-      if (!d) { PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
-      d.pruefung = r; await DB.put('docs', d);
+      // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand.
+      // VOR dem Schreiben, sonst überschriebe ein gleichzeitiges Speichern den Befund; danach noch einmal, falls die Liste neu geladen wurde.
+      const merken = () => { const e = S.docs.find(x => x.id === id); if (e) e.pruefung = r; if (S.doc && S.doc.id === id) S.doc.pruefung = r; };
+      merken();
+      if (!await WFP.dbAendern(DB, 'docs', id, d => { d.pruefung = r; })) { PRUEF.laufend.delete(id); PRUEF.fertig++; return; }   // inzwischen gelöscht
       if (originalWeg) await DB.del('files', id + ORIGINAL);   // geprüft — das Originalfoto wird nicht mehr gebraucht
-      // Dasselbe Objekt behalten, nur die Angabe setzen: andere Stellen (Suche, Einordnen) halten es in der Hand
-      const e = S.docs.find(x => x.id === id); if (e) e.pruefung = r;
-      if (S.doc && S.doc.id === id) S.doc.pruefung = r;  // sonst überschriebe das nächste Speichern den Befund
+      merken();
       // Erst JETZT als fertig austragen: vorher stand ein „fertig" da, während der Befund noch fehlte
       // (die Probe las unter Last null — gemessen in der vollen npm-test-Kette, 2026-10-01).
       PRUEF.laufend.delete(id); PRUEF.fertig++;
@@ -1487,6 +1487,7 @@
      „Seite fotografieren" beim Anhängen. */
   function scanStarten(ziel, start) {
     const titel = ziel === 'uebersetzung' ? 'Brief fotografieren' : ziel === 'anhang' ? 'Seiten fotografieren und anhängen' : 'Scannen';
+    const fuer = ziel === 'anhang' && S.doc ? S.doc.id : null;   // an DIESES Dokument wird angehängt, auch wenn inzwischen ein anderes offen ist
     const fertigText = ziel === 'uebersetzung' ? 'Weiter zum Übersetzen' : ziel === 'anhang' ? 'Seiten anhängen' : 'PDF erstellen';
     /* Aus der Bibliothek gescannt: jedes fertige PDF landet hier, auch beim Herunterladen und
        Teilen (Klaus 2026-09-27). Wer danach noch einmal ablegt, ersetzt DASSELBE Dokument. */
@@ -1497,11 +1498,19 @@
       const doc = await neuesDok(info.name, bytes, 'foto', folderId);
       await ladeBibliothek(); return doc.id;
     };
+    // Gescanntes darf nie verloren gehen: lässt es sich nicht mehr anhängen, wird es ein eigenes Dokument im Ordner von „fuer“
+    const eigenes = (bytes, info) => async grund => {
+      const a = await DB.get('docs', fuer), ordner = a && S.ordner.some(o => o.id === a.folderId) ? a.folderId : null;
+      await neuesDok(info.name || 'Scan', bytes, 'foto', ordner); await ladeBibliothek();
+      toast(grund === 'fehler' ? '⚠️ Das Anhängen ging nicht. Der Scan liegt als eigenes Dokument in der Bibliothek.'
+        : grund === 'zu' ? 'Das Dokument ist nicht mehr offen. Der Scan liegt als eigenes Dokument in der Bibliothek.'
+        : 'Es ist inzwischen ein anderes Dokument offen. Der Scan liegt als eigenes Dokument in der Bibliothek.');
+    };
     return WFP.Scanner.oeffnen({ titel, fertigText, start, toast, dialog, frage, fortschritt, laden,
       ablegen: ziel === 'uebersetzung' || ziel === 'anhang' ? null : ablegen,
       fertig: async (bytes, info) => {
         if (ziel === 'uebersetzung') { await ueFotoAblegen(bytes); return; }
-        if (ziel === 'anhang' && S.doc) { await seitenAnhaengen([bytes]); return; }
+        if (ziel === 'anhang' && S.doc) { await seitenAnhaengen([bytes], fuer, eigenes(bytes, info)); return; }
         const id = await ablegen(bytes, info);
         hops(); oeffneDok(id);
       } });
@@ -1516,10 +1525,13 @@
     S.funde = []; S.fundIdx = -1;
     // Aus der Bibliothek-Suche geöffnet: dieselben Wörter stehen im Suchfeld des Dokuments
     $('edSuche').value = fund ? String(S.suche || '') : ''; zeichneSuchZahl();
+    if (_st) await speichernJetzt();              // was eben getippt wurde, gehört noch zum bisherigen Dokument
+    if (_anhangSchreibt) await _anhangSchreibt;   // nie zwischen Datei und Seitenzahl eines Anhangs lesen
     const d = await DB.get('docs', id); const b = await DB.getFile(id);
     if (nr !== _oeffnenNr) return;
     if (!d || !b) { toast('⚠️ Dokument nicht gefunden'); return; }
     if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
+    if (_st) speichernJetzt();   // in der Zwischenzeit weitergetippt: noch unter dem bisherigen Dokument sichern
     S.doc = d; S.bytes = b; S.sel = null; S.platzieren = null; S.zoom = 1;
     S.modus = d.fields.length && !offeneVorschlaege(d) ? 'ausfuellen' : 'bearbeiten';
     let pdf;
@@ -1586,7 +1598,7 @@
     const n = (d.pages || []).length;
     if (n <= AUTO_PRUEF_MAX) { _ocrKette = _ocrKette.then(async () => { if (pruefbar(akt())) { await pruefungNachholen([d.id]); await PRUEF.kette; } }).catch(() => {}); return; }
     if (d.pruefGefragt) return;
-    d.pruefGefragt = jetzt(); try { const dd = await DB.get('docs', d.id); if (dd) { dd.pruefGefragt = d.pruefGefragt; await DB.put('docs', dd); } } catch (_) {}
+    d.pruefGefragt = jetzt(); try { await WFP.dbAendern(DB, 'docs', d.id, x => { x.pruefGefragt = d.pruefGefragt; }); } catch (_) {}
     if (S.doc && S.doc.id === d.id) S.doc.pruefGefragt = d.pruefGefragt;
     const e = S.docs.find(x => x.id === d.id); if (e) e.pruefGefragt = d.pruefGefragt;
     const ja = await frage('Großes Dokument – jetzt prüfen?', `<p data-pruef-frage>„${nm(d.name)}“ hat ${n} Seiten. Die Prüfung auf versteckte Anweisungen läuft im Hintergrund; du kannst weiterarbeiten und sie jederzeit abbrechen. „Später“: der Knopf „jetzt prüfen“ bleibt am Dokument.</p>`, 'Ja', 'Später');
@@ -2176,40 +2188,76 @@
   }
 
   /* ---------- Seite anhängen ---------- */
+  /* Angehängt wird an das Dokument, das beim Start offen war (1.2.5). Vorher rechnete das Anhängen mit den Bytes von A und
+     schrieb nach mehreren Wartestellen unter S.doc.id — wer inzwischen B geöffnet hatte, fand danach A unter B, B war verloren.
+     Jetzt: Kennung am Anfang festhalten, unmittelbar vor dem Schreiben prüfen; ein Anhang nach dem anderen. */
+  let _anhangFuer = null, _anhangKette = Promise.resolve(), _anhangSchreibt = null;
+  const anhangHier = id => !!(S.doc && S.doc.id === id);
   function seiteDialog() {
     dialog(`<h2>＋ Seite anhängen</h2><p class="hinweis">Die neuen Seiten kommen hinter Seite ${S.doc.pages.length}. Vorhandene Felder bleiben, wo sie sind.</p>
       <button class="wahl" data-d><b>📄 PDF oder Bild wählen</b><span>eine oder mehrere Dateien</span></button>
       <button class="wahl" data-k><b>📷 Seite fotografieren</b></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
-      d.querySelector('[data-d]').onclick = () => { zu(); $('inAnhang').click(); };
+      d.querySelector('[data-d]').onclick = () => { zu(); _anhangFuer = S.doc.id; $('inAnhang').click(); };
       d.querySelector('[data-k]').onclick = () => { zu(); scanStarten('anhang', 'kamera'); };
     });
   }
-  async function dateienAnhaengen(files) {
+  async function dateienAnhaengen(files, id) {
+    id = id || (S.doc && S.doc.id); if (!id) return;
     const teile = [];
     for (const f of Array.from(files || [])) {
       try { if (istPdf(f)) teile.push(new Uint8Array(await f.arrayBuffer())); else if (istBild(f)) teile.push(await EX.bilderZuPdf([await bildNormalisieren(f)])); }
       catch (e) { toast('⚠️ ' + f.name + ': ' + (e.message || e)); }
     }
-    if (teile.length) await seitenAnhaengen(teile);
+    if (teile.length) await seitenAnhaengen(teile, id);
   }
-  async function seitenAnhaengen(teile) {
+  /* sonst(grund): was geschieht, wenn nichts angehängt werden kann ('anderes' Dokument offen, 'zu', 'fehler') — ohne: nur melden */
+  function seitenAnhaengen(teile, id, sonst) {
+    const lauf = _anhangKette.then(() => anhangLauf(teile, id, sonst));
+    _anhangKette = lauf.catch(() => {});
+    return lauf;
+  }
+  async function anhangLauf(teile, id, sonst) {
+    let geschrieben = false;
+    const abgebrochen = () => sonst ? sonst(S.doc ? 'anderes' : 'zu') : toast(S.doc ? 'Anhängen abgebrochen: Es ist inzwischen ein anderes Dokument offen.' : 'Anhängen abgebrochen: Das Dokument ist nicht mehr offen.');
     try {
       const { PDFDocument } = PDFLib;
-      const basis = await PDFDocument.load(S.bytes, { ignoreEncryption: true });
-      for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
-      const neu = await basis.save();
-      const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
-      const info = await seitenInfo(pdf);
-      const alt = S.doc.pages.length;
-      S.doc.pages = S.doc.pages.map((p, i) => Object.assign({}, info[i], { text: p.text })).concat(info.slice(alt));
-      await DB.putFile(S.doc.id, neu); S.bytes = neu;
-      if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
-      S.pdf = pdf; await speichernJetzt(); zeichneSeiten();
-      toast('＋ ' + (info.length - alt) + ' Seite(n) angehängt');
-      setTimeout(() => { const el = document.querySelector(`.seite[data-i="${alt}"]`); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
-    } catch (e) { toast('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e)); }
+      for (;;) {
+        if (!anhangHier(id)) return await abgebrochen();
+        const bytes = S.bytes;
+        const basis = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        for (const t of teile) { const q = await PDFDocument.load(t, { ignoreEncryption: true }); const kopien = await basis.copyPages(q, q.getPageIndices()); kopien.forEach(p => basis.addPage(p)); }
+        const neu = await basis.save();
+        const pdf = await pdfjsLib.getDocument({ data: neu.slice(0) }).promise;
+        const info = await seitenInfo(pdf);
+        // Ab hier bis zum Schreiben kein await mehr
+        if (!anhangHier(id)) { pdf.destroy(); return await abgebrochen(); }
+        if (S.bytes !== bytes) { pdf.destroy(); continue; }   // die Datei hat sich inzwischen geändert: auf dem neuen Stand noch einmal rechnen
+        const alt = S.doc.pages.length;
+        const mitNeuen = seiten => seiten.map((p, i) => Object.assign({}, info[i], { text: p.text })).concat(info.slice(alt));
+        const schreiben = (async () => {
+          await DB.putFile(id, neu); geschrieben = true;
+          if (anhangHier(id)) {
+            S.doc.pages = mitNeuen(S.doc.pages); S.bytes = neu;
+            if (S.pdf) { try { S.pdf.destroy(); } catch (_) {} }
+            S.pdf = pdf; await speichernJetzt();
+          } else {   // während des Schreibens gewechselt: die Seitenzahl gehört trotzdem zur Datei
+            pdf.destroy(); await WFP.dbAendern(DB, 'docs', id, d => { d.pages = mitNeuen(d.pages); });
+          }
+        })();
+        _anhangSchreibt = schreiben.catch(() => {});
+        try { await schreiben; } finally { _anhangSchreibt = null; }
+        toast('＋ ' + (info.length - alt) + ' Seite(n) angehängt');
+        if (!anhangHier(id)) return;
+        zeichneSeiten();
+        setTimeout(() => { const el = document.querySelector(`.seite[data-i="${alt}"]`); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
+        return;
+      }
+    } catch (e) {
+      if (sonst && !geschrieben) { console.error(e); try { await sonst('fehler'); return; } catch (_) {} }
+      toast('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e));
+    }
   }
 
   /* ---------- Zuschneiden (Klaus 2026-10-06) ----------
@@ -3575,7 +3623,7 @@
     $('inDatei').onchange = e => { importDateien(e.target.files); e.target.value = ''; };
     $('inOrdner').onchange = e => { const fs = Array.from(e.target.files || []); const n = fs[0] && fs[0].webkitRelativePath ? fs[0].webkitRelativePath.split('/')[0] : null; importDateien(fs, n); e.target.value = ''; };
     $('btnScan').onclick = () => scanStarten('neu');
-    $('inAnhang').onchange = e => { dateienAnhaengen(e.target.files); e.target.value = ''; };
+    $('inAnhang').onchange = e => { dateienAnhaengen(e.target.files, _anhangFuer); _anhangFuer = null; e.target.value = ''; };
     $('btnUebersetzen').onclick = uebersetzenStart;
     $('inUeOrdner').onchange = e => { const fs = Array.from(e.target.files || []); const n = fs[0] && fs[0].webkitRelativePath ? fs[0].webkitRelativePath.split('/')[0] : null; ueEinlesen(fs, n); e.target.value = ''; };
     $('inUeDateien').onchange = e => { ueEinlesen(e.target.files, null); e.target.value = ''; };
