@@ -1,0 +1,6 @@
+{
+  "hinweis": "Byte-gleich aus Workflow PDF Pro (native/). Nie von Hand ändern: Datei aus dem genannten Stand von main neu kopieren, Commit und SHA-256 hier eintragen (Probe test/unit/copilot-dicht.test.ts).",
+  "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+  "commit": "290464954a099fe8495b397d5e3780554b2f47a7",
+  "dateien": { "pro-copilot-vorbereiten.mjs": "dfd06277a57ceef25d19a970ccf2d1954ef46d577bed9786c869e663d685fbb0" }
+}

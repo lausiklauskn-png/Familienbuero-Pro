@@ -358,9 +358,13 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   lässt Text mit drei ⟦WORT-n⟧ oder der Kopfzeile ⟦PSEUDONYMISIERT…⟧ ganz unverdeckt. Darum geht **jeder** Text nur über `lib/copilot/tor-dicht.ts` an sie
   (fremde ⟦…⟧ → ‹…›, am Gerät zurück; hält sie ihn trotzdem für „schon verdeckt“, geht nichts hinaus) – `claudeTor` nie direkt anschließen. Dazu: Namen aus
   dem offenen Dokument gelten auch für Frage, Dokumentname und Meldungen (`namenImDokument`, nur am Gerät gerechnet); Ablehnungen, „kommt nicht vor“ und
-  Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu. Offen (gehört in die Maske der Familienakte):
-  Versichertennummer mit Leerzeichen, Kartennummer, Straßen wie „Am Alten Markt 7“ bleiben lesbar. Ein Name ohne Anrede, den auch das Dokument nicht als
-  Namen verrät, bleibt lesbar. Proben `copilot-dicht.test.ts` 12 (am alten Stand 8 rot), `copilot-bau-probe.mjs` 23 (alter Bau: 2 rot).
+  Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu.
+  **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
+  Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
+  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben. Verrät der alte Verlauf etwas, das jetzt
+  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
+  wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
+  Proben `copilot-dicht.test.ts` 20 (die sechs neuen Arten am Stand davor rot), `copilot-bau-probe.mjs` 23.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
   steht auf eigener Zeile (`teileText`), eine Fundstelle beginnt an der Zeile (`ausschnittGrenzen`). Sonst verliert die Regel für die
   Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.
