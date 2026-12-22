@@ -196,7 +196,7 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
 
 - **Klon auf Workflow PDF 1.2.13** @ `93a91f8`. Der Kern lädt `pro-pdf-rein.js` jetzt selbst (doppelt geladen ist gewollt, die neuere Fassung gilt). Vor dem Weitergeben
   warnt je Weg genau einer, Kern oder Baustein (`pdf-rein-probe.mjs` 91, mit Gegenprobe). Bei „ausfüllbar“ aus einer unterschriebenen PDF fragt es unnötig, bis WPP 1.0.33.
-- `richter-sperre.js` wird nicht übernommen: „Mit KI erkennen“ bleibt (Entscheidung HS5, Probe `workflow-pdf.test.ts`).
+- `richter-sperre.js` gehört zum Kern und sperrt nur den KI-Richter im Mycel-Fenster (Modul 04). „Mit KI erkennen“ bleibt. Probe `workflow-pdf.test.ts`.
 - **Telefonnummern ohne „Tel.“** (`lib/copilot/telefon.ts`): mit Klammern, „ / “, am Stück, auch hinter einer Zahl („Lindenweg 12 (04321) …“) oder „Fon.“. Angaben über 300 Zeichen
   werden zerlegt (`LANGE_ANGABE` in `tor-dicht.ts`), kurze Teile („Bo“, „A7“) bleiben dabei. Scheitert die Maske
   trotzdem, geht nichts hinaus, und es erscheint nur ein fester Satz (`stumm`, `fehlerSatz` in `bruecke.ts`). Probe `copilot-telefon.test.ts` 8.
