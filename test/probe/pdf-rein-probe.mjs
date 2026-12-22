@@ -346,6 +346,10 @@ async function weitere(ohneBaustein) {
     window.__reinAlt = {};
     const roh = async () => (await DB.get('files', alt)).bytes;
     r.altVorher = await seitenObjekte(await roh());
+    // Die Sicherung liest über denselben Weg: sie ist hier der ERSTE Leser der betroffenen Datei
+    const gesichert = await window.WFP.Sicherung.inhaltBauen(DB);
+    const teil = gesichert.dateien.find((x) => x.id === alt);
+    r.altSicherung = await seitenObjekte(Uint8Array.from(atob(teil.b64), (z) => z.charCodeAt(0)));
     r.altGelesen = await seitenObjekte(await DB.getFile(alt));
     await new Promise((g) => setTimeout(g, 800));
     r.altAblage = await seitenObjekte(await roh());
@@ -394,6 +398,7 @@ async function weitere(ohneBaustein) {
   if (ohneBaustein) {
     soll(['vorlage', 'fest', 'ausfuellbar'].some(wert), `${vor}alter Feldwert steht noch in der Ausgabe`);
     soll(e.notizVorher && e.notizNachher, `${vor}ausradierte Notiz steht noch in der Datei`);
+    soll(e.altSicherung === 3, `${vor}Sicherung trägt den Rest weiter`);
     soll(
       e.altVorher === 3 && e.altGelesen === 3,
       `${vor}betroffene Datei bleibt betroffen (${e.altGelesen} Seitenobjekte)`,
@@ -405,6 +410,10 @@ async function weitere(ohneBaustein) {
       `schon betroffene Datei: beim Lesen und danach in der Ablage sauber (${e.altVorher} → ${e.altGelesen}/${e.altAblage})`,
     );
     for (const k of ['vorlage', 'fest', 'ausfuellbar']) soll(!wert(k), `alter Feldwert ist weg: Ausgabe „${k}“`);
+    soll(
+      e.altSicherung === 2,
+      `Sicherung nimmt den gereinigten Stand (${e.altVorher} → ${e.altSicherung} Seitenobjekte)`,
+    );
     soll(e.originalGleich, 'unverändertes Original bleibt Byte für Byte gleich');
     soll(e.trotzdem === 3 && e.warnung, 'Aufräumen scheitert: trotzdem gespeichert, mit Warnung');
   }

@@ -150,9 +150,11 @@ Baustein `pro-pdf-rein.js` (Workflow PDF Pro @ `562b166`, Fassung 2, byte-gleich
 es, wird gespeichert und gewarnt). Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte Werte eingelesener Formulare; `app.js`/`stapel.js` im Klon
 unverändert. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
 
-- ⚠ **Fassung 2 wird nicht veröffentlicht** (HS5 22.12.: kann bei toten Links die Vorlese-Struktur verlieren); 0.1.16 geht erst mit Fassung 3 hinaus.
-  Tausch: `bin/wpp-nachziehen.mjs`, dann `bin/wfpdf-nachziehen.mjs`, `GRENZEN` in der Probe leeren (gemeinsames Bild-Verzeichnis zweier Seiten).
-- Probe `test/probe/pdf-rein-probe.mjs` 42, dazu 6 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
+- ⚠ **Fassungen 1 bis 4 sind nicht freigegeben** (Abnahme HS-WPP 22.12.: Speichern verlor Schriften bei PDFs mit Syntaxfehler, Kürzen gemeinsamer
+  Ressourcen konnte sichtbare Bilder entfernen). 0.1.16 geht erst mit der von HS5 genannten Fassung (frühestens 5) hinaus; bis dahin nichts zusammenführen.
+  Tausch: `bin/wpp-nachziehen.mjs`, dann `bin/wfpdf-nachziehen.mjs`; bei `grund` (auch `gemeinsam`, `angehaengt`) muss ein kurzer Hinweis erscheinen.
+- Die Sicherung des PDF-Teils liest über `WFP.DB.getFile` und nimmt damit den gereinigten Stand (gemessen, auch als erster Leser).
+- Probe `test/probe/pdf-rein-probe.mjs` 44, dazu 6 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
