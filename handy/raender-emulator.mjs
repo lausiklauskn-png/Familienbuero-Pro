@@ -107,13 +107,18 @@ function lage(frei) {
   }
   return { leisten, web: web && ort(web), xml };
 }
-const SEITE = `(() => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.append(p); const s = getComputedStyle(p); const env = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].join(' '); p.remove(); return { env, b: innerWidth, h: innerHeight, cover: /cover/.test(document.querySelector('meta[name=viewport]')?.content || ''), pfad: location.pathname }; })()`;
+const SEITE = `(() => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.append(p); const s = getComputedStyle(p); const env = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].join(' '); p.remove(); return { env, b: innerWidth, h: innerHeight, dpr: devicePixelRatio, cover: /cover/.test(document.querySelector('meta[name=viewport]')?.content || ''), pfad: location.pathname }; })()`;
 const drueber = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.u, b.u) - Math.max(a.o, b.o) > 1;
 
 async function messen(name, { frei = false, quer = false, ohne = false } = {}) {
   sh('am', 'force-stop', APP);
   sh('settings', 'put', 'system', 'accelerometer_rotation', '0');
   sh('settings', 'put', 'system', 'user_rotation', quer ? '1' : '0');
+  const drehen = () => {
+    versuch(() => sh('cmd', 'window', 'user-rotation', 'lock', quer ? '1' : '0'));
+    versuch(() => sh('cmd', 'window', 'set-user-rotation', 'lock', quer ? '1' : '0'));
+  };
+  drehen();
   await warte(2500);
   console.log(
     sh('am', 'start', '-W', ...(frei ? ['--windowingMode', '5'] : []), '-n', `${APP}/.MainActivity`).replace(
@@ -121,6 +126,14 @@ async function messen(name, { frei = false, quer = false, ohne = false } = {}) {
       ' · ',
     ),
   );
+  await warte(1500);
+  drehen(); // die Startansicht des Handys steht fest hochkant; erst mit offener App dreht der Bildschirm sicher
+  if (frei) {
+    // Ein echtes freies Fenster: kleiner als der Bildschirm und von allen Rändern weg.
+    const nr = sh('dumpsys', 'activity', 'activities').match(new RegExp(`Task\\{[^\\n]*?#(\\d+)[^\\n]*${APP}`))?.[1];
+    console.log(`  Aufgabe ${nr}`, versuch(() => sh('am', 'task', 'resize', nr, '80', '300', '920', '1700')).trim());
+  }
+  await warte(2500);
   for (const [seite, pfad] of [
     ['Startseite', '/index.html'],
     ['PDF', '/workflow-pdf/index.html'],
@@ -160,6 +173,11 @@ async function messen(name, { frei = false, quer = false, ohne = false } = {}) {
     );
     soll(!unter.length, `${wo}: unter keiner Leiste ${unter.join(', ')}`);
     soll(s.env === '0px 0px 0px 0px' && !s.cover, `${wo}: Seite rückt nicht selbst ein (env ${s.env})`);
+    // Ragte die Seite über den Bildschirm hinaus, wäre sie höher als ihr sichtbarer Teil.
+    const ganz = Math.abs(s.h * s.dpr - (web.u - web.o)) + Math.abs(s.b * s.dpr - (web.r - web.l));
+    soll(ganz <= 8, `${wo}: ganz sichtbar (${ganz.toFixed(1)} px Abweichung)`);
+    if (!frei)
+      soll(quer === web.r - web.l > web.u - web.o, `${wo}: Bildschirm steht wirklich ${quer ? 'quer' : 'hochkant'}`);
     if (!frei && leisten.oben && leisten.tasten) {
       const luecke = quer
         ? Math.min(Math.abs(leisten.tasten.l - web.r), Math.abs(web.l - leisten.tasten.r))
