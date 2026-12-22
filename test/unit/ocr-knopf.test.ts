@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const nachtraeglichLesen = vi.fn(async (_name: string, _zeile?: unknown) => 'fertig' as const);
+const nachtraeglichLesen = vi.fn(async (_offen: OffenesDokument, _zeile?: unknown) => 'fertig' as const);
 vi.mock('../../lib/pdf-import', () => ({ nachtraeglichLesen }));
 let ungespeichert = false;
-vi.mock('../../lib/unsaved-guard', () => ({ hasUnsavedChanges: () => ungespeichert }));
+let bearbeitet = 0;
+vi.mock('../../lib/unsaved-guard', () => ({
+  hasUnsavedChanges: () => ungespeichert,
+  getLastEditAt: () => bearbeitet,
+}));
 const confirmDialog = vi.fn(async () => true);
 vi.mock('../../lib/confirm-dialog', () => ({ confirmDialog }));
-const quelle = { name: 'Brief.docx', offen: 2 };
-vi.mock('../../lib/pdf-import/ocr', async (original) => ({
-  ...(await original<typeof import('../../lib/pdf-import/ocr')>()),
-  quelleHolen: vi.fn(async () => quelle),
-}));
 let offen: string | undefined = 'Brief.docx';
 vi.mock('@ranuts/shared/store', () => ({ getDocmentObj: () => ({ fileName: offen }) }));
 
+import type { OffenesDokument } from '../../lib/pdf-import';
 import { OCR_SCHLUESSEL } from '../../lib/pdf-import/ocr';
 import { ocrKnopfEinrichten, ocrKnopfEinsetzen, ocrKnopfPlatzieren } from '../../lib/onlyoffice/ocr-knopf';
 
@@ -36,6 +36,7 @@ beforeEach(() => {
   nachtraeglichLesen.mockClear();
   confirmDialog.mockClear();
   ungespeichert = false;
+  bearbeitet = 0;
   offen = 'Brief.docx';
 });
 afterEach(() => localStorage.removeItem(OCR_SCHLUESSEL));
@@ -97,27 +98,31 @@ describe('Knopf „OCR“', () => {
     const knopf = doc.getElementById('fb-ocr-knopf') as HTMLButtonElement;
     knopf.click();
     await vi.waitFor(() => expect(nachtraeglichLesen).toHaveBeenCalledTimes(1));
-    expect(nachtraeglichLesen.mock.calls[0][0]).toBe('Brief.docx');
+    expect(nachtraeglichLesen.mock.calls[0][0]).toMatchObject({ name: 'Brief.docx', geaendert: false });
     await vi.waitFor(() => expect(knopf.hasAttribute('aria-busy')).toBe(false));
     knopf.click(); // aus
     await warten();
     expect(nachtraeglichLesen).toHaveBeenCalledTimes(1);
   });
 
-  it('fragt vor dem Neuöffnen, wenn seit dem Import geändert wurde; Abbrechen liest nicht', async () => {
-    localStorage.setItem(OCR_SCHLUESSEL, 'aus');
-    ungespeichert = true;
+  it('meldet Änderungen, auch schon gespeicherte, und reicht die Rückfrage mit dem Namen der PDF weiter', async () => {
+    for (const [offenGeblieben, zuletzt] of [
+      [true, 0],
+      [false, 1234],
+    ] as const) {
+      nachtraeglichLesen.mockClear();
+      ungespeichert = offenGeblieben;
+      bearbeitet = zuletzt;
+      localStorage.setItem(OCR_SCHLUESSEL, 'aus');
+      const doc = rahmen();
+      einrichten(doc);
+      (doc.getElementById('fb-ocr-knopf') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(nachtraeglichLesen).toHaveBeenCalledTimes(1));
+      expect(nachtraeglichLesen.mock.calls[0][0].geaendert).toBe(true);
+    }
     confirmDialog.mockResolvedValueOnce(false);
-    const doc = rahmen();
-    einrichten(doc);
-    const knopf = doc.getElementById('fb-ocr-knopf') as HTMLButtonElement;
-    knopf.click();
-    await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(knopf.hasAttribute('aria-busy')).toBe(false));
-    expect(nachtraeglichLesen).not.toHaveBeenCalled();
-    knopf.click(); // aus
-    knopf.click(); // an, diesmal Ja
-    await vi.waitFor(() => expect(nachtraeglichLesen).toHaveBeenCalledTimes(1));
+    expect(await nachtraeglichLesen.mock.calls[0][0].fragen('Brief.pdf')).toBe(false);
+    expect(JSON.stringify(confirmDialog.mock.calls)).toContain('Brief.pdf');
   });
 
   it('am Handy (unter 760 px) in der zweiten Zeile neben „Mehr“, breit wieder oben (Klaus: Wahl A)', () => {

@@ -219,14 +219,15 @@ async function bauen(datei: File, art: ImportArt, ziel: Ziel, mitOcr = ocrAn(), 
     }
     const gescheitert = mitOcr ? offen : 0;
     const name = datei.name.replace(/\.pdf$/i, '') + (ziel === 'folien' ? '.pptx' : '.docx');
-    // Das Original merken, solange Scan-Seiten ohne Text blieben: dann liest der Knopf sie nachträglich.
-    await ocr.quelleMerken(offen > 0 ? { name, pdf: original, pdfName: datei.name, art, ziel, offen } : null);
     if (!seiten.some((seite) => seite.zeilen.length > 0 || seite.bild)) return { datei: null, offen, gescheitert };
     const inhalt =
       ziel === 'folien'
         ? (bau as typeof import('./pptx')).pptxAus(seiten)
         : (bau as typeof import('./docx')).docxAus(seiten, art);
-    return { datei: new File([inhalt], name, { type: ziel === 'folien' ? FOLIEN : WORD }), offen, gescheitert };
+    const fertig = new File([inhalt], name, { type: ziel === 'folien' ? FOLIEN : WORD });
+    // Das Original merken, solange Scan-Seiten ohne Text blieben: dann liest der Knopf sie nachträglich.
+    if (offen > 0) await ocr.quelleMerken(fertig, { name, pdf: original, pdfName: datei.name, art, ziel, offen });
+    return { datei: fertig, offen, gescheitert };
   } finally {
     balken.weg();
   }
@@ -253,26 +254,108 @@ export async function pdfBearbeitbar(datei: File): Promise<File> {
 
 const FOLIEN = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
+/** Das offene Dokument, aus Sicht des Knopfs „OCR“. */
+export interface OffenesDokument {
+  name: string;
+  /** Die Datei, wie sie geöffnet wurde. */
+  datei?: File;
+  /** Seit dem Öffnen je geändert (auch wenn inzwischen gespeichert)? */
+  geaendert: boolean;
+  /** Der jetzige Stand aus dem Editor, mit allen Änderungen. */
+  jetzt: () => Promise<File>;
+  /** Rückfrage, bevor aus dem Original neu gebaut wird (Änderungen gingen verloren). */
+  fragen: (pdfName: string) => Promise<boolean>;
+}
+
+/** Neu öffnen; der erkannte Text steht noch in keiner Datei, das Dokument gilt darum als ungespeichert. */
+async function neuOeffnen(datei: File): Promise<boolean> {
+  if (!(await stashPendingFile(datei))) return false;
+  const { markDocumentSaved } = await import('../unsaved-guard');
+  markDocumentSaved(); // alles ist in der Übergabe: keine Warnung „Seite verlassen?“
+  try {
+    sessionStorage.setItem(UNGESPEICHERT, datei.name);
+  } catch {
+    // ohne Sitzungsspeicher fehlt nur die Warnung beim Schließen
+  }
+  zumEditor();
+  return true;
+}
+
+export const UNGESPEICHERT = 'fb-ocr-ungespeichert';
+
+/** Nach dem Öffnen einmal fragen: trägt dieses Dokument frisch erkannten Text, der noch nirgends gespeichert ist? */
+export function frischGelesen(name: string): boolean {
+  try {
+    const ja = sessionStorage.getItem(UNGESPEICHERT) === name;
+    sessionStorage.removeItem(UNGESPEICHERT);
+    return ja;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Knopf „OCR“ eingeschaltet, während ein importiertes Dokument offen ist (Klaus 18.12.2026: „reicht ein Druck auf den
- * einen Knopf“): das gemerkte Original neu lesen, diesmal mit Texterkennung, und im selben Editor öffnen.
- * `offenerName` = Name der Datei im Editor. Ergebnis: 'fertig' (öffnet gleich), 'nichts' (nichts zu lesen), 'fehler'.
+ * einen Knopf“; 22.12.2026: auch bei älteren Importen, direkt aus dem Dokument heraus).
+ *  1. Unverändert seit dem Import und das Original ist da: daraus neu bauen, ohne Frage.
+ *  2. Word-Datei mit Seitenbildern: die ungelesenen Seiten darin ergänzen, alles andere bleibt. Kein Original nötig.
+ *  3. Sonst das Original mit demselben Namen, nach einer Rückfrage.
+ * 'fertig' (öffnet gleich), 'nichts' (nichts zu lesen), 'fehler'.
  */
 export async function nachtraeglichLesen(
-  offenerName: string,
+  offen: OffenesDokument,
   zeile?: Fortschritt,
 ): Promise<'fertig' | 'nichts' | 'fehler'> {
-  const q = await ocr.quelleHolen();
-  if (!q || q.offen <= 0 || q.name !== offenerName) return 'nichts';
   try {
-    const pdf = new File([q.pdf], q.pdfName, { type: 'application/pdf' });
-    const gebaut = await bauen(pdf, q.art, q.ziel, true, zeile);
-    if (!gebaut.datei || gebaut.gescheitert) {
-      melden(OCR_GESCHEITERT);
-      return 'fehler';
+    const fund = await ocr.quelleFinden(offen.name, offen.datei);
+    const ausOriginal = async (f: ocr.Quellenfund): Promise<'fertig' | 'fehler'> => {
+      const pdf = new File([f.q.pdf], f.q.pdfName, { type: 'application/pdf' });
+      const gebaut = await bauen(pdf, f.q.art, f.q.ziel, true, zeile);
+      if (!gebaut.datei || gebaut.gescheitert) {
+        melden(OCR_GESCHEITERT);
+        return 'fehler';
+      }
+      if (await neuOeffnen(gebaut.datei)) await ocr.quelleVergessen(f.schluessel);
+      return 'fertig';
+    };
+    if (fund?.unveraendert && !offen.geaendert) return await ausOriginal(fund);
+
+    if (/\.docx$/i.test(offen.name)) {
+      const [{ dokumentNachlesen, hatUngelesene }, { seiteAusBild }] = await Promise.all([
+        import('./im-dokument'),
+        import('./lesen'),
+      ]);
+      // Erst an der geöffneten Datei nachsehen: ein gewöhnlicher Brief wird dafür nicht eigens exportiert.
+      if (offen.datei && hatUngelesene(new Uint8Array(await offen.datei.arrayBuffer()))) {
+        const anzeige = zeile ?? ocr.fortschrittsZeile();
+        try {
+          const stand = offen.geaendert ? await offen.jetzt() : offen.datei;
+          const r = await dokumentNachlesen(
+            new Uint8Array(await stand.arrayBuffer()),
+            (bild, breite, hoehe) => seiteAusBild(bild, breite, hoehe, ocr.seiteErkennen),
+            anzeige.zeigen,
+          );
+          if (r.gescheitert) melden(OCR_GESCHEITERT);
+          if (!r.bytes) return r.gescheitert ? 'fehler' : 'nichts';
+          await neuOeffnen(new File([r.bytes], offen.name, { type: WORD }));
+          return 'fertig';
+        } finally {
+          anzeige.weg();
+        }
+      }
     }
-    if (await stashPendingFile(gebaut.datei)) zumEditor();
-    return 'fertig';
+    if (!fund) {
+      if (/\.pptx$/i.test(offen.name) && offen.datei) {
+        const { folienOhneText } = await import('./im-dokument');
+        if (folienOhneText(new Uint8Array(await offen.datei.arrayBuffer()))) {
+          melden('Gescannte Folien lassen sich nur aus der PDF lesen – bitte die PDF neu importieren.');
+          return 'fehler';
+        }
+      }
+      return 'nichts';
+    }
+    if (!(await offen.fragen(fund.q.pdfName))) return 'nichts';
+    return await ausOriginal(fund);
   } catch (fehler) {
     console.warn('Texterkennung nachträglich', fehler);
     melden(OCR_GESCHEITERT);

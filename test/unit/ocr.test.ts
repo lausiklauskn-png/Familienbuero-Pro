@@ -7,8 +7,10 @@ import {
   lesekernOrdner,
   ocrAn,
   ocrSetzen,
-  quelleHolen,
+  QUELLEN_ZAHL,
+  quelleFinden,
   quelleMerken,
+  quelleVergessen,
   seiteErkennen,
   seiteOhneText,
   stueckeAusOcr,
@@ -236,17 +238,42 @@ describe('Texterkennung (OCR)', () => {
     englisch.weg();
   });
 
-  it('merkt das Original eines Scans für das nachträgliche Lesen und vergisst es wieder', async () => {
-    await quelleMerken({
-      name: 'Brief.docx',
-      pdf: new Blob(['%PDF']),
-      pdfName: 'Brief.pdf',
-      art: 'seitengetreu',
-      ziel: 'text',
-      offen: 3,
+  const quelle = (name: string) => ({
+    name,
+    pdf: new Blob(['%PDF']),
+    pdfName: name.replace('docx', 'pdf'),
+    art: 'seitengetreu' as const,
+    ziel: 'text' as const,
+    offen: 3,
+  });
+  const datei = (inhalt: string) => new File([inhalt], 'x.docx');
+
+  it('merkt das Original je Dokument: am Inhalt sicher, am Namen nur mit Rückfrage', async () => {
+    await quelleMerken(datei('eins'), quelle('Brief.docx'));
+    await quelleMerken(datei('zwei'), quelle('Rechnung.docx'));
+    // Das ältere Dokument ist noch da, auch unter neuem Namen
+    expect(await quelleFinden('Umbenannt.docx', datei('eins'))).toMatchObject({
+      unveraendert: true,
+      q: { name: 'Brief.docx', offen: 3 },
     });
-    expect(await quelleHolen()).toMatchObject({ name: 'Brief.docx', offen: 3, ziel: 'text' });
-    await quelleMerken(null);
-    expect(await quelleHolen()).toBeNull();
+    // Geändert: nur der Name passt noch, das darf nicht als „unverändert“ gelten
+    const geaendert = await quelleFinden('Brief.docx', datei('eins, geändert'));
+    expect(geaendert).toMatchObject({ unveraendert: false, q: { pdfName: 'Brief.pdf' } });
+    expect(await quelleFinden('Fremd.docx', datei('fremd'))).toBeNull();
+    await quelleVergessen(geaendert!.schluessel);
+    expect(await quelleFinden('Brief.docx', datei('eins'))).toBeNull();
+    expect(await quelleFinden('Rechnung.docx', datei('zwei'))).toMatchObject({ unveraendert: true });
+  });
+
+  it('hebt nur eine begrenzte Zahl Originale auf, die ältesten gehen zuerst', async () => {
+    const uhr = vi.spyOn(Date, 'now');
+    for (let i = 0; i <= QUELLEN_ZAHL; i++) {
+      uhr.mockReturnValue(4e12 + i);
+      await quelleMerken(datei(`Nr ${i}`), quelle(`Nr${i}.docx`));
+    }
+    uhr.mockRestore();
+    expect(await quelleFinden('Nr0.docx', datei('Nr 0'))).toBeNull();
+    expect(await quelleFinden('Nr1.docx', datei('Nr 1'))).toMatchObject({ unveraendert: true });
+    expect(await quelleFinden(`Nr${QUELLEN_ZAHL}.docx`)).not.toBeNull();
   });
 });

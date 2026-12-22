@@ -151,21 +151,28 @@ function koerperSeitengetreu(seiten: Seite[]): string {
     // Das Seitenbild hängt am ersten Textrahmen der Seite: ein eigener Absatz dafür am
     // Seitenanfang wird von einem Rahmen dicht darunter verdrängt, und das Bild fehlt.
     const erste = seite.zeilen[0];
-    let bild = zeichnungen(seite, nummer, erste ? lauf(erste.schrift, erste.groesse) : '');
+    const bild = zeichnungen(seite, nummer, erste ? lauf(erste.schrift, erste.groesse) : '');
     if (bild && seite.zeilen.length === 0) teile.push(`<w:p>${WINZIG}${bild}</w:p>`);
-    for (const z of seite.zeilen) {
-      // Spalten und Tabellenzellen einer Zeile werden eigene Rahmen.
-      const zeilenTeile: Teil[] = z.teile ?? [z];
-      for (const [i, teil] of zeilenTeile.entries()) {
-        const breite = twips(rahmenBreite(teil, zeilenTeile[i + 1], seite.breite));
-        const rahmen = `<w:framePr w:w="${breite}" w:hRule="auto" w:hAnchor="page" w:vAnchor="page" w:x="${twips(teil.x)}" w:y="${twips(z.oben)}" w:wrap="around"/>`;
-        teile.push(
-          `<w:p><w:pPr>${rahmen}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr>${lauf(z.schrift, z.groesse)}</w:rPr></w:pPr>${bild}${teilLaeufe(teil, z.schrift, z.groesse)}</w:p>`,
-        );
-        bild = '';
-      }
-    }
+    teile.push(rahmenAbsaetze(seite, bild));
   });
+  return teile.join('');
+}
+
+/** Die Zeilen einer Seite als Textrahmen an ihrer Stelle; `bild` (die Zeichnungen der Seite) hängt am ersten Rahmen. */
+export function rahmenAbsaetze(seite: Seite, bild = ''): string {
+  const teile: string[] = [];
+  for (const z of seite.zeilen) {
+    // Spalten und Tabellenzellen einer Zeile werden eigene Rahmen.
+    const zeilenTeile: Teil[] = z.teile ?? [z];
+    for (const [i, teil] of zeilenTeile.entries()) {
+      const breite = twips(rahmenBreite(teil, zeilenTeile[i + 1], seite.breite));
+      const rahmen = `<w:framePr w:w="${breite}" w:hRule="auto" w:hAnchor="page" w:vAnchor="page" w:x="${twips(teil.x)}" w:y="${twips(z.oben)}" w:wrap="around"/>`;
+      teile.push(
+        `<w:p><w:pPr>${rahmen}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr>${lauf(z.schrift, z.groesse)}</w:rPr></w:pPr>${bild}${teilLaeufe(teil, z.schrift, z.groesse)}</w:p>`,
+      );
+      bild = '';
+    }
+  }
   return teile.join('');
 }
 

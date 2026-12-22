@@ -192,6 +192,24 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
 - Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
+## Ältere Importe aus dem Dokument heraus lesen (Klaus 22.12.2026, für 0.1.19)
+
+Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan starten“. Knopf „OCR“ einschalten (steht er schon auf Grün: aus und wieder an), `nachtraeglichLesen` in
+`lib/pdf-import/index.ts`:
+
+1. **Unverändert und Original gemerkt** → neu bauen, ohne Frage. Das Original liegt jetzt **je Dokument** in `FamilienbueroOCR1`, Schlüssel = SHA-256 der gebauten Datei (höchstens 20 Dokumente
+   oder 200 MB, das älteste geht zuerst; nur für Dokumente mit ungelesenen Seiten, nach dem Lesen weg).
+2. **Sonst aus dem Seitenbild im Dokument** (`im-dokument.ts`): der seitengetreue Import legt hinter jede Seite ein Bild „Seite1“, „Seite2“ …; Name und Lage überstehen das Speichern. Ergänzt werden
+   nur ungelesene Seiten, alles andere bleibt, auch noch nicht gespeicherte Änderungen (`requestSaveDocument`). Kein Original nötig, keine Rückfrage. **Nur das Bild umhängen, nie seinen ganzen
+   Lauf:** der Editor schreibt dort Getipptes in denselben Lauf.
+3. **Fließtext und Folien** haben kein solches Bild: das Original mit demselben Namen, nach einer Rückfrage. Fehlt es bei Folien, sagt die App, dass die PDF neu importiert werden muss.
+
+- „Geändert“ heißt: seit dem Öffnen je geändert, auch wenn inzwischen gespeichert. Danach gilt das Dokument als ungespeichert (`fb-ocr-ungespeichert`).
+- `zip.ts` entpackt selbst, weil `deflate-raw` in WebViews vor 103 fehlt; jede Datei wird gegen ihre Prüfsumme geprüft.
+- Grenzen: ein geänderter Fließtext ohne gemerktes Original wird nicht erkannt, es passiert dann nichts. Ein Scan mit einem Stempel ab 20 Zeichen gilt im Dokument als gelesen.
+- Proben: `im-dokument.test.ts` 8, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 18 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
+  `ocr-korrektur-probe.mjs` 46. Am Gerät und an echten Scans ungeprüft.
+
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 
 - **Klon auf Workflow PDF 1.2.13** @ `93a91f8`. Der Kern lädt `pro-pdf-rein.js` jetzt selbst (doppelt geladen ist gewollt, die neuere Fassung gilt). Vor dem Weitergeben
@@ -548,9 +566,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 ## Offen
 
 - **0.1.19, Textkern:** aus WPP 1.0.33, erst nach dessen Veröffentlichung pinnen; er nimmt auch die unnötige Frage bei „ausfüllbar“ weg. **Fehlertexte der Maske nie anzeigen oder protokollieren.**
-- **0.1.19, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
-  Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
-  von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
+- **0.1.19, Schriften der gelesenen Zeilen:** Schriftart, Größe, Fett/Kursiv über `WFPTextAendern.zeilen(…)` des Textkerns, nicht selbst bauen. Zeilen zu Absätzen als reine
+  Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.
