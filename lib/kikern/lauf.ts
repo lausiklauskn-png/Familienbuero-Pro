@@ -463,7 +463,11 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       a = await o.bote.sende(baueBitte(o.modell, verlauf, zuschnitt), o.signal);
     } catch (e) {
       if (o.signal?.aborted) return schluss('abgebrochen', { meldung: 'Angehalten.' });
-      return schluss('fehler', { meldung: e instanceof Error ? e.message : String(e) });
+      // Programmfehler können Text aus dem Auftrag in ihrer Meldung tragen: dann nur ein fester Satz.
+      const eigener = e instanceof Error && !/^(?:Syntax|Range|Type|Reference)Error$/.test(e.name);
+      return schluss('fehler', {
+        meldung: eigener ? e.message : 'Die Anfrage ist gescheitert. Bitte noch einmal versuchen.',
+      });
     }
     kosten = kostenPlus(kosten, kostenAusAntwort(a));
 

@@ -357,6 +357,32 @@ export function dicht(
 /** Die Maske der Familienakte, vorbereitet und dicht. Bekannte Namen und Angaben setzt das Tor selbst ein (je Angabe einen eigenen Platzhalter);
  *  die Maske findet, was der Text sonst verrät. */
 export function dichtesTor(p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor {
+  const tor = stumm(() => dichtBauen(p, profil, frei));
+  return {
+    ...tor,
+    verdecken(text, map) {
+      try {
+        return tor.verdecken(text, map);
+      } catch {
+        return { text: '', map, leck: 'Ein Teil des Textes' };
+      }
+    },
+    zurueck: (text, map, gesendet) => stumm(() => tor.zurueck(text, map, gesendet)),
+    pruefen: (antwort, klar, map, gesendet) => stumm(() => tor.pruefen(antwort, klar, map, gesendet)),
+  };
+}
+/** Scheitert die Maske, kann ihre Fehlermeldung den Text oder eine gespeicherte Angabe enthalten (Fund HS-WPP, 22.12.2026: ab etwa 10 000
+ *  Zeichen je Angabe). Sie wird weder angezeigt noch protokolliert noch weitergereicht; hinaus geht dann nichts. */
+export const MASKE_SCHEITERT = 'Die Maske ist an diesem Text gescheitert. Es geht nichts hinaus.';
+function stumm<T>(tun: () => T): T {
+  try {
+    return tun();
+  } catch {
+    throw new Error(MASKE_SCHEITERT);
+  }
+}
+
+function dichtBauen(p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor {
   const satz = freigabeSatz(frei.map(glaetten)),
     nie = new Set((profil.nieVerdecken || []).map((x) => glaetten(x).trim().toLocaleLowerCase('de')));
   return dicht(

@@ -532,6 +532,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
+- **0.1.18, Maske:** Telefonnummern mit Klammern ohne „Tel.“ davor („+49 (0) 4321 …“, „(04321) …“) bleiben lesbar. Angaben ab etwa 10 000 Zeichen lassen die Maske scheitern: seit 0.1.17 geht
+  dann nichts hinaus, und es erscheint nur ein fester Satz (`stumm` in `tor-dicht.ts`, `fehlerSatz` in `bruecke.ts`). **Fehlertexte der Maske nie anzeigen oder protokollieren.**
 - **0.1.18, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
   Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
   von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.

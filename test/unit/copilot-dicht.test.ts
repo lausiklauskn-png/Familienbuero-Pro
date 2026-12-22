@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { claudeTor } from '../../familienbuero/maske/lib/claude-tor.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import { bruecke, type MaskeTeile, type Umgebung } from '../../lib/copilot/bruecke';
@@ -815,5 +815,43 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     expect((await w.g.fragen(`Was heißt ${kette}?`)).ende).toBe('fertig');
     expect(performance.now() - ab).toBeLessThan(5000);
     ohneGeheim(w.roh.join('\n'));
+  });
+
+  it('scheitert die Maske, geht nichts hinaus, und ihre Fehlermeldung erscheint nirgends (Fund HS-WPP)', async () => {
+    const geheim = 'Mara Testfeld '.repeat(900),
+      lang = await torMit(NAME, [geheim]);
+    // Gegenprobe: dieselbe Angabe als Suchmuster wirft mit der Angabe in der Meldung.
+    expect(() =>
+      new RegExp(`(?<![\\p{L}])(${geheim.trim().split(' ').join('\\s+')})(?:s|es)?(?![\\p{L}])`, 'giu').exec(geheim),
+    ).toThrow(/Testfeld/);
+    const meldungen: string[] = [];
+    const spione = (['log', 'warn', 'error', 'info', 'debug'] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void meldungen.push(a.map(String).join(' '))),
+    );
+    try {
+      const v = lang.verdecken(`Bitte an ${geheim}`, { '⟦NAME-1⟧': 'Alt' });
+      expect(v).toEqual({ text: '', map: { '⟦NAME-1⟧': 'Alt' }, leck: 'Ein Teil des Textes' });
+
+      // Ganzer Weg: eine Maske, die mit der Angabe in der Meldung wirft, beim Bauen und beim Verdecken.
+      const wirft = () => {
+        throw new SyntaxError(`Invalid regular expression: /${geheim}/`);
+      };
+      for (const maske of [
+        { ...echt, tor: wirft } as unknown as MaskeTeile,
+        { ...echt, tor: () => lang } as unknown as MaskeTeile,
+      ]) {
+        const w = await welt({ maske });
+        const r = await w.g.fragen(`Was will ${geheim}?`);
+        expect(w.roh).toEqual([]);
+        expect(r.ende).not.toBe('fertig');
+        expect(JSON.stringify(r)).not.toMatch(/Testfeld|regular/);
+        const k = await w.b.kopie.auftrag(geheim, true).catch((e: Error) => ({ ok: false as const, grund: e.message }));
+        expect(k.ok).toBe(false);
+        if (maske.tor !== (wirft as unknown)) expect(JSON.stringify(k)).not.toMatch(/Testfeld|regular/);
+      }
+    } finally {
+      spione.forEach((x) => x.mockRestore());
+    }
+    expect(meldungen.join('\n')).not.toMatch(/Testfeld|regular/);
   });
 });

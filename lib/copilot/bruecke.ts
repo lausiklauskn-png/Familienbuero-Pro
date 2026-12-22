@@ -232,6 +232,14 @@ const PROGRAMM_LAGE: Record<Programm, string> = {
 };
 const WOCHENTAG = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
 
+/** Nur Sätze, die für die Person geschrieben sind. Die Meldung eines Programmfehlers kann Text aus dem Dokument oder eine Angabe tragen. */
+export const fehlerSatz = (e: unknown) =>
+  e instanceof Error &&
+  !/^(?:Syntax|Range|Type|Reference|Eval|URI|Internal)Error$/.test(e.name) &&
+  e.message.length <= 300
+    ? e.message
+    : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
+
 export function bruecke(u: Umgebung) {
   const jetzt = () => u.jetzt?.() ?? new Date();
   const lesen = (k: string, wo: Lager = u.speicher): unknown => {
@@ -623,7 +631,7 @@ export function bruecke(u: Umgebung) {
             bilder: r.protokoll.bilder || 0,
           };
         } catch (err) {
-          return fehler(err instanceof Error ? err.message : String(err));
+          return fehler(fehlerSatz(err));
         } finally {
           laeuft = false;
         }
