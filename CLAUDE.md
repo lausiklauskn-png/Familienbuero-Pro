@@ -496,6 +496,8 @@ pnpm run lint:ts && pnpm run format:check && pnpm run test   # Lint, Format, Ein
   Varianten. Die Browser-Tests laufen in dieser Umgebung nur mit dem hier installierten Chromium (eigene
   Playwright-Einstellung mit `executablePath: /opt/pw-browsers/chromium`, Video aus); einige Assistenten- und
   Speichertests schlagen damit lokal an, am Pull Request nicht.
+- **PDF-Proben laufen seit 0.1.16 in der CI** (Job „PDF-Proben“): `node bin/pdf-proben.mjs` liefert `dist` selbst aus und lässt pdf-rein, wfpdf-datenverlust,
+  wpp-dokument und wfpdf laufen (rund 1 Minute). Die übrigen Proben unter `test/probe/` laufen nur von Hand; vor „bereit“ laufen lassen und Zahlen nennen.
 - Knopf-Durchlauf: `UI_CRAWL=1 … playwright test test/e2e/ui-crawl.spec.ts` klickt jeden Knopf der Leisten
   einmal (17.11.: 301 Knöpfe, kein Befund). Er prüft, dass nichts abstürzt, nicht die Funktion.
 - Diese Umgebung erreicht `github.io` nicht; die veröffentlichte Seite kann nur Klaus ansehen.

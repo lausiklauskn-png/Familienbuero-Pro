@@ -132,6 +132,27 @@ jobs:
             test-results/
           retention-days: 7
 
+  # Familienbüro Pro: die Browser-Proben des PDF-Teils am gebauten Stand, wie er veröffentlicht wird (Datenschutz: gelöschte
+  # Seiten, Datenverlust, Dokumentansicht). bin/pdf-proben.mjs wertet Fehlercode UND Schlusszeile.
+  pdf-proben:
+    name: PDF-Proben
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up the toolchain
+        uses: ./.github/actions/setup
+        with:
+          browsers: chromium
+
+      - name: Bauen wie veröffentlicht
+        run: pnpm run build && node bin/einfacher-server.mjs dist
+
+      - name: PDF-Proben am gebauten Stand
+        run: node bin/pdf-proben.mjs
+
   # Summary jobs. Branch protection matches required checks by name, so the
   # three names below must stay exactly as they are -- the sharded jobs are
   # named "... shard N" precisely so these can keep the original names.
