@@ -16,7 +16,7 @@
  *
  * Aufruf: node bin/einfacher-server.mjs [dist]
  */
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
 import { generate } from './build-pages.mjs';
@@ -134,6 +134,19 @@ if (!editorVorher.includes('name="fb-assistent"')) {
   writeFileSync(editor, editorNachher);
 }
 console.log('Assistent der Vorlage gesperrt.');
+
+// --- Gegenprobe: Bildschirmbreiten in der Schreibweise, die auch ältere Browser verstehen ----
+// „width<=900px“ gibt es erst seit 2022; ältere übergehen die ganze Regel (`cssTarget` in vite.config.ts hält sie draußen).
+const zuNeu = [
+  ...readdirSync(dist).filter((n) => n.endsWith('.html')),
+  ...readdirSync(resolve(dist, 'assets'))
+    .filter((n) => n.endsWith('.css'))
+    .map((n) => `assets/${n}`),
+].filter((n) => /@media[^{]*(?:width|height)\s*[<>]/.test(readFileSync(resolve(dist, n), 'utf8')));
+if (zuNeu.length) {
+  console.error(`Bildschirmregeln, die ältere Geräte nicht verstehen: ${zuNeu.join(', ')}`);
+  process.exit(1);
+}
 
 // --- Gegenprobe: der Offline-Worker darf nichts Entferntes vorhalten wollen ----
 // Sein Vorrat wird beim Installieren vollständig geladen; eine fehlende Datei

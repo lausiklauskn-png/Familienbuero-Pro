@@ -107,7 +107,7 @@ function lage(frei) {
   }
   return { leisten, web: web && ort(web), xml };
 }
-const SEITE = `(() => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.append(p); const s = getComputedStyle(p); const env = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].join(' '); p.remove(); return { env, b: innerWidth, h: innerHeight, dpr: devicePixelRatio, cover: /cover/.test(document.querySelector('meta[name=viewport]')?.content || ''), pfad: location.pathname }; })()`;
+const SEITE = `(() => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.append(p); const s = getComputedStyle(p); const env = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].join(' '); p.remove(); return { env, b: innerWidth, h: innerHeight, dpr: devicePixelRatio, kachel: Math.min(...[...document.querySelectorAll('.kachel')].map((k) => Math.round(k.getBoundingClientRect().width))), cover: /cover/.test(document.querySelector('meta[name=viewport]')?.content || ''), pfad: location.pathname }; })()`;
 const drueber = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.u, b.u) - Math.max(a.o, b.o) > 1;
 
 async function messen(name, { frei = false, quer = false, ohne = false } = {}) {
@@ -176,6 +176,8 @@ async function messen(name, { frei = false, quer = false, ohne = false } = {}) {
     // Ragte die Seite über den Bildschirm hinaus, wäre sie höher als ihr sichtbarer Teil.
     const ganz = Math.abs(s.h * s.dpr - (web.u - web.o)) + Math.abs(s.b * s.dpr - (web.r - web.l));
     soll(ganz <= 8, `${wo}: ganz sichtbar (${ganz.toFixed(1)} px Abweichung)`);
+    // Eine übergangene Bildschirmregel quetschte unter Android 12 fünf Kacheln in eine Reihe.
+    if (seite === 'Startseite') soll(s.kachel >= 110, `${wo}: Kacheln breit genug (${s.kachel} px)`);
     if (!frei)
       soll(quer === web.r - web.l > web.u - web.o, `${wo}: Bildschirm steht wirklich ${quer ? 'quer' : 'hochkant'}`);
     if (!frei && leisten.oben && leisten.tasten) {

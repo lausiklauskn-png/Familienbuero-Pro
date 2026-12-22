@@ -214,6 +214,9 @@ export default defineConfig(({ command }) => {
     build: {
       outDir: 'dist',
       manifest: true,
+      // Familienbüro Pro: ohne diese Angabe schreibt der Bau „max-width: 900px“ zu „width<=900px“ um. Das verstehen Browser vor 2022 nicht,
+      // auf der WebView eines Android 12 ab Werk standen darum fünf abgeschnittene Kacheln nebeneinander (Emulator, 22.12.2026).
+      cssTarget: ['chrome91', 'edge91', 'firefox90', 'safari15'],
       // Three HTML entries: / (static landing, no editor bundle), /editor (the
       // app) and /history (the local library, which reads IndexedDB metadata
       // and never loads the editor stack).

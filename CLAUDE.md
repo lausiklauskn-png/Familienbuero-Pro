@@ -179,8 +179,11 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
   (`SystemBars.insetsHandling: disable`), sonst bricht der Einbau ab. In den Seiten keine Abstände von Hand: `env()` ist dort 0.
 - **Keine Seite im Android-Paket verlangt `viewport-fit=cover`** (`handy/ohne-randlos.mjs` im Ablauf). Web-App und Windows behalten die Angabe, der Kern bleibt unberührt.
 - **Co-Pilot am Handy quer:** das Eingabefeld lag unter dem Fensterrand. Bis 480 px Höhe nutzt das Fenster die ganze Höhe ohne Vorschlagszeile, bis 270 px (Tastatur) nur Kopf und Eingabe.
-- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 63 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Workflow PDF Pro hat am Emulator gemessen, das Familienbüro
-  selbst nicht; am Gerät ungeprüft.
+- **Kacheln unter Android 12:** der Bau schrieb `max-width: 900px` zu `width<=900px` um; ältere WebViews übergehen das, fünf abgeschnittene Kacheln standen in einer Reihe.
+  `cssTarget` in `vite.config.ts` hält die alte Schreibweise, `bin/einfacher-server.mjs` bricht sonst ab. Offen: der Co-Pilot nutzt `svh`, das WebViews vor Fassung 108 nicht kennen.
+- **Emulator:** `android.yml` mit `emulator=ja` (nie zusammen mit Signieren oder Veröffentlichen) misst `handy/raender-emulator.mjs` an Android 12 und 15: hochkant, quer, freies
+  Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
+- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 63 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
