@@ -429,7 +429,8 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   12.10.2026“ gilt als Geburtsdatum; mit „Li“ im Profil wird „Li-Ion-Akku“ teils verdeckt.
 - ⚠ **Straßen (Leck bis 0.1.16, behoben 0.1.17; Fund PA, DO, FA):** die Maske kennt nur klein angehängte Straßenwörter („Lindenweg 12“). „Karl-von-Ossietzky-Straße 5“, „Lange Straße 7“,
   „Platz der Republik 1“, „Kornmarkt 7“, „Am Alten Markt 7“ gingen lesbar hinaus. `lib/copilot/strassen.ts` (nach DO #234 und FA #471) sucht im verdeckten Text Wort für Wort von der
-  Hausnummer nach vorn, **kein Muster über mehrere Wörter**; die Straße gilt danach auch ohne Nummer. Probe `copilot-strassen.test.ts` 8 mit Gegenprobe. Offen: „lange straße 7“ ganz klein,
+  Hausnummer nach vorn, **kein Muster über mehrere Wörter**; die Straße gilt danach auch ohne Nummer. Bindestrich-Ketten ab zwölf Strichen gehen ganz verdeckt hinaus: das Straßen-Muster der gepinnten
+  Maske verdoppelt mit jedem Strich die Zeit, ab 30 stand die App (Fund HS-WPP). Probe `copilot-strassen.test.ts` 10 über das ganze Tor, mit Gegenproben. Offen: „lange straße 7“ ganz klein,
   „Schloßberg 3“ ohne Ort, „Lange Straße, 7“; einzelne Zählungen („Im Büro 3“) werden mitverdeckt und kommen richtig zurück.
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.

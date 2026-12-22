@@ -803,4 +803,17 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     expect(hinaus).toContain('im Mai.');
     expect(hinaus).not.toMatch(/Ossietzky|Lange Straße|Neuer Weg|Republik|Kornmarkt|Lerchenstieg|Marx/);
   });
+
+  it('eine lange Bindestrich-Kette in Dokument, Frage und Dokumentname hält den Co-Piloten nicht auf', async () => {
+    const kette = Array(200).fill('Ab').join('-'),
+      w = await welt({
+        name: `${kette}.docx`,
+        zeilen: [`Liste ${kette} Ende`, ...BRIEF],
+        folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
+      }),
+      ab = performance.now();
+    expect((await w.g.fragen(`Was heißt ${kette}?`)).ende).toBe('fertig');
+    expect(performance.now() - ab).toBeLessThan(5000);
+    ohneGeheim(w.roh.join('\n'));
+  });
 });

@@ -211,6 +211,9 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
     .map((b) => b.wert);
   t = geklebteNamen(t, namen, (m) => merke(m, 'NAME'));
   t = ersetzen(t, begriffe, '(?<![\\p{L}\\p{N}])', '(?![\\p{L}\\p{N}])');
+  // Lange Bindestrich-Ketten („Ab-Ab-Ab-…“): das Straßen-Muster der gepinnten Maske verdoppelt mit jedem Strich seine Zeit, ab etwa 30
+  // stünde die App (Fund HS-WPP, 22.12.2026). Ab zwölf Strichen, auch über Leerzeichen hinweg, geht die Kette ganz verdeckt hinaus.
+  t = t.replace(/\p{Lu}[\p{L}.-]*(?: \p{Lu}[\p{L}.-]*)*/gu, (m) => (m.split('-').length > 12 ? merke(m, 'WORT') : m));
   const zurueck = (x: string, wie: (token: string) => string) =>
     x.replace(/⟦m(\d+)⟧/g, (m, n) => (eigene[Number(n) - 1] ? wie(eigene[Number(n) - 1]) : m));
   return { text: t, map, zurueck };

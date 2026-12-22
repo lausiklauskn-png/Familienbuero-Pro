@@ -72,6 +72,8 @@ const FORMEN = [
   'Lange\u00a0Straße 7',
   'Lange Straße Nr. 7',
   'Hauptstr 7',
+  'Alter Markt 5',
+  'Ernst-Reuter-Haus 4',
 ];
 const UMGEBUNG: Array<[string, string]> = [
   ['', ''],
@@ -177,7 +179,44 @@ describe('Straßen, die die Maske nicht kennt', () => {
     expect(zu('Treffpunkt Berliner Platz 3 um 10 Uhr.')).not.toContain('Berliner');
   });
 
-  it('lange Ketten halten nichts auf', () => {
+  it('lange Bindestrich-Ketten halten das ganze Tor nicht auf und kommen richtig zurück', () => {
+    const laender = 'Baden-Württemberg Rheinland-Pfalz Nordrhein-Westfalen Sachsen-Anhalt Schleswig-Holstein ';
+    for (const t of [
+      `Liste ${Array(150).fill('Ab').join('-')} Ende`,
+      `Liste ${Array(5000).fill('Ab').join('-')} Ende`,
+      `Liste ${Array(5000).fill('Ab').join('\u2011')} Ende`,
+      `Reise durch ${laender.repeat(40)}im Mai`,
+      `${'Karl-'.repeat(60)}Straße 5 und mehr`,
+      `${'Ab.-'.repeat(60)}Weg 5`,
+      `${'Lange '.repeat(3000)}Straße 5`,
+      Array(400).fill(Array(12).fill('Ab').join('-')).join('\n'),
+      `${'-Straße'.repeat(60)} 5`,
+      `${'Ab - '.repeat(60)}Weg 5`,
+    ]) {
+      const ab = performance.now(),
+        r = tor.verdecken(t, {}),
+        dauer = performance.now() - ab;
+      expect(dauer, `${t.slice(0, 40)}: ${dauer.toFixed(0)} ms`).toBeLessThan(2000);
+      expect(r.leck).toBeFalsy();
+      expect(tor.zurueck(r.text, r.map).text === t, t.slice(0, 40)).toBe(true);
+    }
+    expect(zu('Baden-Württemberg und Rheinland-Pfalz')).toBe('Baden-Württemberg und Rheinland-Pfalz');
+  });
+
+  it('Gegenprobe: die Maske allein braucht je zwei Striche rund die vierfache Zeit', () => {
+    const zeit = (n: number) => {
+      const t = Array(n + 1)
+          .fill('Ab')
+          .join('-'),
+        ab = performance.now();
+      nurMaske.verdecken(t, {});
+      return performance.now() - ab;
+    };
+    zeit(12);
+    expect(zeit(21)).toBeGreaterThan(8 * zeit(15));
+  });
+
+  it('lange Ketten halten die Straßensuche nicht auf', () => {
     for (const [n, t] of Object.entries({
       nummern: 'Alte 5 '.repeat(8000),
       striche: `${'Karl-'.repeat(10000)}Straße 5`,

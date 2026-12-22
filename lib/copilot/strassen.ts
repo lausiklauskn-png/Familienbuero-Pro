@@ -5,7 +5,7 @@
 // Gelesen wird Wort für Wort von der Hausnummer nach vorn, höchstens sechs Wörter weit. Kein Muster über mehrere Wörter: das hielte bei
 // langen Ketten an.
 const STRASSENWORT =
-  /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete)$/i;
+  /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete|markt|hof|kai|kamp)$/i;
 const STRASSENENDE =
   /^(?:straße|strasse|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|steig|pfad|promenade|wall|graben|stiege|twiete|markt|hof|brücke|tor|berg|park|kai|zeile|siedlung|kamp|hang|höhe|garten|passage|winkel|feld|wiese|grund|tal|blick)$/i;
 const HAUSNUMMER = /^(\d{1,4}[a-z]?(?:[-/]\d{1,4}[a-z]?)?)([,.;:)\]!?"“‘’]*)$/i;
@@ -83,7 +83,10 @@ export function strassenFinden(text: string): Strasse[] {
       letztes = offen(w[j].t.length > 160 ? w[j].t.slice(-160) : w[j].t),
       strich = letztes.lastIndexOf('-');
     let start = -1;
-    if (strich > 0 && STRASSENENDE.test(letztes.slice(strich + 1))) {
+    // „Ernst-Reuter-Haus 4“ zählt erst ab zwei Strichen, „Reihen-Haus 4“ nicht.
+    const ende = letztes.slice(strich + 1),
+      hausname = /^haus$/i.test(ende) && letztes.indexOf('-') < strich;
+    if (strich > 0 && (hausname || STRASSENENDE.test(ende))) {
       const davor = letztes.slice(0, strich);
       if ((/\p{L}{2}/u.test(davor) || davor.includes('⟧')) && !SACHWORT.test(letztes)) start = j;
     } else if (ANGEHAENGT.test(letztes) && !NUR_EIN_WORT.test(letztes)) start = j;
