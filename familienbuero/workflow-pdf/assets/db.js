@@ -70,6 +70,17 @@
     const d = await db.get(store, id); if (!d || fn(d) === false) return null;
     await db.put(store, d); return d;
   }
+  /* Angaben eines Dokuments setzen, das zugleich im Arbeitsspeicher liegt (1.2.6): in der Liste der Bibliothek (S.docs), im Editor
+     (S.doc) und in der Datenbank. Erst im Arbeitsspeicher, sonst überschriebe ein gleichzeitiges Speichern des Editors den Wert;
+     danach noch einmal, falls die Liste inzwischen neu geladen wurde. fn läuft deshalb mehrmals und muss jedes Mal dasselbe setzen.
+     Ergebnis: der gespeicherte Datensatz, null wenn das Dokument inzwischen gelöscht ist. */
+  async function dokSetzen(S, db, id, fn) {
+    const imSpeicher = () => { for (const x of [S.docs.find(y => y.id === id), S.doc]) if (x && x.id === id) fn(x); };
+    imSpeicher();
+    const d = await dbAendern(db, 'docs', id, fn);
+    if (d) imSpeicher();
+    return d;
+  }
 
   const DB = {
     aendern,
@@ -94,4 +105,5 @@
   window.WFP = window.WFP || {};
   window.WFP.DB = DB;
   window.WFP.dbAendern = dbAendern;
+  window.WFP.dokSetzen = dokSetzen;
 })();

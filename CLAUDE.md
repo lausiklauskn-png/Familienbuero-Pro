@@ -138,9 +138,27 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
   PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
   Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
   `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
-- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 56 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
+- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 58 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
   `native/` und `fb-*`); rot bleiben dort nur Teile, die dessen App-Hülle oder Bibliothek brauchen. Am Gerät ungeprüft.
+
+## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
+
+Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Textschicht, ganze Seite mit Textschicht, mit Stempel):
+
+- **Schiefer Scan → Zeilen riesig und übereinander:** die zurückgerechneten Kästen des Lesekerns wachsen mit der Zeilenlänge. `seiteErkennen`
+  rechnet nicht mehr zurück, sondern meldet `winkel`; `lesen.ts` zieht das Seitenbild ebenso gerade (`geradeZiehen`). **Nie wieder zurückrechnen.**
+- **Maus verschob die Zeile statt zu markieren, Doppelklick ohne Wirkung:** der Kern nimmt 10 Bildpunkte um jede Rahmenkante als Griff, eine Zeile ist
+  nur ~20 hoch. Guard 20 `schmale-rahmen.ts`: Griff höchstens ein Fünftel der Rahmenhöhe (Kern unverändert).
+- **Längere Korrektur lief in die nächste Zeile:** Rahmen reicht bis zur nächsten Spalte bzw. zum Seitenrand (`rahmenBreite`).
+- **Zeilenanfang in Calibri 11:** der Lauf mit dem Seitenbild und die Absatzmarke tragen jetzt die Schrift der Zeile.
+- **Scan mit Textschicht:** füllt ein Bild die halbe Seite (`scanBild`) und liegt der Text darauf, bleibt es Hintergrund; der Übermal-Kasten reicht bis
+  zum Ende der gescannten Schrift. **Scan mit Stempel** (< 200 Zeichen echter Text) wird trotzdem gelesen, der Stempel nicht doppelt.
+- Offen (gemeinsamer Baustein „Text ändern“ aus Workflow PDF Pro, hier nicht nachbauen): Fett/Kursiv und Schriftart des Scans, Umbruch über mehrere Zeilen.
+- Proben `ocr-korrektur.test.ts` 6, `schmale-rahmen.test.ts` 3, Browser `test/probe/ocr-korrektur-probe.mjs` 46 (gegen den Bau 0.1.14: 15 rot). Nicht am Gerät.
+
+**Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
+unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 58, je mit Gegenprobe.
 
 ## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
 

@@ -329,7 +329,7 @@
     const teile = (d.stapel.teile || []).filter(t => N.S.docs.some(x => x.id === t));
     if (!await N.frage('Aufteilen zurückholen?', `<p>Die ${teile.length} ${teile.length === 1 ? 'Brief-Datei' : 'Brief-Dateien'} aus „${nm(d.name)}“ werden gelöscht. Das Original bleibt, wie es ist, und kann neu geprüft werden.</p>`, 'Zurückholen')) return;
     for (const t of teile) { await N.DB.del('docs', t); await N.DB.del('files', t); }
-    delete d.stapel; await N.DB.put('docs', d);
+    await WFP.dokSetzen(N.S, N.DB, id, x => { delete x.stapel; });
     const st = await lies('stapel', id); if (st) { st.abgelegt = {}; await schreib('stapel', id, st); }
     ANALYSEN.delete(id);
     window.__wfpdfStapelZurueck = { id, geloescht: teile.length };
@@ -687,9 +687,9 @@
           const bk = Object.assign({}, c.briefkopf || {}, { v: 1, hand: true, am: new Date().toISOString(), datum: c.datum ? { wert: c.datum, fund: 'Stapel prüfen' } : null, absender: c.absender ? { wert: c.absender, fund: 'Stapel prüfen' } : null, betreff: c.titel ? { wert: c.titel, fund: 'Stapel prüfen' } : null });
           let d;
           if (ganz) {   // ein einziger Brief: das Dokument selbst wird eingeordnet, nichts kopiert
-            d = N.S.docs.find(x => x.id === p.d.id);
-            Object.assign(d, { name: c.titel || d.name, folderId, briefkopf: bk, termine, stapelGeprueft: new Date().toISOString(), updatedAt: new Date().toISOString() });
-            await N.DB.put('docs', d);
+            const zeit = new Date().toISOString();
+            d = await WFP.dokSetzen(N.S, N.DB, p.d.id, x => { Object.assign(x, { name: c.titel || x.name, folderId, briefkopf: bk, termine, stapelGeprueft: zeit, updatedAt: zeit }); });
+            if (!d) throw new Error('Ein Dokument des Stapels ist nicht mehr da.');
           } else {
             const teilBytes = await zerlegen(bytes, c.seiten, p.drehung);
             d = await N.neuesDok(c.titel || p.d.name, teilBytes, 'stapel', folderId, null, false, async dd => { dd.briefkopf = bk; dd.termine = termine; dd.stapelVon = { id: p.d.id, seiten: c.seiten }; });
@@ -704,7 +704,7 @@
         // am Stapel merken: welche Briefe abgelegt sind; das Original trägt die Teile (für „Zurückholen“)
         const st = await lies('stapel', p.d.id); if (st) { st.abgelegt = p.abgelegt; await schreib('stapel', p.d.id, st); }
         const alleAb = teile.every(t => p.abgelegt[t.join(',')]);
-        if (!ganz) { const o = N.S.docs.find(x => x.id === p.d.id); if (o) { o.stapel = { teile: Object.values(p.abgelegt), am: new Date().toISOString(), vollstaendig: alleAb }; await N.DB.put('docs', o); } }
+        if (!ganz) { const stapel = { teile: Object.values(p.abgelegt), am: new Date().toISOString(), vollstaendig: alleAb }; await WFP.dokSetzen(N.S, N.DB, p.d.id, x => { x.stapel = stapel; }); }
         if (alleAb) { await seitenVergessen(p.d.id); ANALYSEN.delete(p.d.id); if (ganz) await weg('stapel', p.d.id); }
       }
       if (kw.an && vorrat.length) { Z.arbeit = 'Lesbare Kopien werden gespeichert …'; malen(Z, K); erg.kopien = await kopienSchreiben(vorrat); erg.fehler.push(...erg.kopien.fehler); }

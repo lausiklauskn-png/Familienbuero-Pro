@@ -229,7 +229,7 @@ async function bearbeiten() {
 
 // ---------- 3. Kein Verlust beim Weitertippen (Tipp-Brücke) und beim Wechsel ----------
 const TEXT = 'Mara Testfeld wohnt in der Musterstrasse 12';
-async function weitertippen(ohneSchutz) {
+async function weitertippen(ohneSchutz, drehen = false) {
   const fenster = ohneSchutz ? { __ohneBruecke: true, __ohneWache: true, __nichtNachtragen: true } : {};
   const { c, pg } = await seite({ fenster, speicher: { fb_wpp_ocr_v1: 'aus' } });
   const id = await anlegen(pg, 'Formular', 3);
@@ -245,21 +245,34 @@ async function weitertippen(ohneSchutz) {
   await pg.waitForSelector('#seiten.ausfuellen .feld input');
   await pg.waitForTimeout(400);
   await pg.click('#seiten .feld input');
-  // Während getippt wird, entstehen die Seiten dreimal neu (Seiten ordnen und zurück).
-  const ordnen = pg.evaluate(async (id) => {
-    for (const plan of [
-      [2, 1, 0],
-      [2, 1, 0],
-      [0, 1, 2],
+  // Während getippt wird, entstehen die Seiten mehrmals neu: Seiten ordnen und zurück, oder das Gerät wird gedreht bzw. der
+  // Bildschirm geteilt (Befund aus der Familienakte: „Mara Te“ statt „Mara Testfeld“).
+  const drehenLassen = async () => {
+    for (const [w, h] of [
+      [800, 1280],
+      [600, 800],
+      [1280, 800],
     ]) {
-      if (plan[0] === 0) await window.WPPDocNeuOeffnen(id);
-      else
-        await window.WPPDokument.seitenAnwenden(
-          plan.map((quelle) => ({ quelle, dreh: 0 })),
-          id,
-        );
+      await pg.setViewportSize({ width: w, height: h });
+      await pg.waitForTimeout(450);
     }
-  }, id);
+  };
+  const ordnen = drehen
+    ? drehenLassen()
+    : pg.evaluate(async (id) => {
+        for (const plan of [
+          [2, 1, 0],
+          [2, 1, 0],
+          [0, 1, 2],
+        ]) {
+          if (plan[0] === 0) await window.WPPDocNeuOeffnen(id);
+          else
+            await window.WPPDokument.seitenAnwenden(
+              plan.map((quelle) => ({ quelle, dreh: 0 })),
+              id,
+            );
+        }
+      }, id);
   await pg.keyboard.type(TEXT, { delay: 45 });
   await ordnen;
   await pg.waitForTimeout(1800);
@@ -286,6 +299,9 @@ async function wechsel(alt) {
 }
 async function verlust() {
   const [getippt, verloren, b] = await Promise.all([weitertippen(false), weitertippen(true), wechsel(null)]);
+  const [gedreht, gedrehtOhne] = await Promise.all([weitertippen(false, true), weitertippen(true, true)]);
+  soll(gedreht === TEXT, `Drehen und geteilter Bildschirm beim Tippen: kein Zeichen fehlt (${gedreht})`);
+  soll(gedrehtOhne !== TEXT, `Gegenprobe: ohne Schutz fehlt der Rest (${JSON.stringify(gedrehtOhne)})`);
   soll(getippt === TEXT, `Weitertippen, während die Seiten neu entstehen: kein Zeichen fehlt (${getippt})`);
   soll(verloren !== TEXT, `Gegenprobe: ohne Tipp-Brücke fehlen Zeichen (${JSON.stringify(verloren)})`);
 
