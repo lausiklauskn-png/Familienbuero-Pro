@@ -192,6 +192,17 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
 - Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
+## Fassung 0.1.18 (in Arbeit, nicht veröffentlicht)
+
+- **Klon auf Workflow PDF 1.2.13** @ `93a91f8`. Der Kern lädt `pro-pdf-rein.js` jetzt selbst (doppelt geladen ist gewollt, die neuere Fassung gilt). Vor dem Weitergeben
+  warnt je Weg genau einer, Kern oder Baustein (`pdf-rein-probe.mjs` 91, mit Gegenprobe). Bei „ausfüllbar“ aus einer unterschriebenen PDF fragt es unnötig, bis WPP 1.0.33.
+- `richter-sperre.js` wird nicht übernommen: „Mit KI erkennen“ bleibt (Entscheidung HS5, Probe `workflow-pdf.test.ts`).
+- **Telefonnummern ohne „Tel.“** (`lib/copilot/telefon.ts`): mit Klammern, „ / “, am Stück, auch hinter einer Zahl („Lindenweg 12 (04321) …“) oder „Fon.“. Angaben über 300 Zeichen
+  werden zerlegt (`LANGE_ANGABE` in `tor-dicht.ts`), kurze Teile („Bo“, „A7“) bleiben dabei. Scheitert die Maske
+  trotzdem, geht nichts hinaus, und es erscheint nur ein fester Satz (`stumm`, `fehlerSatz` in `bruecke.ts`). Probe `copilot-telefon.test.ts` 8.
+- Grenzen, lesbar: „0 43 21 98 76 54“, „0 171 2345678“, „[0171] …“, zwei Leerzeichen oder „//“ nach der Vorwahl, Vollbreite- und arabische Ziffern, die zweite Nummer hinter „oder -55“.
+  Unnötig verdeckt, kommt richtig zurück: „Pos. 010 020 030 040“, „Kapitel 01-05 06-10“, „12 000 000 Euro“ (die gepinnte Maske selbst).
+
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
 Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Textschicht, ganze Seite mit Textschicht, mit Stempel):
@@ -535,11 +546,7 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
-- **0.1.18, Kern und Textkern:** Klon auf Workflow PDF 1.2.13 @ `93a91f8` (heute 1.2.6 @ `39dc2de`), Textkern aus WPP 1.0.33, sobald veröffentlicht. Der neue Kern bringt `pro-pdf-rein.js`
-  selbst mit: prüfen, dass nicht doppelt aufgeräumt wird, und welcher Anschluss gilt. `pruefer-mail.js` ist neu und zugleich die Prüfliste des Co-Piloten. `richter-sperre.js` nicht
-  übernehmen („Mit KI erkennen“ bleibt, HS5).
-- **0.1.18, Maske:** Telefonnummern mit Klammern ohne „Tel.“ davor („+49 (0) 4321 …“, „(04321) …“) bleiben lesbar. Angaben ab etwa 10 000 Zeichen lassen die Maske scheitern: seit 0.1.17 geht
-  dann nichts hinaus, und es erscheint nur ein fester Satz (`stumm` in `tor-dicht.ts`, `fehlerSatz` in `bruecke.ts`). **Fehlertexte der Maske nie anzeigen oder protokollieren.**
+- **0.1.18, Textkern:** aus WPP 1.0.33, erst nach dessen Veröffentlichung pinnen. **Fehlertexte der Maske nie anzeigen oder protokollieren.**
 - **0.1.18, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
   Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
   von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
