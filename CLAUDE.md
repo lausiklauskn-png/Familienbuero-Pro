@@ -530,6 +530,9 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
+- **0.1.18, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
+  Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
+  von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.
