@@ -103,7 +103,10 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 - **Android:** `handy/` (Capacitor; das Android-Projekt entsteht bei jedem Lauf frisch), Ablauf `android.yml`
   (von Hand, `veroeffentlichen=ja` → Vorab-Release `android-v<Fassung>-test`). Speichern nach
   Dokumente/Familienbuero (`saveInAndroidShell` in `lib/save-target.ts`). **Wegwerf-Schlüssel je Lauf.**
-- In beiden Hüllen gibt es keinen Offline-Worker (`isNativeShell`).
+- **In beiden Hüllen gibt es keinen Offline-Worker** (`isNativeShell`). Bis 0.1.16 stimmte das nur für die Startseite: der Editor meldete ihn an, wenn die Seite langsam lud
+  (Windows: aktiv mit Vorrat; Android: Anmeldung scheiterte, halber Vorrat blieb). Seit 0.1.17 meldet `index.ts` ihn dort nicht an, Startseite und Editor räumen Reste auf
+  (`raeumeWorkerAuf`), und `public/sw.js` tut unter `tauri.localhost` und `https://localhost` nichts. Probe `test/probe/huelle-worker-probe.mjs` 9 (Adressen der Hüllen nachgestellt,
+  je 17 Starts), `huelle-worker.test.ts` 6. Echtes WebView2 nicht geprüft.
 - **Android, Schriften (0.1.1):** die APK 0.1.0 öffnete kein Dokument („cellGetMetrics“/„m_pFaceInfo“ of null,
   leeres Schriftfeld). Ursache: Capacitor liefert für Adressen ohne Dateiendung die Startseite aus – die
   Schriftdateien heißen `fonts/000` … ohne Endung. Darum `"html5mode": false` in `handy/capacitor.config.json`;
@@ -406,6 +409,8 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   „Name“ werden verdeckt, wenn kein Warenkopf danebensteht; steht im Dokument selbst ‹NAME-1›, kommt es als ⟦NAME-1⟧ zurück.
 - Die vierte Durchsicht hat den Masken-Stand `3615adae` freigegeben; danach nur deren kleine Reste (Geburtsdatum hinter einer Straße, kurze Vornamen, lange Namen, keine
   Krankheitsgruppe „[Psyche]“ mehr). Offen: eine Frist in einer Zeile mit fehlender Zelle gilt als Geburtsdatum (kommt richtig zurück).
+- Freigegeben ist auch `766e943a`. Kleinigkeiten daraus, offen: eine Text-Tabelle, deren erste Zeile keinen Namen hat, kann lesbar bleiben (zuerst angehen); „Geburtstagsfeier Marktplatz
+  12.10.2026“ gilt als Geburtsdatum; mit „Li“ im Profil wird „Li-Ion-Akku“ teils verdeckt.
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
