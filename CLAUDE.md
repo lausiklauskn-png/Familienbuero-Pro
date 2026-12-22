@@ -111,6 +111,9 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Capacitor Pfade ohne Punkt gar nicht aus (APK 0.1.1: „Schriftarten nicht hochgeladen“, code -26).
   Seit 0.1.2 erweitert `handy/capacitor-anpassen.mjs` im Ablauf die Bedingung in `WebViewLocalServer.java`
   (nach `npm install`, vor `cap add`); der Schritt bricht ab, wenn die Stelle anders aussieht. Seiten in der APK immer mit `.html` ansteuern.
+- **Android ohne Neustart (0.1.16):** `handy/manifest-anpassen.mjs` ergänzt `configChanges` (Schriftgröße, fette Schrift, Schreibrichtung, Farbmodus, Touch …;
+  Werte wie Workflow PDF Pro `docs/ANDROID-GERAETE.md`), sonst startet Android die App bei der Umstellung neu und Getipptes ist weg. Bricht ab, wenn die Vorlage
+  anders aussieht. Probe `huellen.test.ts` an Capacitors echter Vorlage. Offen von dort: Falz, Lesestelle, `adjustResize`, Emulator-Probe.
 - **„Öffnen mit“ (0.1.1):** `public/oeffnen-mit.js` (Start- und Editorseite) nimmt in den Hüllen die im
   Dateimanager gewählte Datei entgegen und legt sie in die Übergabe von „Datei öffnen“. Android: Anmeldung
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
