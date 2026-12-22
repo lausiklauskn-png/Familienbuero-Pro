@@ -224,7 +224,16 @@ Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan
 Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während
 Android nach der Erlaubnis fragte, ging der Stopp im Editor und im Co-Piloten verloren. `lib/sprache/aufnahme-sicher.ts` beendet sofort und schließt ein Mikrofon, das noch aufgeht;
 Editor und Co-Pilot starten **nur über `diktatStarten`** (gibt den Halt sofort zurück), das Testfeld nimmt `aufnehmenSicher`. Sprachkern unverändert; ist er an der Quelle behoben (MR, MX), wird
-die erste Probe in `mikrofon-stopp.test.ts` (7, mit Gegenproben) rot: dann kann der Baustein weg. Browser `editor-mikro-probe.mjs` 25, `sprache-probe.mjs` 35. Echtes Mikrofon ungeprüft.
+die erste Probe in `mikrofon-stopp.test.ts` (17, mit Gegenproben) rot: dann kann der Baustein weg. Browser `editor-mikro-probe.mjs` 25, `sprache-probe.mjs` 35. Echtes Mikrofon ungeprüft.
+
+Drei weitere Fälle (Befund PB, 22.12.2026):
+
+- **Kern scheitert nach dem Öffnen** (kein Tonkanal frei): das Mikrofon blieb an, `aufnehmenSicher` schließt es jetzt.
+- **Android-App:** das Plugin kennt keinen Stopp, bevor es läuft (Erlaubnis-Frage, Mikrofon einstellen), und finge danach doch an. `androidHoeren` und die Weiche der Brücke
+  im PDF-Teil enden darum sofort und halten an, was dann noch anfängt. Im Testfeld läuft das Einstellen als `vorher` in `aufnehmenSicher`; „Fertig“ gilt auch währenddessen.
+- **Browser mit fest gewähltem Mikrofon:** war schon dicht, auch wenn das Mikrofon des Geräts einspringt; jetzt mit Probe.
+- Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
+  `docs/BAUANLEITUNG_SPRACHEINGABE.md`; Java nur gelesen, am Gerät ungeprüft.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 

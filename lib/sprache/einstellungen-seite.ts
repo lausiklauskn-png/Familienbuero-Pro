@@ -385,14 +385,16 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     // Android-App mit Bluetooth-/USB-Mikrofon: für die Aufnahme dorthin leiten.
     const P = androidDiktat();
     const mik = androidMikrofon();
-    if (P?.mikrofonSetzen && mik > 0) {
-      await Promise.resolve(P.mikrofonSetzen({ id: mik })).catch(() => undefined);
-      const loesen = (): void => void Promise.resolve(P.mikrofonLoesen?.()).catch(() => undefined);
-      window.setTimeout(loesen, 61000);
+    const umleiten = P?.mikrofonSetzen && mik > 0 ? P : null;
+    const a = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity }, async () => {
+      await Promise.resolve(umleiten?.mikrofonSetzen?.({ id: mik })).catch(() => undefined);
+    });
+    aufn = a;
+    if (umleiten) {
+      const loesen = (): void => void Promise.resolve(umleiten.mikrofonLoesen?.()).catch(() => undefined);
+      void a.fertig.then(loesen, loesen);
       window.addEventListener('pagehide', loesen, { once: true });
     }
-    const a = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity });
-    aufn = a;
     let ton: { audio: Float32Array };
     try {
       ton = await a.fertig;

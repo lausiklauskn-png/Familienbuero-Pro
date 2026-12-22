@@ -170,6 +170,7 @@
         return r;
       });
     };
+    var diktatDran = 0;
     var FbErkennung = function () {
       this.lang = 'de-DE';
       this.continuous = true;
@@ -227,18 +228,33 @@
         var o = { language: spracheOk(self.lang) };
         if (mik.indexOf('android:') === 0 && Number(mik.slice(8)) > 0) o.mikrofon = Number(mik.slice(8));
         if (self.onstart) self.onstart();
-        Promise.resolve(DIKTAT.start(o)).catch(function (f) {
-          weg2();
-          var c = String((f && f.code) || '');
-          ende(
-            c === 'DIKTAT_NOT_ALLOWED'
-              ? 'not-allowed'
-              : c === 'DIKTAT_BAD_INPUT'
-                ? 'language-not-supported'
-                : 'audio-capture',
-          );
-        });
+        // Ein Stopp, bevor das Plugin läuft (Erlaubnis-Frage, Mikrofon einstellen), ginge dort verloren: hier sofort zu Ende,
+        // und was dann noch anfängt, wird gleich beendet (wie androidHoeren in lib/sprache/android-diktat.ts).
+        var meins = (diktatDran += 1);
+        var laeuft = false;
+        Promise.resolve(DIKTAT.start(o)).then(
+          function () {
+            laeuft = true;
+            if (zu && meins === diktatDran) Promise.resolve(DIKTAT.stop()).catch(function () {});
+          },
+          function (f) {
+            weg2();
+            var c = String((f && f.code) || '');
+            ende(
+              c === 'DIKTAT_NOT_ALLOWED'
+                ? 'not-allowed'
+                : c === 'DIKTAT_BAD_INPUT'
+                  ? 'language-not-supported'
+                  : 'audio-capture',
+            );
+          },
+        );
         lauf.stopp = function () {
+          if (!laeuft) {
+            weg2();
+            ende('');
+            return;
+          }
           Promise.resolve(DIKTAT.stop()).catch(function () {
             weg2();
             ende('');

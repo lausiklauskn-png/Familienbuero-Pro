@@ -47,6 +47,8 @@ public class AndroidDiktatPlugin extends Plugin {
     private boolean aktiv;
     private boolean beendet = true;
     private int fehlerFolge;
+    /** Zählt die Diktate: der Nachlauf des alten Stopps darf ein neues Diktat nicht beenden. */
+    private int lauf;
 
     @PluginMethod public void verfuegbar(PluginCall call) {
         boolean da;
@@ -133,7 +135,8 @@ public class AndroidDiktatPlugin extends Plugin {
             if (erkenner == null || beendet) { ende(""); call.resolve(); return; }
             try { erkenner.stopListening(); } catch (Exception e) { ende(""); }
             // Kommt kein letzter Abschnitt mehr, endet es trotzdem.
-            haupt.postDelayed(() -> { if (!beendet) ende(""); }, 3000);
+            final int dieser = lauf;
+            haupt.postDelayed(() -> { if (!beendet && lauf == dieser) ende(""); }, 3000);
             call.resolve();
         });
     }
@@ -149,6 +152,7 @@ public class AndroidDiktatPlugin extends Plugin {
             catch (Exception e) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
             erkenner.setRecognitionListener(new Hoerer());
             setzen(call.getInt("mikrofon", 0));
+            lauf++;
             aktiv = true;
             beendet = false;
             fehlerFolge = 0;

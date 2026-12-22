@@ -46,7 +46,14 @@ const CODE: Record<string, string> = {
   DIKTAT_BAD_INPUT: 'language-not-supported',
 };
 
-/** Hört mit Androids Erkennung zu, bis stopp() kommt. */
+/** Zählt die Diktate: ein verspäteter Halt des alten darf das neue nicht beenden. */
+let dran = 0;
+
+/**
+ * Hört mit Androids Erkennung zu, bis stopp() kommt. Ein Stopp, bevor sie läuft (Android fragt nach der Erlaubnis, das gewählte Mikrofon
+ * wird eingestellt), kennt das Plugin nicht: es meldet kein Ende und finge danach doch noch an. Darum endet es hier sofort, und was dann
+ * noch anfängt, wird gleich beendet.
+ */
 export function androidHoeren(
   sprache: string,
   h: AndroidHandlungen,
@@ -58,7 +65,9 @@ export function androidHoeren(
     h.beiEnde('nicht-da');
     return { stopp() {} };
   }
+  const meins = ++dran;
   let zu = false;
+  let laeuft = false;
   const abos: Array<Promise<Abo> | Abo> = [];
   const aufraeumen = (): void => {
     for (const a of abos) void Promise.resolve(a).then((x) => x?.remove?.());
@@ -80,12 +89,17 @@ export function androidHoeren(
     P.addListener('ende', (d) => ende(d?.fehler || undefined)),
   );
   const sp = /^[a-z]{2}-[A-Z]{2}$/.test(sprache) ? sprache : 'de-DE';
-  Promise.resolve(P.start({ language: sp, ...(mikrofon > 0 ? { mikrofon } : {}) })).catch(
+  Promise.resolve(P.start({ language: sp, ...(mikrofon > 0 ? { mikrofon } : {}) })).then(
+    () => {
+      laeuft = true;
+      if (zu && meins === dran) Promise.resolve(P.stop()).catch(() => undefined);
+    },
     (f: { code?: string; message?: string }) => ende(CODE[String(f?.code || '')] || 'nicht-da'),
   );
   return {
     stopp() {
       if (zu) return;
+      if (!laeuft) return ende();
       Promise.resolve(P.stop()).catch(() => ende());
     },
   };

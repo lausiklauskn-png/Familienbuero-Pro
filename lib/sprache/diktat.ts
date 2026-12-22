@@ -99,6 +99,10 @@ export async function diktieren(
   };
   const ende = h.beiEnde;
   h = { ...h, beiEnde: (f) => (zurueck(), ende(f)) };
+  if (abgesagt()) {
+    h.beiEnde();
+    return nichts;
+  }
 
   if (!(await mikroErlaubnis({ wo: 'editor', schluessel: WEITER_SPEICHER, vorher: freigeben }))) {
     h.beiEnde('not-allowed');
