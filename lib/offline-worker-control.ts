@@ -25,6 +25,22 @@ export function isNativeShell(scope: object = globalThis): boolean {
   return Boolean(s.__TAURI_INTERNALS__) || s.Capacitor?.isNativePlatform?.() === true;
 }
 
+/** In einer Hülle gibt es keinen Offline-Worker. Bis 0.1.16 meldete der Editor trotzdem einen an, wenn die Seite langsam lud: unseren
+ *  Worker und seine Vorräte wegnehmen (dasselbe auf der Startseite in public/sw-register.js). */
+export async function raeumeWorkerAuf(
+  worker: Pick<ServiceWorkerContainer, 'getRegistrations'> | undefined = navigator.serviceWorker,
+  vorrat: Pick<CacheStorage, 'keys' | 'delete'> | undefined = globalThis.caches,
+): Promise<void> {
+  try {
+    for (const r of (await worker?.getRegistrations()) ?? [])
+      if (/\/sw\.js(?:\?|$)/.test((r.active ?? r.waiting ?? r.installing)?.scriptURL ?? '')) await r.unregister();
+    for (const name of (await vorrat?.keys()) ?? [])
+      if (/^document-editor-(?:core|runtime)-/.test(name)) await vorrat!.delete(name);
+  } catch {
+    /* ohne diese Fähigkeit gibt es auch nichts aufzuräumen */
+  }
+}
+
 /** The page chooses the response policy; a Service Worker itself is not isolated. */
 export function appWorkerScriptURL(href = location.href, isolated = globalThis.crossOriginIsolated === true): string {
   const url = new URL(appRoot(href) + 'sw.js', href);

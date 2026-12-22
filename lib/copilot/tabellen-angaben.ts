@@ -7,17 +7,17 @@ import type { Teil } from './textsuche';
 
 type Sorte = 'name' | 'zahl' | 'ort';
 const NAME =
-  /^(?:(?:voller |vollständiger )?(?:vor|nach|familien|geburts|ruf|zu)?namen?(?: ?(?:,|und|\/|&) ?(?:vor|nach|familien)?namen?)?|(?:name|vorname|nachname) (?:des|der|vom) .{2,40}|ansprechpartner(?:in)?|kontakt(?:person)?|(?:konto)?inhaber(?:in)?|(?:ver)?mieter(?:in)?|patient(?:in)?|versicherte[rn]?|mitglied(?:er)?|antragsteller(?:in)?|empfänger(?:in)?|absender(?:in)?|teilnehmer(?:in)?|schüler(?:in)?|mitarbeiter(?:in)?|kund(?:e|in)|kind(?:er)?|mutter|vater|ehe(?:mann|frau|partner(?:in)?)|person(?:en)?|betreuer(?:in)?|trainer(?:in)?|lehrer(?:in)?|arzt|ärztin|hausarzt)$/iu;
+  /^(?:(?:voller |vollständiger )?(?:vor|nach|familien|geburts|ruf|zu)?namen?(?: ?(?:,|und|\/|&) ?(?:vor|nach|familien)?namen?)?|(?:name|vorname|nachname) (?:des|der|vom) .{2,40}|ansprechpartner(?:in)?|kontakt(?:person)?|(?:konto)?inhaber(?:in)?|(?:ver)?mieter(?:in)?|patient(?:in)?|versicherte[rn]?|mitglied(?:er)?|antragsteller(?:in)?|empfänger(?:in)?|absender(?:in)?|teilnehmer(?:in)?|schüler(?:in)?|mitarbeiter(?:in)?|kund(?:e|in)|kind(?:er)?|mutter|vater|ehe(?:mann|frau|partner(?:in)?)|person(?:en)?|betreuer(?:in)?|trainer(?:in)?|lehrer(?:in)?|arzt|ärztin|hausarzt|notfallkontakt|lehrkr(?:aft|äfte)|beschäftigte[rn]?|verantwortliche?[rn]?|(?:sach)?bearbeiter(?:in)?|bevollmächtigte[rn]?|erziehungsberechtigte[rn]?|gast|gäste|(?:first|last|full|given|family|middle)? ?names?|surname|contact(?: person)?|customer|patient|teacher|employee|member|student|tenant|owner|parent|child)$/iu;
 const ZAHL =
-  /^(?:geburtsdatum|geburtstag|geb\.?(?:-?datum)?|geb\. am|geboren(?: am)?|telefon(?:nummer|nr\.?)?|tel\.?|handy(?:nummer)?|mobil(?:nummer|telefon)?|fax|rufnummer|festnetz|e-?mail(?:-?adresse)?|mail|iban|bic|konto(?:nummer|verbindung|-?nr\.?)?|bankverbindung|steuer-?id(?:nr\.?)?|steuernummer|(?:renten|kranken|sozial)?-?versicherungs-?(?:nummer|nr\.?)|versicherten-?(?:nummer|nr\.?)|sv-?(?:nummer|nr\.?)|kvnr|(?:kunden|mitglieds|vertrags|personal|patienten|ausweis|pass)-?(?:nummer|nr\.?)|personalausweis|reisepass|kennzeichen|plz|postleitzahl)$/iu;
+  /^(?:geburtsdatum|geburtstag|geb\.?(?:-?datum)?|geb\. am|geboren(?: am)?|telefon(?:nummer|nr\.?)?|tel\.?|handy(?:nummer)?|mobil(?:nummer|telefon)?|fax|rufnummer|festnetz|e-?mail(?:-?adresse)?|mail|iban|bic|konto(?:nummer|verbindung|-?nr\.?)?|bankverbindung|steuer-?id(?:nr\.?)?|steuernummer|(?:renten|kranken|sozial)?-?versicherungs-?(?:nummer|nr\.?)|versicherten-?(?:nummer|nr\.?)|sv-?(?:nummer|nr\.?)|kvnr|(?:kunden|mitglieds|vertrags|personal|patienten|ausweis|pass)-?(?:nummer|nr\.?)|personalausweis|reisepass|kennzeichen|plz|postleitzahl|date of birth|birth ?(?:date|day)|dob|phone(?: number)?|mobile(?: number)?|cell|email(?: address)?|account(?: number)?|zip(?: code)?|postcode|passport(?: number)?|ssn)$/iu;
 const ORT =
-  /^(?:anschrift|(?:post|wohn|liefer|rechnungs)?adresse|stra(?:ß|ss)e(?: ?(?:,|und|\/|&) ?(?:nr\.?|hausnummer|hausnr\.?))?|wohnort|geburtsort|plz ?(?:,|und|\/|&)? ?(?:wohn)?ort|ort)$/iu;
+  /^(?:anschrift|(?:post|wohn|liefer|rechnungs)?adresse|stra(?:ß|ss)e(?: ?(?:,|und|\/|&) ?(?:nr\.?|hausnummer|hausnr\.?))?|wohnort|geburtsort|plz ?(?:,|und|\/|&)? ?(?:wohn)?ort|ort|(?:home |street |postal )?address|street|city|town|place of birth)$/iu;
 /** Gewöhnliche Wörter in Köpfen und Listen: nie ein Name. */
 const GEWOEHNLICH =
   /^(?:betrag|beitrag|summe|gesamt|preis|menge|anzahl|stück|einheit|datum|monat|jahr|tag|uhrzeit|zeit|von|bis|status|stand|art|typ|nr\.?|nummer|lfd\.? ?nr\.?|pos\.?|position|titel|thema|betreff|bemerkung(?:en)?|notiz(?:en)?|kommentar|hinweis|bezahlt|offen|ja|nein|miete|nebenkosten|kaution|strom|gas|wasser|heizung|versicherung|versicherungen|bank|firma|abteilung|beruf|rolle|funktion|klasse|gruppe|raum|zimmer|artikel|produkt|kategorie|bezeichnung|beschreibung|einnahmen|ausgaben|saldo|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|unterschrift|geschlecht|familienstand|alter|männlich|weiblich|ledig|verheiratet)$/iu;
 /** Eine Spalte „Name“ neben diesen Köpfen nennt Dinge, keine Personen. */
 const WARE =
-  /^(?:artikel(?:nummer|nr\.?)?|produkt|preis|einzelpreis|menge|stück|stückpreis|lager|bestand|größe|gewicht)$/iu;
+  /^(?:artikel(?:nummer|nr\.?)?|produkt|preis|einzelpreis|menge|stück|stückpreis|lager|bestand|größe|gewicht|gerät|material|zutat|einheit|tarif|seriennummer|price|quantity|qty|item|product)$/iu;
 
 const putzen = (t: string) =>
   t
@@ -36,7 +36,13 @@ function passt(sorte: Sorte, roh: string): boolean {
   if (w.length < 2 || w.length > 120 || istKopf(w)) return false;
   if (sorte === 'zahl') return /\d{3}|@|\d\.\s?\d/.test(w);
   if (sorte === 'ort') return /\p{L}{2}/u.test(w);
-  return /\p{L}{2}/u.test(w) && !/\d/.test(w) && w.split(' ').length <= 6 && !istFirma(w);
+  // Ein Satz unter „Kunde“ oder „Kinder“ ist kein Name: höchstens neun Wörter, alle groß (oder „von“, „de“ …); klein nur zu zweit.
+  const worte = w.split(/[\s,]+/).filter(Boolean),
+    gross = worte.every(
+      (x) =>
+        /^\p{Lu}/u.test(x) || /^(?:von|vom|van|der|den|dem|de|di|da|du|del|la|le|zu|zur|zum|und|bin|al|el)$/u.test(x),
+    );
+  return /\p{L}{2}/u.test(w) && !/[\d!?:;=€]|\p{Ll}{3}\.$/u.test(w) && worte.length <= (gross ? 9 : 2) && !istFirma(w);
 }
 
 const ZELLE = /^([A-Z]{1,3})(\d+)$/;
@@ -58,7 +64,13 @@ function ausZellen(orte: Zelle[]): string[] {
     if (!sorte) continue;
     const reihe = (zeilen.get(o.r) || []).filter((c) => c !== o.c).map((c) => zelle.get(`${o.r},${c}`)!);
     if (sorte === 'name' && reihe.some((x) => WARE.test(kopf(x))) && !reihe.some(sorteVon)) continue;
-    if (/^ort$/iu.test(kopf(o.text)) && ![...reihe, zelle.get(`${o.r - 1},${o.c}`) || ''].some(sorteVon)) continue;
+    if (
+      /^ort$/iu.test(kopf(o.text)) &&
+      ![...reihe, zelle.get(`${o.r - 1},${o.c}`) || ''].some(
+        (x) => sorteVon(x) && !/^(?:kontakt|ansprech)/iu.test(kopf(x)),
+      )
+    )
+      continue;
     // Beschriftung links: der nächste Wert in derselben Zeile (verbundene Zellen lassen Lücken).
     const rechts = (zeilen.get(o.r) || []).filter((c) => c > o.c && c <= o.c + 4).sort((a, b) => a - b)[0];
     if (rechts && passt(sorte, zelle.get(`${o.r},${rechts}`)!)) aus.push(putzen(zelle.get(`${o.r},${rechts}`)!));
@@ -133,14 +145,17 @@ export function angabenAusText(text: string): string[] {
       .filter((z) => !/^\[[^\]|;\t]{1,40}\]$/.test(z));
   for (const { da, teilen, streng } of TRENNER) {
     let block: Zelle[] = [],
-      spalten = 0;
+      spalten = 0,
+      sorten: Sorte[] = [];
     const schluss = () => {
       if (block.length) for (const w of ausZellen(block)) aus.add(w);
       block = [];
       spalten = 0;
+      sorten = [];
     };
     zeilen.forEach((zeile, r) => {
-      if (/^[\s|:+=-]+$/.test(zeile) && zeile.trim()) return;
+      // Trennzeile einer Markdown-Tabelle oder eine Leerzeile mitten darin.
+      if (/^[\s|:+=-]*$/.test(zeile)) return;
       const zellen = da.test(zeile)
         ? teilen(zeile, spalten).map((x) =>
             x
@@ -152,6 +167,11 @@ export function angabenAusText(text: string): string[] {
       if (zellen.length < 2) return schluss();
       if (streng && zellen.filter(istKopf).length >= 2 && zellen.some(sorteVon)) schluss();
       else if (streng && !spalten) return;
+      const neu = zellen.map(sorteVon).filter((x): x is Sorte => Boolean(x));
+      if (neu.length) sorten = [...new Set([...sorten, ...neu])];
+      // Eine Zelle fehlt oder ist zu viel: welche, sagt die Zeile nicht. Dann gilt jede Zelle, die zu irgendeinem Kopf passt.
+      else if (spalten > 2 && zellen.length !== spalten)
+        for (const x of zellen) if (sorten.some((k) => passt(k, x))) aus.add(putzen(x));
       spalten ||= zellen.length;
       zellen.forEach((x, c) => {
         if (x) block.push({ r: r + 1, c: c + 1, text: x });

@@ -5,6 +5,7 @@
 // gespeicherten Datei, Seiten ordnen, Zusammenführen, Hybrid „Schnell → Genau“, kein Verlust beim Weitertippen und beim
 // Wechsel. Je Teil eine Gegenprobe. FOTOS=<Ordner> legt Bilder ab. Alle Dokumente sind erfunden.
 import { chromium } from '@playwright/test';
+import { ohneRandlos } from '../../handy/ohne-randlos.mjs';
 
 const URL_ = process.env.PROBE_URL || 'http://localhost:4173/workflow-pdf/index.html';
 let gruen = 0;
@@ -191,26 +192,11 @@ async function bearbeiten() {
   await pg.focus('#wppSeiten [data-seite-karte="2"]');
   await pg.keyboard.press('Alt+ArrowLeft');
   await pg.keyboard.press('Alt+ArrowLeft');
-  // 0.1.16: „Löschen“ ist nicht erreichbar, weder mit Maus oder Finger noch mit der Tastatur (kommt mit 0.1.17 zurück)
-  const loeschen = () =>
-    pg.evaluate(() => {
-      const k = [...document.querySelectorAll('#wppSeiten [data-seite-weg]')];
-      k.forEach((b) => b.focus());
-      return { da: k.length, sichtbar: k.filter((b) => b.offsetWidth || b === document.activeElement).length };
-    });
-  const jetzt = await loeschen();
+  // „Löschen“ war in 0.1.16 ausgeblendet; seit der Baustein „PDFs ohne Reste“ da ist, ist es wieder erreichbar.
   soll(
-    jetzt.da === 3 && jetzt.sichtbar === 0,
-    `Seitenraster ohne „Löschen“ (${jetzt.sichtbar} von ${jetzt.da} erreichbar)`,
+    (await pg.locator('#wppSeiten [data-seite-weg]:visible').count()) === 3,
+    'Seitenraster: „Löschen“ je Seite wieder da',
   );
-  soll(await pg.isVisible('#wppSeiten [data-seite-drehen]'), 'Seitenraster: „Drehen“ bleibt');
-  await pg.evaluate(
-    () =>
-      [...document.styleSheets].find((s) => /fb-wfpdf-thema/.test(s.href)) &&
-      (document.querySelector('link[href*="fb-wfpdf-thema"]').disabled = true),
-  );
-  soll((await loeschen()).sichtbar === 3, 'Gegenprobe: ohne die Regel des Familienbüros wäre „Löschen“ da');
-  await pg.evaluate(() => (document.querySelector('link[href*="fb-wfpdf-thema"]').disabled = false));
   await pg.click('#wppSeiten [data-seiten-ok]');
   await pg.waitForFunction(() => /Seiten übernommen/.test(document.getElementById('toast').textContent));
   soll((await gespeichert(pg, id)).blatt === '312', 'Seiten umgeordnet und gespeichert');
@@ -326,6 +312,116 @@ async function verlust() {
   soll(verloren !== TEXT, `Gegenprobe: ohne Tipp-Brücke fehlen Zeichen (${JSON.stringify(verloren)})`);
 
   soll(b === '12345', '„Rückgängig“ von A lässt das inzwischen geöffnete B in Ruhe');
+}
+
+// ---------- 3b. Markieren: kein Strich geht verloren, auch nicht beim Wechseln oder Beenden (WPP 1.0.32) ----------
+async function striche() {
+  const ziehen = async (pg, anzahl) => {
+    await pg.click('#wppWzLeiste [data-gruppe="markieren"]');
+    const k = await pg.evaluate(() => {
+      const r = document.querySelector('#seiten > .seite canvas').getBoundingClientRect();
+      return { l: r.left, t: r.top, w: r.width, h: r.height };
+    });
+    for (let i = 0; i < anzahl; i++) {
+      const y = k.t + ((842 - (704 - i * 30)) / 842) * k.h;
+      await pg.mouse.move(k.l + k.w * 0.11, y);
+      await pg.mouse.down();
+      await pg.mouse.move(k.l + k.w * 0.4, y, { steps: 2 });
+      await pg.mouse.up();
+    }
+  };
+  const marken = (pg, id) =>
+    pg.evaluate(async (id) => {
+      const d = await window.pdfjsLib.getDocument({ data: (await window.WFP.DB.getFile(id)).slice(0) }).promise;
+      return (await (await d.getPage(1)).getAnnotations()).filter((a) => a.subtype === 'Highlight').length;
+    }, id);
+  /** Wartet, bis die Datei so viele Markierungen trägt; `waitForFunction` wartete hier nicht (async). */
+  const bis = async (pg, id, soll) => {
+    let n = 0;
+    for (let i = 0; i < 40 && (n = await marken(pg, id)) < soll; i++) await pg.waitForTimeout(400);
+    return n;
+  };
+  const ANZAHL = 8;
+  const lauf = async (art) => {
+    const { c, pg } = await seite({ h: 1000, speicher: { fb_wpp_ocr_an: '0' } });
+    const id = await anlegen(pg, 'Strich', 1);
+    const zwei = await anlegen(pg, 'Anderes', 1);
+    await oeffnen(pg, id);
+    // Die Textlage der Seite kommt spät, oder ihr Lesen scheitert einmal.
+    await pg.evaluate((art) => {
+      if (art === 'schnell') return;
+      const pdf = window.__wfpdf.S.pdf;
+      const g = pdf.getPage.bind(pdf);
+      let n = 0;
+      pdf.getPage = async (i) => {
+        if (art === 'fehler' && n++ < 1) throw new Error('Lesen gescheitert');
+        if (art === 'wechsel') await new Promise((r) => setTimeout(r, 2500));
+        return g(i);
+      };
+      const DB = window.WFP.DB;
+      const get = DB.get;
+      DB.get = async function (s, k) {
+        const r = await get.call(DB, s, k);
+        return s === 'texte' && r ? { ...r, seiten: [] } : r;
+      };
+    }, art);
+    await ziehen(pg, ANZAHL);
+    if (art === 'wechsel') await pg.evaluate((n) => void window.__wfpdf.oeffneDok(n), zwei);
+    const n = await bis(pg, id, ANZAHL);
+    await c.close();
+    return n;
+  };
+  const [schnell, wechselt, gescheitert] = await Promise.all(['schnell', 'wechsel', 'fehler'].map(lauf));
+  soll(schnell === ANZAHL, `schnell hintereinander markiert: ${schnell} von ${ANZAHL} Strichen in der Datei`);
+  soll(wechselt === ANZAHL, `gleich ins andere Dokument gewechselt: ${wechselt} von ${ANZAHL}`);
+  soll(gescheitert === ANZAHL, `Lesen der Seite scheitert einmal: ${gescheitert} von ${ANZAHL}`);
+
+  /** Die App wird mitten im Markieren beendet und neu gestartet. */
+  const beenden = async (ohneNotstand) => {
+    const { c, pg } = await seite({ h: 1000, speicher: { fb_wpp_ocr_an: '0' } });
+    if (ohneNotstand) {
+      await c.addInitScript(() => {
+        const auf = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (n, ...r) {
+          if (/Striche/.test(n)) throw new Error('gestellt');
+          return auf.call(this, n, ...r);
+        };
+      });
+      await pg.reload();
+      await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    }
+    const id = await anlegen(pg, 'Abbruch', 1);
+    await oeffnen(pg, id);
+    // Das Speichern der Datei bleibt hängen, die Striche sind also nur angenommen.
+    await pg.evaluate(() => {
+      const DB = window.WFP.DB;
+      window.WPPDateiMitText = DB.putFile = () => new Promise(() => {});
+    });
+    await ziehen(pg, 3);
+    await pg.waitForTimeout(1200);
+    const vorher = await marken(pg, id);
+    const namen = await c.newPage();
+    await namen.goto(new URL('../was-kann.html', URL_).href);
+    const dbs = await namen.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    await namen.close();
+    await pg.close();
+    const neu = await c.newPage();
+    await neu.goto(URL_);
+    await neu.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    const nachher = ohneNotstand ? (await neu.waitForTimeout(5000), await marken(neu, id)) : await bis(neu, id, 3);
+    await c.close();
+    return { vorher, nachher, dbs };
+  };
+  const [mit, ohne] = await Promise.all([beenden(false), beenden(true)]);
+  soll(
+    mit.vorher === 0 && mit.nachher === 3,
+    `beendet vor dem Speichern: nach dem Neustart nachgetragen (${mit.vorher} → ${mit.nachher} von 3)`,
+  );
+  soll(ohne.nachher === 0, `Gegenprobe ohne den Merker: die Striche wären weg (${ohne.nachher})`);
+  soll(
+    mit.dbs.includes('FamilienbueroWPPStriche1') && !mit.dbs.includes('WPPStricheNotstand1'),
+    `der Merker liegt in der eigenen Datenbank (${mit.dbs.filter((n) => /trich/.test(n))})`,
+  );
 }
 
 // ---------- 4. Hybrid: eine schlecht gelesene Seite liest „Genau“ nach ----------
@@ -460,6 +556,74 @@ async function einstellungen() {
   await c.close();
 }
 
+// Android mit Drei-Tasten-Leiste (hoch unten, quer rechts, je 48 px). In der App hält FensterRaender den
+// Inhalt frei: die Seite ist um die Leisten kleiner und verlangt kein „viewport-fit=cover“. Gegenprobe: dieselbe Seite randlos. Gezählt: Knöpfe, deren Mitte darunter liegt.
+async function tasten() {
+  const unterDenTasten = async (w, h, app) => {
+    const rand = w < h ? { top: 24, bottom: 48, right: 0 } : { top: 24, bottom: 0, right: 48 };
+    const { c, pg } = await seite({ w, h });
+    const cdp = await c.newCDPSession(pg);
+    if (app) {
+      await pg.addInitScript(() => (window.Capacitor = { isNativePlatform: () => true, Plugins: {} }));
+      // Wie im Android-Paket: derselbe Schritt, der dort über den gebauten Stand läuft.
+      await pg.route(/workflow-pdf\/index\.html/, async (r) => {
+        const a = await r.fetch();
+        await r.fulfill({ response: a, body: ohneRandlos(await a.text()) });
+      });
+      await pg.reload();
+      await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    }
+    const randlos = await pg.evaluate(() => document.querySelector('meta[name=viewport]').content.includes('cover'));
+    if (randlos) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { ...rand, left: 0 } });
+    else await pg.setViewportSize({ width: w - rand.right, height: h - rand.top - rand.bottom });
+    const id = await anlegen(pg, 'Erfundener Bescheid', 3);
+    await oeffnen(pg, id);
+    const drunter = new Set();
+    for (const n of ['', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe']) {
+      if (n)
+        await pg.evaluate(
+          (n) => [...document.querySelectorAll('.wpp-wzleiste button')].find((x) => x.textContent.includes(n)).click(),
+          n,
+        );
+      await pg.waitForTimeout(500);
+      const l = await pg.evaluate(
+        ({ unten, rechts }) =>
+          [...document.querySelectorAll('button, input, select')]
+            .filter((e) => {
+              const r = e.getBoundingClientRect(),
+                x = r.x + r.width / 2,
+                y = r.y + r.height / 2,
+                da = r.width && x > 0 && y > 0 && document.elementFromPoint(x, y);
+              return da && e.contains(da) && (y > unten || x > rechts);
+            })
+            .map((e) => (e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 24)),
+        // Ohne randlose Darstellung endet die Seite selbst vor den Tasten.
+        randlos
+          ? { unten: h - rand.bottom, rechts: w - rand.right }
+          : { unten: h - rand.top - rand.bottom, rechts: w - rand.right },
+      );
+      l.forEach((x) => drunter.add(x));
+      if (app && n === 'Markieren') await foto(pg, `tasten-${w}x${h}`);
+    }
+    await c.close();
+    return { randlos, drunter: [...drunter] };
+  };
+  for (const [w, h] of [
+    [360, 740],
+    [740, 360],
+  ]) {
+    const [app, web] = await Promise.all([unterDenTasten(w, h, true), unterDenTasten(w, h, false)]);
+    soll(
+      !app.randlos && !app.drunter.length,
+      `${w}×${h} Android-App: kein Knopf unter den Tasten ${app.drunter.join(', ')}`,
+    );
+    soll(
+      web.randlos && web.drunter.length > 0,
+      `${w}×${h} Gegenprobe randlos: ${web.drunter.length} Knöpfe lägen darunter`,
+    );
+  }
+}
+
 // Die Teile hängen nicht voneinander ab (je eigener Browser-Speicher) und laufen gleichzeitig.
 const teile = {
   a360: () => ansicht(360, 740),
@@ -467,9 +631,11 @@ const teile = {
   farben,
   bearbeiten,
   verlust,
+  striche,
   genau,
   ausgabe,
   einstellungen,
+  tasten,
 };
 const nur = process.env.NUR_TEIL?.split(',');
 await Promise.all(

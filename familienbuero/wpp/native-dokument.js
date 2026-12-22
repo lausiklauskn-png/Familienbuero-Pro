@@ -625,9 +625,11 @@
       var vv = window.visualViewport, boden = vv ? vv.offsetTop + vv.height : innerHeight, fuss = $('edFuss');
       if (fuss && getComputedStyle(fuss).display !== 'none' && fuss.offsetHeight) boden = Math.min(boden, fuss.getBoundingClientRect().top);
       if (zfEl && !zfEl.hidden && klasse() === 'schmal') boden = Math.min(boden, zfEl.getBoundingClientRect().top);
+      // Handy-Tasten: --sicher-unten (native.css) als Pixel über scroll-padding gelesen; bei offener Tastatur zählt nur der höhere Rand
+      var frei = boden; boden = Math.min(boden, innerHeight - (parseFloat(getComputedStyle(unter).scrollPaddingBottom) || 0)); frei -= boden;
       unter.style.maxWidth = Math.round(fr.width - 8) + 'px'; uw = unter.offsetWidth; uh = unter.offsetHeight;
       unter.style.left = Math.round(fr.left + (fr.width - uw) / 2) + 'px'; unter.style.top = Math.round(boden - uh - 4) + 'px';
-      unterPlatz(uh + 8); return;
+      unterPlatz(uh + 8 + Math.round(frei)); return;
     }
     if (unten) {
       var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, neu = !alt('unterVerdeckt'), x0 = neu ? fr.left : 0, x1 = neu ? fr.right : innerWidth;
@@ -663,14 +665,84 @@
 
   /* ---------- Markieren / Radieren ---------- */
   var marker = null, farbKasten = null;
-  function stueckeVon(i) {
-    var s = S(), d = s.doc, pdf = s.pdf;
-    return window.WFP.DB.get('texte', d.id).then(function (rec) {
-      if (rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length) return rec.seiten[i];
-      // sonst die Textschicht der offenen PDF – dieselbe Rechnung wie seitenText im Kern
-      return seitenStuecke(pdf, i);
+  /* id = Dokument (ohne: das offene). Ist dessen PDF gerade ersetzt oder zu, kommt der Text aus der gespeicherten Datei – ein Strich darf daran nicht scheitern. */
+  function stueckeVon(i, id) {
+    var DB = window.WFP.DB, k = id || S().doc.id;
+    var ausDatei = async function () { var b = await DB.getFile(k); if (!b) throw new Error('Datei fehlt'); var p = await window.pdfjsLib.getDocument({ data: b.slice(0) }).promise; try { return await seitenStuecke(p, i); } finally { try { p.destroy(); } catch (_) {} } };
+    var ausPdf = function () { var s = S(), pdf = s && s.doc && s.doc.id === k ? s.pdf : null; return pdf ? seitenStuecke(pdf, i).then(function (st) { var t = S(); if (t.doc && t.doc.id === k && t.pdf !== pdf && !st.length) return ausDatei(); return st; }, ausDatei) : ausDatei(); };
+    return DB.get('texte', k).then(function (rec) {
+      var da = rec && Array.isArray(rec.seiten) && rec.seiten[i] && rec.seiten[i].length ? rec.seiten[i] : null;
+      if (da) return da;
+      // sonst die Textschicht der PDF – dieselbe Rechnung wie seitenText im Kern
+      return ausPdf();
     });
   }
+  /* Notstand der Markierungen (pro-markieren.js, Fassung 7): angenommene, noch nicht gespeicherte Schritte in einer kleinen Browser-Datenbank, je
+     Ablage und Sitzung – wie der Notstand des Tresors (vault-notstand.js) unverschlüsselt im App-Speicher, bis der Schritt in der Datei steht.
+     Eine zweite, noch laufende Sitzung (zweites Fenster) behält ihre eigenen: sie hält eine Sperre (navigator.locks). */
+  var stricheNotstand = (function () {
+    if (!window.indexedDB) return null;
+    var NAME = 'WPPStricheNotstand1', sitzung = Date.now().toString(36) + Math.random().toString(36).slice(2), auf = null, L = navigator.locks;
+    // Solange die Ablage zu ist oder neu verbunden wird, meldet sie keine Kennung: dann gilt die zuletzt offene, sonst fände das Nachtragen nichts
+    var zuletzt = '', zu = function () { var v = window.WFPNativeVault; return !!v && (v.gate.blocked || v.gate.fault); };
+    var ablage = function () { if (zu()) return zuletzt; var v = window.WFPNativeVault, a = v && v.aktiv && v.aktiv(); return (zuletzt = a ? a.id : ''); };
+    var oeffnen = function () { return auf || (auf = new Promise(function (ja, nein) { var r = indexedDB.open(NAME, 1); r.onupgradeneeded = function () { r.result.createObjectStore('schritte', { keyPath: 'nr', autoIncrement: true }); };
+      r.onsuccess = function () { var db = r.result; db.onversionchange = db.onclose = function () { try { db.close(); } catch (_) {} auf = null; }; ja(db); }; r.onerror = function () { auf = null; nein(r.error); }; })); };
+    var tx = async function (art, tun) { var db = await oeffnen(); return new Promise(function (ja, nein) { var t = db.transaction('schritte', art), aus; tun(t.objectStore('schritte'), function (w) { aus = w; }); t.oncomplete = function () { ja(aus); }; t.onerror = t.onabort = function () { nein(t.error); }; }); };
+    if (L) L.request('wpp-striche-' + sitzung, function () { return new Promise(function () {}); }).catch(function () {});
+    return {
+      merken: function (e) { return tx('readwrite', function (s, aus) { var r = s.add(Object.assign({ ablage: ablage(), sitzung: sitzung }, e)); r.onsuccess = function () { aus(r.result); }; }); },
+      druck: function (nr, d) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, { druck: d })); }; }); },
+      weg: function (nr) { return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
+      // Dokument gelöscht: seine Schritte gleich mit
+      wegVon: function (k) { return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
+      lesen: async function () {
+        var l = await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; }), da = new Set();
+        if (L && L.query) (await L.query()).held.forEach(function (x) { da.add(x.name); });
+        while (zu()) await new Promise(function (r) { setTimeout(r, 200); }); var hier = ablage();
+        return l.filter(function (e) { return e.ablage === hier && e.sitzung !== sitzung && !da.has('wpp-striche-' + e.sitzung); });
+      }
+    };
+  })();
+  function stricheMitLoeschen() {
+    var DB = window.WFP && window.WFP.DB; if (!DB || !DB.del || DB.del.__wppStriche || !stricheNotstand) return;
+    var del = DB.del; DB.del = async function (fach, id) { var r = await del.apply(DB, arguments); if (fach === 'docs' && id) await stricheNotstand.wegVon(id).catch(function (e) { console.warn('Notstand der Markierungen', e); }); return r; };
+    for (var x in del) DB.del[x] = del[x]; DB.del.__wppStriche = true;
+  }
+  /* Nach dem Start, sobald die Ablage offen ist: was beim letzten Mal nicht mehr gespeichert wurde */
+  async function stricheNachtragen() {
+    if (!marker || !marker.nachtragen) return;
+    // Eine gesperrte oder nicht erreichbare Ablage weist das Lesen ab oder lässt es warten: erst wenn sie offen ist, stimmt auch ihre Kennung (ohne eigene Ablage: leer)
+    for (;;) { try { await window.WFP.DB.get('docs', 'bereit'); var v = window.WFPNativeVault; if (!v || (!v.gate.blocked && !v.gate.fault)) break; } catch (_) {} await new Promise(function (r) { setTimeout(r, 1500); }); }
+    // pdf-lib kommt nach dem Start: ohne sie schlug das Nachtragen fehl und der Strich war weg (Befund Probe V4)
+    while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
+    stricheMitLoeschen();
+    try { nachgetragen(await marker.nachtragen()); } catch (e) { console.warn('Markierungen nachtragen', e); }
+  }
+  function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
+  /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
+     auf welcher Seite. Weg ist es erst nach „Verwerfen“; „Später“ schließt nur, beim nächsten Start kommt es wieder. */
+  var geblieben = new Map();
+  async function gebliebenZeigen(liste) {
+    liste.forEach(function (x) { geblieben.set(x.nr, x); });
+    var zeilen = new Map(); for (var x of Array.from(geblieben.values())) {
+      var d = await window.WFP.DB.get('docs', x.k).catch(function () { return null; }), z = '„' + (d && d.name || '?') + '“' + (x.seiten.length ? ' · ' + T('Seite') + ' ' + x.seiten.map(function (i) { return i + 1; }).filter(function (n, i, l) { return l.indexOf(n) === i; }).join(', ') : '');
+      zeilen.set(z + x.grund, [z, x.grund, (zeilen.get(z + x.grund) || [0, 0, 0])[2] + 1]);
+    }
+    var f = $('wppGeblieben'); if (f) f.remove(); if (!geblieben.size) return;
+    f = document.createElement('div'); f.id = 'wppGeblieben'; f.className = 'wpp-geblieben'; f.setAttribute('role', 'alertdialog'); f.setAttribute('aria-label', T('Nicht gespeicherte Markierungen')); f.dataset.keinUe = '';
+    f.innerHTML = '<b>' + esc(T('Nicht gespeicherte Markierungen')) + '</b><ul>' + Array.from(zeilen.values()).map(function (z) { return '<li><strong>' + esc(z[0]) + (z[2] > 1 ? ' (' + z[2] + ')' : '') + '</strong><span>' + esc(T(z[1])) + '</span></li>'; }).join('') + '</ul><p>' + esc(T('Sie bleiben vorgemerkt, bis du sie verwirfst.')) + '</p>' +
+      '<div><button type="button" class="wpp-pille28 wpp-rand" data-gb-nochmal>' + esc(T('Noch einmal versuchen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-weg>' + esc(T('Verwerfen')) + '</button><button type="button" class="wpp-pille28 wpp-rand" data-gb-spaeter>' + esc(T('Später')) + '</button></div>';
+    document.body.appendChild(f);
+    var nr = function () { var l = Array.from(geblieben.keys()); geblieben.clear(); f.remove(); return l; };
+    f.querySelector('[data-gb-nochmal]').onclick = function () { marker.nochmal(nr()).then(nachgetragen).catch(function (e) { console.warn('Markierungen nachtragen', e); }); };
+    f.querySelector('[data-gb-weg]').onclick = function () { marker.verwerfen(nr()).catch(function (e) { console.warn('Markierungen verwerfen', e); }); };
+    f.querySelector('[data-gb-spaeter]').onclick = function () { f.remove(); };
+  }
+  // Vor dem Sperren oder Wechseln der Ablage (native-vault.js) und im Hintergrund: erst die Striche und den offenen Notiztext
+  window.WPPStricheSichern = function () { return marker && marker.sichern ? marker.sichern() : Promise.resolve(); };
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') window.WPPStricheSichern().catch(function () {}); });
+  window.addEventListener('pagehide', function () { window.WPPStricheSichern().catch(function () {}); });
   function seitenStuecke(pdf, i) {
     return pdf.getPage(i + 1).then(function (p) {
       var vp = p.getViewport({ scale: 1 }); return p.getTextContent().then(function (tc) {
@@ -729,7 +801,7 @@
       seitenElemente: function () { return Array.from(document.querySelectorAll('#seiten > .seite')); },
       seitenInfo: function () { return S().doc.pages; },
       bytes: function () { return S().bytes; }, kennung: function () { var s = S(); return s && s.doc ? s.doc.id : null; },
-      stuecke: stueckeVon, speichern: bytesAblegen, meldung: meldung,
+      stuecke: stueckeVon, notstand: stricheNotstand, geblieben: gebliebenZeigen, speichern: bytesAblegen, meldung: meldung,
       pdf: function () { return S().pdf; }, seitenWurzel: '#seiten', neuZeichnen: function () { return neuZeichnen(); },
       zuSeite: function (i, y) { zuSeite(i); var fl = $('edFlaeche'), el = document.querySelector('#seiten > .seite[data-i="' + i + '"]'); if (el && y != null) fl.scrollTop += el.offsetHeight * y / 100 - fl.clientHeight * 0.3; }
     });
@@ -803,9 +875,18 @@
   }
   /* Vollständiger Stand vor einer Seitenänderung: Datei, Seiten, Felder, Vorschaubild, Seitentext – bis zum Dokumentwechsel im Speicher. */
   var letzterStand = null;
+  /* Was hereinkam, bewahrt die App als „‹id›~original“ auf: das Foto (bis zur Prüfung) oder die ganze Datei aus dem Eingang (native-durable-import.js).
+     Ein Foto gehört zu EINER Seite; d.originalSeite sagt, wo sie nach dem Umordnen steht. Jede andere Datei trägt alle Seiten: sie geht, sobald eine
+     Seite gelöscht wird. */
+  function originalGeht(d, neuVon) {
+    if (d.quelle !== 'foto') return d.pages.some(function (_, k) { return neuVon[k] === undefined; });
+    var os = neuVon[d.originalSeite || 0]; if (os === undefined) return true; d.originalSeite = os; return false;
+  }
   async function standSichern() {
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
-    var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr) };
+    var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr), pdfRest: window.WPPPdfRein ? window.WPPPdfRein.restVon(d.id) : '' };
+    if (d.wppOcr && d.wppOcr.vorOcr) try { var vo = await window.WFP.DB.get('files', d.id + '~vorOcr'); st.vorOcr = vo && vo.bytes; } catch (_) {}
+    try { st.original = await window.WFP.DB.get('files', d.id + '~original'); st.originalSeite = d.originalSeite; } catch (_) {}
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
   function standZurueck(st) {
@@ -813,18 +894,23 @@
     var beimTipp = {}; ((S().doc && S().doc.fields) || []).forEach(function (f) { beimTipp[f.id] = JSON.stringify(f.value); });
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
-      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr);
+      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (window.WPPPdfRein && window.WPPPdfRein.restVon(d.id) !== st.pdfRest) await window.WPPPdfRein.vermerken(d.id, st.pdfRest); if (st.wppOcr) d.wppOcr = k(st.wppOcr); if (st.vorOcr) await DB.put('files', { id: d.id + '~vorOcr', bytes: st.vorOcr });
+      if ('originalSeite' in st) d.originalSeite = st.originalSeite; if (st.original && !d.pruefung) await DB.put('files', st.original); // inzwischen geprüft: dann hat der Kern es ohnehin weggeräumt
       await seitenAblegen(s, d, k(st.pages), function (da) { return k(st.fields).map(function (n) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
         var f = da.find(function (y) { return y.id === n.id; }); if (!f) return n; var getippt = JSON.stringify(f.value) !== beimTipp[f.id] && !alt('rueckOhneGetipptes') ? { value: f.value } : null; Object.keys(f).forEach(function (q) { delete f[q]; }); return Object.assign(f, n, getippt); }); }, st.thumb);
     });
   }
   /* Seiten ändern und „Rückgängig“ anbieten: der Hinweis (7 s) und danach der Knopf im Seitenraster setzen genau den Stand davor zurück. */
-  async function seitenMitRueck(plan, id, text, zurueckText) {
+  /* „Seiten übernommen.“ und der Hinweis vor dem Weitergeben in EINER Meldung: nacheinander nähme einer dem anderen „Rückgängig“ weg */
+  function gesammelt(tun) { var P = window.WPPPdfRein; if (!P || alt('restGetrennt')) return tun(); P.still++; return Promise.resolve().then(tun).finally(function () { P.still--; }); }
+  function mitRest(text, id) { var P = window.WPPPdfRein, g = P && !alt('restGetrennt') ? P.restVon(id) : ''; return g ? text + ' ' + P.satz(g, id) : text; }
+  function seitenMitRueck(plan, id, text, zurueckText) { return gesammelt(function () { return seitenMitRueck0(plan, id, text, zurueckText); }); }
+  async function seitenMitRueck0(plan, id, text, zurueckText) {
     var s = S(); if (!s.doc || s.doc.id !== id) throw new Error(GEWECHSELT);
     var vorher = alt('standVorDerFolge') ? await standSichern() : null, st = await seitenMitStand(plan, id);
     if (!st.danach || !S().doc || S().doc.id !== id) return;
     letzterStand = { vor: vorher || st.vor, danach: st.danach, text: zurueckText };
-    meldung(text, alt('ohneRueckFertig') && zurueckText === 'Seiten zurückgesetzt.' ? undefined : seitenRueck);
+    meldung(mitRest(text, id), alt('ohneRueckFertig') && zurueckText === 'Seiten zurückgesetzt.' ? undefined : seitenRueck);
   }
   function seitenRueck() {
     var l = letzterStand; if (!l || alt('rueckOrdnenTot')) return Promise.resolve();
@@ -837,13 +923,13 @@
   async function seitenAblegen(s, d, pages, umlegen, thumb) {
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
-    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr;
+    var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite;
     // ab hier sind die Eingabefelder auf der Seite veraltet (neue Feld-Objekte, dann neue Seiten): Getipptes nimmt die Brücke auf
     var cursor = window.WPPCursorMerken(d.id); try {
     if (offen) offen.fields = umlegen(offen.fields || []);
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
-      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr);
+      x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
     });
     if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
@@ -865,8 +951,11 @@
         fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(teile[q0.qKey], { ignoreEncryption: true, updateMetadata: false }), rec: { seiten: ts }, d: {} }); continue; }
       var fb = await DB.getFile(q0.qKey), frec = null; try { frec = await DB.get('texte', q0.qKey); } catch (_) {}
       fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(fb, { ignoreEncryption: true, updateMetadata: false }), rec: frec, d: (s.docs || []).find(function (x) { return x.id === q0.qKey; }) || await DB.get('docs', q0.qKey) }); }
-    var kopien = [];
-    for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0]; kopien.push((await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
+    /* Eigene Seiten bleiben dieselben Objekte und werden nur neu eingehängt: Links, Lesezeichen und Formularfelder zeigen weiter richtig (copyPages legte
+       Doppel an, alle Verweise gingen dann ins Leere). Was eine Seite von ihrem Ast im Seitenbaum erbt, bekommt sie vorher selbst. */
+    var kopien = [], eigene = doc.getPages(), genommen = new Set();
+    eigene.forEach(function (p) { ['Resources', 'MediaBox', 'CropBox', 'Rotate'].forEach(function (k) { var n = L.PDFName.of(k), v = p.node.getInheritableAttribute(n); if (v && !p.node.get(n)) p.node.set(n, v); }); });
+    for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0], da0 = eigen(pc) && !genommen.has(pc.quelle); if (da0) genommen.add(pc.quelle); kopien.push(da0 ? eigene[pc.quelle] : (await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
     for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
     kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); });
     var bytes = await doc.save({ useObjectStreams: false });
@@ -883,17 +972,23 @@
     if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
     // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
     if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
+    // Die aufgehobene Fassung vor der Textschicht trüge gelöschte Seiten weiter (auch in die Sicherung). Gelöscht wird erst, wenn die neue Datei liegt.
+    var vorOcrWeg = false;
+    if (d.wppOcr && d.wppOcr.vorOcr && d.pages.some(function (_, k) { return neuVon[k] === undefined; })) { d.wppOcr = Object.assign({}, d.wppOcr, { vorOcr: false }); vorOcrWeg = true; }
+    var originalWeg = originalGeht(d, neuVon);
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}
-    await window.WPPDateiMitText(DB, d.id, bytes, rec);
+    await window.WPPDateiMitText(DB, d.id, bytes, rec); if (originalWeg) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
+    if (vorOcrWeg) try { await DB.del('files', d.id + '~vorOcr'); } catch (e) { console.error(e); }
     await seitenAblegen(s, d, pages, umlegen, thumb);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
      Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,
      verlor das andere Dokument (nachgestellt 21.12.2026, Probe ZC). Darum fängt die Hülle beide Wege vorher ab; die Kennung steht fest,
      sobald die Datei gewählt bzw. der Scanner geöffnet ist. Ist das Dokument inzwischen zu, bekommt es die Seiten trotzdem. */
-  async function anhaengen(id, teile) {
+  function anhaengen(id, teile) { return gesammelt(function () { return anhaengen0(id, teile); }); }
+  async function anhaengen0(id, teile) {
     if (!id || !teile.length) return; var s = S(), DB = window.WFP.DB, plan = [], quellen = {}, n = 0, alt0 = 0, vor = null;
     meldung(teile.length === 1 ? 'Seite wird angehängt …' : 'Seiten werden angehängt …');
     for (var i = 0; i < teile.length; i++) { quellen['neu:' + i] = teile[i]; var z = (await window.PDFLib.PDFDocument.load(teile[i], { ignoreEncryption: true })).getPageCount(); for (var k = 0; k < z; k++, n++) plan.push({ qKey: 'neu:' + i, quelle: k, dreh: 0 }); }
@@ -904,7 +999,7 @@
       alt0 = d.pages.length; await seitenRechnen(d.pages.map(function (_, j) { return { quelle: j, dreh: 0 }; }).concat(plan), s, d, basis, quellen);
     });
     var wort0 = n === 1 ? '1 Seite angehängt' : n + ' Seiten angehängt';
-    if (s.doc && s.doc.id === id && vor) { letzterStand = { vor: vor, danach: standJetzt(), text: 'Anhängen zurückgenommen.' }; zuSeite(alt0); meldung(wort0 + '.', seitenRueck); }
+    if (s.doc && s.doc.id === id && vor) { letzterStand = { vor: vor, danach: standJetzt(), text: 'Anhängen zurückgenommen.' }; zuSeite(alt0); meldung(mitRest(wort0 + '.', id), seitenRueck); }
     else { var dn = await DB.get('docs', id); meldung(wort0 + ' an „' + (dn ? dn.name : '') + '“.'); }
   }
   function anhaengenSicher(id, holen) { return Promise.resolve().then(holen).then(function (t) { return anhaengen(id, t); }).catch(function (e) { console.error(e); meldung('⚠️ Anhängen fehlgeschlagen: ' + (e.message || e)); }); }
@@ -1093,7 +1188,8 @@
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
     malen(); m.querySelector('[data-zf-wahl-suche]').focus();
   }
-  async function zfZusammenfuehren(vonRaster) {
+  function zfZusammenfuehren(vonRaster) { return gesammelt(function () { return zfZusammenfuehren0(vonRaster); }); }
+  async function zfZusammenfuehren0(vonRaster) {
     var liste0 = Array.isArray(vonRaster) ? vonRaster : null;
     if (!liste0 && (!zf.liste.length || zf.arbeit)) return false;
     var ok = false;
@@ -1119,7 +1215,9 @@
       }
       if (!liste0) { zf.liste = []; zf.ergebnis = name; zf.ergebnisId = d.id; zfMerken(); }
       window.__wppZusammenStand = { id: d.id, seiten: liste.length };
-      meldung('„' + name + '“ liegt in der Bibliothek – das Original bleibt unverändert.'); ok = true;
+      // Der Import liest die Datei neu ein; was das Speichern zu ihr gemeldet hat, geht hier an das neue Dokument
+      var rg = window.WFPPdfRein && window.WFPPdfRein.grundVon(bytes); if (rg && window.WPPPdfRein) await window.WPPPdfRein.vermerken(d.id, rg);
+      meldung(mitRest('„' + name + '“ liegt in der Bibliothek – das Original bleibt unverändert.', d.id)); ok = true;
     } catch (e) { console.error(e); meldung('⚠️ ' + (e.message || e)); }
     finally { if (!liste0) { zf.arbeit = false; zfZeichnen(); } }
     return ok;
@@ -1185,17 +1283,23 @@
   var letzteId = null;
   /* Dokument gewechselt oder Editor verlassen: nichts vom alten Dokument bleibt bedienbar (Hinweis, Seitenraster, gehaltener Stand). */
   function altesWeg() { rueckWeg(); letzterStand = null; var r = $('wppSeiten'); if (r && !alt('rasterBleibt')) { if (r.schliessen) r.schliessen(); else r.remove(); } }
-  function nachZeichnen() {
+  /* Beim Dokumentwechsel sofort aufräumen, nicht erst zwei Bilder später: Wer gleich auf „Ausfüllen“ tippt, dem ging die Leiste sonst auf und
+     sofort wieder zu (Emulator, API 36, 22.12.2026). */
+  function wechselPruefen() {
     var s = S(); if (!s || !s.doc) return;
     if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+  }
+  function nachZeichnen() {
+    var s = S(); if (!s || !s.doc) return;
+    wechselPruefen();
     titelZeigen(); zustandZeigen(); zfZeichnen(); seiteZeigen(); minisBauen(); werkzeugeZeigen(); lageMessen();
     if (marker) marker.neu().then(function () { var fz = $('wppFilter'); if (fz && fz.malen) fz.malen(); });
   }
   function start() {
     if (!$('sc-ed') || !$('seiten')) return;
-    kopfBauen(); leisteBauen(); markBinden();
-    new MutationObserver(function () { spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
-    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) spaeter(nachZeichnen); else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
+    kopfBauen(); leisteBauen(); markBinden(); stricheMitLoeschen(); stricheNachtragen();
+    new MutationObserver(function () { wechselPruefen(); spaeter(nachZeichnen); }).observe($('seiten'), { childList: true });
+    new MutationObserver(function () { if ($('sc-ed').classList.contains('on')) { wechselPruefen(); spaeter(nachZeichnen); } else { altesWeg(); if (marker && marker.aktiv) markModus(null); felderAn = false; felderZeigen(); menueZu(); unterZu(); leisteLage(); zfZeichnen(); } }).observe($('sc-ed'), { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', function () { leisteBauen(); angeordnet === kopfKlasse() || anordnen(); spaeter(lageMessen); });
     document.addEventListener('wpp:ocr', werkzeugeZeigen);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { spaeter(leisteLage); });
@@ -1330,6 +1434,7 @@
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: ausgabe.form, text: ausgabe.text, name: name, bytes: r };
       var teilbar = false; try { teilbar = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (_) {}
+      if (window.WPPPdfRein && (window.WPPPdfRein.kernFragt() || !teilbar) && !await window.WPPPdfRein.fragen([d.id])) return;   // sonst fragt die Wache am Teilen
       if (teilbar) { await navigator.share({ files: [file], title: name.replace(/\.pdf$/, '') }); return; }
       var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     } catch (e) { if (e && (e.name === 'AbortError' || e.wppGemeldet)) return; console.error(e); meldung('⚠️ Weitergeben fehlgeschlagen: ' + (e.message || e)); }

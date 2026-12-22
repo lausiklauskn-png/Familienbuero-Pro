@@ -3,12 +3,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { claudeTor } from '../../familienbuero/maske/lib/claude-tor.ts';
+import type { MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import { bruecke, type MaskeTeile, type Umgebung } from '../../lib/copilot/bruecke';
 import { maskeLaden } from '../../lib/copilot/maske-anschluss';
-import { dicht } from '../../lib/copilot/tor-dicht';
+import { dicht, dichtesTor } from '../../lib/copilot/tor-dicht';
 import type { Antwort, Vorschlag, VorschlagUrteil } from '../../lib/kikern/lauf';
 
 const IBAN = 'DE89 3704 0044 0532 0130 00';
@@ -554,8 +555,7 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     const eins = tor.verdecken(text, {});
     expect(eins.leck).toBeNull();
     expect(eins.text).not.toMatch(/Mara|Müller|3704|2345678|1980|Feld/);
-    // Ohne die Ergänzung der Maske („[Kreislauf]“ nach dem Diagnose-Code) gleicht der Rückweg dem Original.
-    expect(tor.zurueck(eins.text.replace(' [Kreislauf]', ''), eins.map).text).toBe(text);
+    expect(tor.zurueck(eins.text, eins.map).text).toBe(text);
     // Ein zweites Stück mit derselben Zuordnung: die alten Platzhalter behalten ihren Wert.
     const zwei = tor.verdecken(`Konto ${IBAN.replace(/ /g, '\u2212')}, Mara Müller\u2010Lüdtke`, eins.map);
     expect(tor.zurueck(zwei.text, zwei.map).text).toBe(
@@ -673,5 +673,190 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     const f = await welt({ zeilen: ['Leer'] });
     await f.g.fragen(md);
     expect(f.roh[0]).not.toMatch(offen);
+  });
+
+  it('dritte Prüfung: der Verlauf nennt nur einen Teil des Namens, die neue Frage den ganzen', async () => {
+    for (const alt of ['Was will Sandmoor?', 'Was will Kira?']) {
+      const w = await welt({ zeilen: ['Leer'] });
+      await w.g.fragen(alt);
+      expect(w.roh[0]).toContain(alt);
+      const r = await w.g.fragen('Gemeint ist Frau Kira Sandmoor.');
+      expect(w.roh[1], alt).not.toMatch(/Sandmoor|Kira/);
+      expect(r.hinweise[0], alt).toContain('Die Maske verdeckt jetzt mehr');
+    }
+  });
+
+  it('B5 Betrag und Datum hinter „…platz“ und „…ring“ bleiben lesbar, eine Hausnummer nicht', () => {
+    const tor = echt.tor(echt.profil.maske(null), []);
+    const text = 'Stellplatz 20,00 EUR, Catering 12.10.2026, Stellplatz 35 €, wohnt Amselring 12 und Marktplatz 7';
+    const v = tor.verdecken(text, {});
+    expect(v.text).toMatch(
+      /^Stellplatz 20,00 EUR, Catering 12\.10\.2026, Stellplatz 35 €, wohnt ⟦ADRESSE-1⟧ und ⟦ADRESSE-2⟧$/,
+    );
+    expect(tor.zurueck(v.text, v.map).text).toBe(text);
+  });
+
+  it('B6 halbe, nackte und verzierte Platzhalter werden zurückgeführt, übrige Reste gemeldet', () => {
+    const tor = echt.tor(echt.profil.maske(null), []),
+      v = tor.verdecken('Frau Testfeld', {});
+    for (const t of ['⟦NAME-1', 'NAME-1⟧', 'NAME-1', '\\[NAME-1\\]', '⟦**NAME-1**⟧'])
+      expect(tor.zurueck(`Frau ${t} kommt`, v.map, v.text), t).toEqual({ text: 'Frau Testfeld kommt', offen: [] });
+    for (const t of ['⟦NAME-9', '⟦Vor']) expect(tor.zurueck(`Frau ${t} kommt`, v.map, v.text).offen, t).toEqual([t]);
+    // Stand „NAME-1“ schon im Dokument, gehört es dorthin; ein anderes Wort davor oder danach ist kein Platzhalter.
+    expect(tor.zurueck('Feld NAME-1', v.map, 'Feld NAME-1 für ⟦NAME-1⟧').text).toBe('Feld NAME-1');
+    expect(tor.zurueck('Datei VORNAME-1, NAME-1a', v.map, v.text).text).toBe('Datei VORNAME-1, NAME-1a');
+  });
+
+  it('Zufallsprobe: kein bekannter Wert geht hinaus, der Rückweg ist Zeichen für Zeichen gleich', async () => {
+    const tor = await torMit(NAME, WEITERE);
+    let x = 7;
+    const z = (n: number) => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+    const stuecke = [
+      NAME,
+      'Mara',
+      'Frau Müller-Lüdtke',
+      'MARA MÜLLER-LÜDTKE',
+      '0171 2345678',
+      '0171/2345678',
+      IBAN,
+      IBAN.replace(/ /g, ''),
+      '03.05.1980',
+      '3. Mai 1980',
+      'Lindenweg 12',
+      'Stellplatz 20,00 EUR',
+      'Catering 12.10.2026',
+      'Herr Sandmoor',
+      '⟦NAME-1⟧',
+      '[Name 1]',
+      '[NAME-1]',
+      'NAME-1',
+      '612,40 €',
+      'Mo–Fr 8–12 Uhr',
+      'die Miete',
+      'Stadtwerke Beispielstadt GmbH',
+      'Seite 3',
+      'Brief_Mara_Müller-Lüdtke.pdf',
+    ];
+    const trenner = [' ', ', ', '\n', ' – ', '; ', ' (', ') ', '\t', '\u00a0', '. '],
+      striche = ['-', '\u2011', '\u2010', '\u2212'];
+    for (let i = 0; i < 1500; i++) {
+      let text = '';
+      for (let k = 1 + z(9); k; k--)
+        text +=
+          stuecke[z(stuecke.length)].replace(/-/g, (c) => (z(3) ? c : striche[z(4)])) + trenner[z(trenner.length)];
+      const v = tor.verdecken(text, {});
+      expect(v.leck, text).toBeNull();
+      expect(v.text, text).not.toMatch(/Müller|Lüdtke|2345678|3704|(?<!\p{L})Mara(?!\p{L})|1980|Lindenweg|Sandmoor/iu);
+      expect(tor.zurueck(v.text, v.map, v.text).text).toBe(text);
+    }
+  });
+
+  it('vierte Prüfung: Geburtsdatum hinter einer Straße, kurzer Vorname, keine Krankheitsgruppe', async () => {
+    const eigen = await torMit(NAME, ['12.03.1980']),
+      ohne = echt.tor(echt.profil.maske(null), []);
+    for (const [tor, text] of [
+      [eigen, 'wohnt Lindenweg 12.03.1980'],
+      [ohne, 'geboren Lindenweg 12.03.1980'],
+      [ohne, 'geb. in Kiel, Lindenweg 12.03.1980'],
+    ] as const) {
+      const r = hinUndZurueck(tor, text);
+      expect(r.text, text).not.toMatch(/1980|\.03/);
+      expect(r.zurueck).toBe(text);
+    }
+    expect(ohne.verdecken('Catering 12.10.2026', {}).text).toBe('Catering 12.10.2026');
+    for (const text of [
+      'Diagnose: F32.1 seit Mai',
+      'Diagnose: I10.9 [Kreislauf] bekannt',
+      'Diagnose: I10.9 [Anm. 3]',
+    ]) {
+      const r = hinUndZurueck(ohne, text);
+      expect(r.text, text).not.toMatch(/Psyche|F32|I10/);
+      expect(r.zurueck).toBe(text);
+    }
+    const w = await welt({ zeilen: ['Leer'] });
+    await w.g.fragen('Li rief an.');
+    expect(w.roh[0]).toContain('Li rief an.');
+    await w.g.fragen('Frau Li Testfeld wartet');
+    expect(w.roh[1]).not.toMatch(/\bLi\b|Testfeld/);
+    // Gegenprobe: ein Wort, das nur so anfängt, bleibt; „Lis“ zählt als gebeugt und sperrt den Text nicht.
+    const li = await torMit('Li Testfeld', []);
+    const r = hinUndZurueck(li, 'Li liest die Liste und Lis Brief');
+    expect(r.text).toMatch(/^⟦NAME-1⟧ liest die Liste und ⟦NAME-2⟧ Brief$/);
+    expect(r.zurueck).toBe('Li liest die Liste und Lis Brief');
+  });
+
+  it('Straßen mit eigenem Straßenwort gehen auf keinem Weg hinaus (Leck, 22.12.2026)', async () => {
+    const STRASSEN = [
+      'Karl-von-Ossietzky-Straße 5',
+      'Lange Straße 7',
+      'Neuer Weg 2',
+      'Platz der Republik 1',
+      'Kornmarkt 7',
+      'Lerchenstieg 14',
+      'Karl-Marx-Str. 5',
+    ];
+    const w = await welt({
+      zeilen: STRASSEN.map((s) => `Umzug nach ${s} im Mai.`),
+      folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
+    });
+    await w.g.fragen(`Bitte an Neuer Weg 2 und ${STRASSEN[0]} schicken.`);
+    const hinaus = w.roh.join('\n');
+    expect(hinaus).toContain('im Mai.');
+    expect(hinaus).not.toMatch(/Ossietzky|Lange Straße|Neuer Weg|Republik|Kornmarkt|Lerchenstieg|Marx/);
+  });
+
+  it('eine lange Bindestrich-Kette in Dokument, Frage und Dokumentname hält den Co-Piloten nicht auf', async () => {
+    const kette = Array(200).fill('Ab').join('-'),
+      w = await welt({
+        name: `${kette}.docx`,
+        zeilen: [`Liste ${kette} Ende`, ...BRIEF],
+        folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
+      }),
+      ab = performance.now();
+    expect((await w.g.fragen(`Was heißt ${kette}?`)).ende).toBe('fertig');
+    expect(performance.now() - ab).toBeLessThan(5000);
+    ohneGeheim(w.roh.join('\n'));
+  });
+
+  it('scheitert die Maske, geht nichts hinaus, und ihre Fehlermeldung erscheint nirgends (Fund HS-WPP)', async () => {
+    const geheim = 'Mara Testfeld '.repeat(900);
+    // Ob ein so langes Suchmuster wirft, hängt von der JavaScript-Maschine ab (Node 22 ja, neuere nicht). Darum wirft hier die Maske selbst,
+    // mit der Angabe in der Meldung, und die echte Länge darf nur nie etwas verraten.
+    const wirft = () => {
+      throw new SyntaxError(`Invalid regular expression: /${geheim}/`);
+    };
+    const profil = { personen: [], stellen: [], feste: [], nieVerdecken: [] } as unknown as MaskeProfil,
+      kaputt = { ...p, pseudonymize: wirft } as unknown as Pseudonymisierer,
+      lang = dichtesTor(kaputt, profil, []),
+      echtLang = await torMit(NAME, [geheim]);
+    // Gegenprobe: ohne unser Tor käme die Meldung mit der Angabe durch.
+    expect(() => claudeTor(kaputt, profil, []).verdecken('Hallo', {})).toThrow(/Testfeld/);
+    const meldungen: string[] = [];
+    const spione = (['log', 'warn', 'error', 'info', 'debug'] as const).map((k) =>
+      vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void meldungen.push(a.map(String).join(' '))),
+    );
+    try {
+      const v = lang.verdecken(`Bitte an ${geheim}`, { '⟦NAME-1⟧': 'Alt' });
+      expect(v).toEqual({ text: '', map: { '⟦NAME-1⟧': 'Alt' }, leck: 'Ein Teil des Textes' });
+      expect(echtLang.verdecken(`Bitte an ${geheim}`, {}).text).not.toMatch(/Testfeld/);
+
+      // Ganzer Weg: eine Maske, die mit der Angabe in der Meldung wirft, beim Bauen und beim Verdecken.
+      for (const maske of [
+        { ...echt, tor: wirft } as unknown as MaskeTeile,
+        { ...echt, tor: () => lang } as unknown as MaskeTeile,
+      ]) {
+        const w = await welt({ maske });
+        const r = await w.g.fragen(`Was will ${geheim}?`);
+        expect(w.roh).toEqual([]);
+        expect(r.ende).not.toBe('fertig');
+        expect(JSON.stringify(r)).not.toMatch(/Testfeld|regular/);
+        const k = await w.b.kopie.auftrag(geheim, true).catch((e: Error) => ({ ok: false as const, grund: e.message }));
+        expect(k.ok).toBe(false);
+        if (maske.tor !== (wirft as unknown)) expect(JSON.stringify(k)).not.toMatch(/Testfeld|regular/);
+      }
+    } finally {
+      spione.forEach((x) => x.mockRestore());
+    }
+    expect(meldungen.join('\n')).not.toMatch(/Testfeld|regular/);
   });
 });

@@ -40,7 +40,42 @@
     global.__TAURI_INTERNALS__ ||
     (global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform())
   ) {
+    // Bis 0.1.16 meldete der Editor dort trotzdem einen an, wenn die Seite langsam lud. Übrig Gebliebenes hier aufräumen.
+    raeumeWorkerAuf(global);
     return;
+  }
+
+  /** Nimmt nur unseren Worker (sw.js) und seine Vorräte weg; andere bleiben. */
+  function raeumeWorkerAuf(w) {
+    try {
+      w.navigator.serviceWorker
+        .getRegistrations()
+        .then(function (liste) {
+          return Promise.all(
+            liste.map(function (r) {
+              var worker = r.active || r.waiting || r.installing;
+              return worker && /\/sw\.js(\?|$)/.test(worker.scriptURL) ? r.unregister() : null;
+            }),
+          );
+        })
+        .then(function () {
+          return w.caches.keys();
+        })
+        .then(function (namen) {
+          return Promise.all(
+            namen
+              .filter(function (n) {
+                return n.indexOf('document-editor-core-') === 0 || n.indexOf('document-editor-runtime-') === 0;
+              })
+              .map(function (n) {
+                return w.caches.delete(n);
+              }),
+          );
+        })
+        .catch(function () {});
+    } catch {
+      /* ohne diese Fähigkeit gibt es auch nichts aufzuräumen */
+    }
   }
 
   /** Absolute, not './sw.js': from /zh-CN/ a relative URL would scope the worker to /zh-CN/. */

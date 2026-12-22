@@ -1,3 +1,15 @@
+// Familienbüro Pro: in den Hüllen (Windows https://tauri.localhost, Android https://localhost ohne Port) liegt alles im Paket. Dort tut
+// dieser Worker nichts: kein Vorrat, kein Abfangen, und eine frühere Anmeldung löst er auf. Sonst lieferte er nach einem Update alte
+// Dateien aus (Fund BookLedgerPro #511, hier nachgestellt mit test/probe/huelle-worker-probe.mjs).
+const IN_DER_HUELLE = (() => {
+  try {
+    const ort = new URL(self.location.href);
+    return ort.hostname === 'tauri.localhost' || ort.origin === 'https://localhost';
+  } catch {
+    return false;
+  }
+})();
+
 const CACHE_VERSION = 'SW_VERSION_PLACEHOLDER'.includes('PLACEHOLDER') ? 'dev-' + Date.now() : 'SW_VERSION_PLACEHOLDER';
 // Content hash of the vendor trees (sdkjs / web-apps / fonts), injected by
 // bin/build.sh. Deliberately NOT the build version: see RUNTIME_CACHE.
@@ -253,6 +265,7 @@ async function precacheBootAssets(cache, vendor = false) {
 
 // Install event: Pre-cache core UI assets
 self.addEventListener('install', (event) => {
+  if (IN_DER_HUELLE) return void self.skipWaiting();
   event.waitUntil(
     Promise.all([
       // This entry is requested before the app can register its first worker.
@@ -466,6 +479,15 @@ const holdsCoreAssetsForOpenWindow = (cacheName) =>
 
 // Activate event: Retire owned app caches from previous versions.
 self.addEventListener('activate', (event) => {
+  if (IN_DER_HUELLE) {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((namen) => Promise.all(namen.filter(isOwnedAppCache).map((name) => caches.delete(name))))
+        .then(() => self.registration.unregister()),
+    );
+    return;
+  }
   event.waitUntil(
     restorePreparedAssistant()
       .then(() => caches.keys())
@@ -539,6 +561,7 @@ async function withIsolationHeaders(response) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (IN_DER_HUELLE) return;
   const url = new URL(event.request.url);
   // Ab hier zählt der Pfad ohne den Unterordner der App.
   if (url.origin === self.location.origin) url.pathname = lokal(url.pathname);

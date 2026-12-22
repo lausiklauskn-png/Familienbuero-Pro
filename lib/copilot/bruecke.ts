@@ -36,7 +36,7 @@ import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../k
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
-import { glaetten } from './tor-dicht';
+import { begriffeVon, glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
 export type MaskeProfilSicht = {
@@ -100,6 +100,15 @@ const EINST = 'fb-ki-einst-v1',
   GERAET = 'fb-ki-geraet-v1',
   SCHLUESSEL = 'fb-ki-schluessel-v1',
   PROFIL = 'fb-ki-profil-v1';
+/** Ein Wert als ganzes Wort, auch über einen Zeilenumbruch und gebeugt („Testfelds“). */
+const ganzesWort = (wert: string, gebeugt = true) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${wert
+      .split(/\s+/)
+      .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('\\s+')}${gebeugt ? "(?:['’]?s|es|n)?" : ''}(?![\\p{L}\\p{N}])`,
+    'u',
+  );
 export const FREI_MAX = 200;
 const NAMEN_STUECK = 20_000;
 const NEU_ANGEFANGEN = 'Die Maske verdeckt jetzt mehr. Die KI kennt das Gespräch davor darum nicht mehr.';
@@ -222,6 +231,14 @@ const PROGRAMM_LAGE: Record<Programm, string> = {
   folien: 'Folienprogramm',
 };
 const WOCHENTAG = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+
+/** Nur Sätze, die für die Person geschrieben sind. Die Meldung eines Programmfehlers kann Text aus dem Dokument oder eine Angabe tragen. */
+export const fehlerSatz = (e: unknown) =>
+  e instanceof Error &&
+  !/^(?:Syntax|Range|Type|Reference|Eval|URI|Internal)Error$/.test(e.name) &&
+  e.message.length <= 300
+    ? e.message
+    : 'Das hat nicht geklappt. Bitte noch einmal versuchen.';
 
 export function bruecke(u: Umgebung) {
   const jetzt = () => u.jetzt?.() ?? new Date();
@@ -448,16 +465,19 @@ export function bruecke(u: Umgebung) {
         lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
           glaetten(x).toLocaleLowerCase('de'),
         );
-      const alt = glaetten(texteAus(verlauf).join('\n')).toLocaleLowerCase('de');
+      const altText = glaetten(texteAus(verlauf).join('\n')),
+        alt = altText.toLocaleLowerCase('de');
       const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
+      // Auch Teile eines Namens: stand vorher nur „Sandmoor“ da und die Frage nennt jetzt „Kira Sandmoor“, ist derselbe Mensch gemeint.
+      const teile = begriffeVon(
+        { personen: geheim, stellen: [...sicht.stellen, ...(sicht.nieVerdecken || [])] },
+        frei,
+      ).filter((b) => b.art === 'NAME' && b.teil !== undefined);
+      if (teile.some((b) => ganzesWort(b.wert, b.wert.length > 2).test(altText))) return true;
       return geheim.some((w) => {
         const k = glaetten(w).trim().toLocaleLowerCase('de');
         if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
-        const wort = k
-          .split(/\s+/)
-          .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-          .join('\\s+');
-        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?:['’]?s|es|n)?(?![\\p{L}\\p{N}])`, 'u').test(alt);
+        return ganzesWort(k).test(alt);
       });
     };
     const nachtragen = (auftrag: string, was: string) => protokoll.find((x) => x.id === auftrag)?.geaendert.push(was);
@@ -611,7 +631,7 @@ export function bruecke(u: Umgebung) {
             bilder: r.protokoll.bilder || 0,
           };
         } catch (err) {
-          return fehler(err instanceof Error ? err.message : String(err));
+          return fehler(fehlerSatz(err));
         } finally {
           laeuft = false;
         }

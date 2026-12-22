@@ -101,9 +101,12 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 - **Windows:** `windows/` (Tauri 2, NSIS), Ablauf `windows.yml` (von Hand, `veroeffentlichen=ja` → Release
   `windows-v<Fassung>`). Nicht code-signiert.
 - **Android:** `handy/` (Capacitor; das Android-Projekt entsteht bei jedem Lauf frisch), Ablauf `android.yml`
-  (von Hand, `veroeffentlichen=ja` → Vorab-Release `android-v<Fassung>-test`). Speichern nach
-  Dokumente/Familienbuero (`saveInAndroidShell` in `lib/save-target.ts`). **Wegwerf-Schlüssel je Lauf.**
-- In beiden Hüllen gibt es keinen Offline-Worker (`isNativeShell`).
+  (von Hand, `veroeffentlichen=ja` → Release `android-v<Fassung>`, dauerhaft signiert). Speichern nach
+  Dokumente/Familienbuero (`saveInAndroidShell` in `lib/save-target.ts`). Nur die Test-APK am Lauf trägt einen Wegwerf-Schlüssel.
+- **In beiden Hüllen gibt es keinen Offline-Worker** (`isNativeShell`). Bis 0.1.16 stimmte das nur für die Startseite: der Editor meldete ihn an, wenn die Seite langsam lud
+  (Windows: aktiv mit Vorrat; Android: Anmeldung scheiterte, halber Vorrat blieb). Seit 0.1.17 meldet `index.ts` ihn dort nicht an, Startseite und Editor räumen Reste auf
+  (`raeumeWorkerAuf`), und `public/sw.js` tut unter `tauri.localhost` und `https://localhost` nichts. Probe `test/probe/huelle-worker-probe.mjs` 9 (Adressen der Hüllen nachgestellt,
+  je 17 Starts), `huelle-worker.test.ts` 6. Echtes WebView2 nicht geprüft.
 - **Android, Schriften (0.1.1):** die APK 0.1.0 öffnete kein Dokument („cellGetMetrics“/„m_pFaceInfo“ of null,
   leeres Schriftfeld). Ursache: Capacitor liefert für Adressen ohne Dateiendung die Startseite aus – die
   Schriftdateien heißen `fonts/000` … ohne Endung. Darum `"html5mode": false` in `handy/capacitor.config.json`;
@@ -114,6 +117,8 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 - **Android ohne Neustart (0.1.16):** `handy/manifest-anpassen.mjs` ergänzt `configChanges` (Schriftgröße, fette Schrift, Schreibrichtung, Farbmodus, Touch …;
   Werte wie Workflow PDF Pro `docs/ANDROID-GERAETE.md`), sonst startet Android die App bei der Umstellung neu und Getipptes ist weg. Bricht ab, wenn die Vorlage
   anders aussieht. Probe `huellen.test.ts` an Capacitors echter Vorlage. Offen von dort: Falz, Lesestelle, `adjustResize`, Emulator-Probe.
+- **Android-Bau gegen 429 (0.1.17, wie Familienakte #400):** Maven Central drosselte die CI (Lauf 51079373750). `handy/maven-spiegel.mjs` setzt nach `cap sync` Googles Spiegel
+  vor `mavenCentral()`, im Projekt und in jedem Capacitor-Modul; dazu der Gradle-Zwischenspeicher in `android.yml`. Probe `huellen.test.ts`.
 - **„Öffnen mit“ (0.1.1):** `public/oeffnen-mit.js` (Start- und Editorseite) nimmt in den Hüllen die im
   Dateimanager gewählte Datei entgegen und legt sie in die Übergabe von „Datei öffnen“. Android: Anmeldung
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
@@ -123,7 +128,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 ## Dokumentansicht aus Workflow PDF Pro (22.12.2026, Fassung 0.1.15)
 
 Freigabe Klaus 22.12. über HS5; Liste in Workflow-PDF-Pro `docs/UEBERNAHME-ANDERE-APPS.md` (Bedienung übernehmen, Design bleibt eigen;
-kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `bfded5a` unter `familienbuero/wpp/`
+kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `562b166` unter `familienbuero/wpp/`
 (`familienbuero/wpp.herkunft.json`), **nur** über `node bin/wpp-nachziehen.mjs`, danach `node bin/wfpdf-nachziehen.mjs` (setzt die Adressen mit
 Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baustein seine Schrift). Der Kern beider Apps ist derselbe.
 
@@ -152,6 +157,42 @@ bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen�
 `wpp-dokument-probe.mjs`). Der Baustein dagegen und die verlorenen Striche beim Markieren liegen im Zweig `claude/pdf-ohne-reste` (PR #62) und warten auf die Freigabe
 aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
 einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
+
+## PDFs ohne Reste (22.12.2026, Fassung 0.1.17, Datenschutz)
+
+In 0.1.15 blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei, in 0.1.16 war „Löschen“ ausgeblendet. Seit 0.1.17 schreibt der Baustein `pro-pdf-rein.js`
+**Fassung 7** (Workflow PDF Pro 1.0.32, von HS5 freigegeben; Fassungen 1 bis 6 nicht) um `PDFDocument.save` alles ohne Reste; `native-pdf-rein.js` schließt ihn an und
+bereinigt schon abgelegte Dateien beim ersten Lesen, nach einer Gegenprüfung. Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte
+Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
+
+- **Nie umgeschrieben** werden Dateien, die seit dem Einlesen nie geändert wurden (`unberuehrt`), fremde, unterschriebene und verschlüsselte.
+- **Was zurückbleiben kann, wird gesagt:** ein Bild in einem gemeinsamen Verzeichnis (`gemeinsam`), eine frühere Fassung aus einem anderen Programm (`angehaengt`) und alles,
+  was sich nicht aufräumen ließ. Hinweis einmal je Dokument, Vermerk `d.pdfRest`, Frage „Wirklich weitergeben?“ vor dem Teilen.
+- Bausteine aus Workflow PDF Pro **1.0.32 @ `6f9e518`** (main), voller Nachzug. **Markieren:** kein Strich geht beim schnellen Weiterarbeiten, Dokumentwechsel oder Beenden verloren
+  (vorher 0 von 8 nach einem Wechsel). Noch nicht gespeicherte Striche liegen in `WPPStricheNotstand1`; die Brücke macht daraus `FamilienbueroWPPStriche1`. **Jede neue Datenbank eines
+  Bausteins gehört in `DBS`** (Probe `wpp-bausteine.test.ts`).
+- Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
+- Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
+
+## Windows: Startskript gegen alte Offline-Worker (22.12.2026, für 0.1.17)
+
+`windows/ohne-worker.js` (Vorlage BookLedgerPro @ `5ec6581`, angepasst) läuft in der Windows-App vor jeder Seite: Es meldet einen Worker älterer Fassungen ab, lädt einmal neu und
+lässt keinen neuen zu. Dafür steht das Fenster in `tauri.conf.json` mit `create: false` und entsteht in `main.rs`. Dokumente, Einstellungen und Sprachmodelle bleiben. Fehlt im PDF-Teil
+die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 → 0.1.17: `test/probe/windows-wechsel-probe.mjs` 9 (Browser, Gegenprobe ohne Skript) und
+`windows/pruefung/wechsel.mjs` im echten WebView2 (`windows.yml` mit `pruefen=ja`, ohne Release).
+
+## Handy-Ränder: Android-Tasten, Fensterleiste und quer (22.12.2026, für 0.1.17)
+
+- **`FensterRaender.java`** (gemeinsam für alle Pro-Apps, byte-gleich aus Workflow PDF Pro @ `69f31f3`, `handy/vorlagen/fenster/`) hält den Inhalt frei von Statusleiste, Tasten,
+  Aussparung, Fensterleiste und Tastatur. `plugins-einbauen.mjs` setzt sie samt Einzeltest und einer Zeile nach `super.onCreate` ein. Capacitors eigener Abstand ist aus
+  (`SystemBars.insetsHandling: disable`), sonst bricht der Einbau ab. In den Seiten keine Abstände von Hand: `env()` ist dort 0.
+- **Keine Seite im Android-Paket verlangt `viewport-fit=cover`** (`handy/ohne-randlos.mjs` im Ablauf). Web-App und Windows behalten die Angabe, der Kern bleibt unberührt.
+- **Co-Pilot am Handy quer:** das Eingabefeld lag unter dem Fensterrand. Bis 480 px Höhe nutzt das Fenster die ganze Höhe ohne Vorschlagszeile, bis 270 px (Tastatur) nur Kopf und Eingabe.
+- **Kacheln unter Android 12:** der Bau schrieb `max-width: 900px` zu `width<=900px` um; ältere WebViews übergehen das, fünf abgeschnittene Kacheln standen in einer Reihe.
+  `cssTarget` in `vite.config.ts` hält die alte Schreibweise, `bin/einfacher-server.mjs` bricht sonst ab. Offen: der Co-Pilot nutzt `svh`, das WebViews vor Fassung 108 nicht kennen.
+- **Emulator:** `android.yml` mit `emulator=ja` (nie zusammen mit Signieren oder Veröffentlichen) misst `handy/raender-emulator.mjs` an Android 12 und 15: hochkant, quer, freies
+  Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
+- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
@@ -370,9 +411,8 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
   Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
   besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
-  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
-  wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
-  Proben `copilot-dicht.test.ts` 36, `tabellen-angaben.test.ts` 5, `copilot-bau-probe.mjs` 28.
+  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
+  Proben `copilot-dicht.test.ts` 41 (darin 1500 Zufallstexte), `tabellen-angaben.test.ts` 8, `copilot-bau-probe.mjs` 33.
 - **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
   (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
   für den Namen. Ganze Namen vor Nachnamen vor Namensteilen, sonst bleibt der Vorname stehen. Verglichen wird geglättet (Striche, Leerzeichen, Zeilentrenner), hinaus und
@@ -382,7 +422,18 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   liest Kopfzeile und Beschriftung links, auch aus Tabellen, die als Text dastehen. Lange Zeilen: erst verdecken, dann schneiden (`Schnitt`). Fehlertexte beim Lesen gehen nie hinaus.
 - **Assistent der Vorlage gesperrt (22.12.2026):** er sendet ohne Maske. `bin/einfacher-server.mjs` setzt in der veröffentlichten App die Marke `fb-assistent`; damit gibt es ihn in
   keiner Sprache und nicht eingebettet, und die Werkzeuge für eine KI im Browser (`lib/web-mcp.ts`) werden nicht angemeldet. Der Bau ohne dieses Skript und die Tests der Vorlage bleiben unverändert.
-- Für 0.1.17 offen: weitere Tabellenköpfe (Notfallkontakt, Lehrkraft, englische …), zu viel Verdecktes („Stellplatz 20,00 EUR“, Sachen unter „Name“), Reste von Platzhaltern.
+- **0.1.17:** weitere und englische Tabellenköpfe; fehlt in einer Text-Tabelle eine Zelle, gilt jede, die zu einem Kopf passt; Leerzeile beendet sie nicht; Namensteile zählen bei der
+  Verlaufsprüfung; „Stellplatz 20,00 EUR“ und „Catering 12.10.2026“ bleiben lesbar; halbe und nackte Platzhalter werden zurückgeführt, Reste gemeldet. Weiter offen: Sachen in einer Spalte
+  „Name“ werden verdeckt, wenn kein Warenkopf danebensteht; steht im Dokument selbst ‹NAME-1›, kommt es als ⟦NAME-1⟧ zurück.
+- Die vierte Durchsicht hat den Masken-Stand `3615adae` freigegeben; danach nur deren kleine Reste (Geburtsdatum hinter einer Straße, kurze Vornamen, lange Namen, keine
+  Krankheitsgruppe „[Psyche]“ mehr). Offen: eine Frist in einer Zeile mit fehlender Zelle gilt als Geburtsdatum (kommt richtig zurück).
+- Freigegeben ist auch `766e943a`. Kleinigkeiten daraus, offen: eine Text-Tabelle, deren erste Zeile keinen Namen hat, kann lesbar bleiben (zuerst angehen); „Geburtstagsfeier Marktplatz
+  12.10.2026“ gilt als Geburtsdatum; mit „Li“ im Profil wird „Li-Ion-Akku“ teils verdeckt.
+- ⚠ **Straßen (Leck bis 0.1.16, behoben 0.1.17; Fund PA, DO, FA):** die Maske kennt nur klein angehängte Straßenwörter („Lindenweg 12“). „Karl-von-Ossietzky-Straße 5“, „Lange Straße 7“,
+  „Platz der Republik 1“, „Kornmarkt 7“, „Am Alten Markt 7“ gingen lesbar hinaus. `lib/copilot/strassen.ts` (nach DO #234 und FA #471) sucht im verdeckten Text Wort für Wort von der
+  Hausnummer nach vorn, **kein Muster über mehrere Wörter**; die Straße gilt danach auch ohne Nummer. Bindestrich-Ketten ab zwölf Strichen gehen ganz verdeckt hinaus: das Straßen-Muster der gepinnten
+  Maske verdoppelt mit jedem Strich die Zeit, ab 30 stand die App (Fund HS-WPP). Probe `copilot-strassen.test.ts` 10 über das ganze Tor, mit Gegenproben. Offen: „lange straße 7“ ganz klein,
+  „Schloßberg 3“ ohne Ort, „Lange Straße, 7“; einzelne Zählungen („Im Büro 3“) werden mitverdeckt und kommen richtig zurück.
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
@@ -481,6 +532,11 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
+- **0.1.18, Maske:** Telefonnummern mit Klammern ohne „Tel.“ davor („+49 (0) 4321 …“, „(04321) …“) bleiben lesbar. Angaben ab etwa 10 000 Zeichen lassen die Maske scheitern: seit 0.1.17 geht
+  dann nichts hinaus, und es erscheint nur ein fester Satz (`stumm` in `tor-dicht.ts`, `fehlerSatz` in `bruecke.ts`). **Fehlertexte der Maske nie anzeigen oder protokollieren.**
+- **0.1.18, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
+  Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
+  von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.
@@ -523,7 +579,7 @@ pnpm run lint:ts && pnpm run format:check && pnpm run test   # Lint, Format, Ein
   Varianten. Die Browser-Tests laufen in dieser Umgebung nur mit dem hier installierten Chromium (eigene
   Playwright-Einstellung mit `executablePath: /opt/pw-browsers/chromium`, Video aus); einige Assistenten- und
   Speichertests schlagen damit lokal an, am Pull Request nicht.
-- **PDF-Proben laufen seit 0.1.16 in der CI** (Job „PDF-Proben“): `node bin/pdf-proben.mjs` liefert `dist` selbst aus und lässt wfpdf-datenverlust,
+- **PDF-Proben laufen seit 0.1.16 in der CI** (Job „PDF-Proben“): `node bin/pdf-proben.mjs` liefert `dist` selbst aus und lässt pdf-rein, wfpdf-datenverlust,
   wpp-dokument und wfpdf laufen (rund 1 Minute). Die übrigen Proben unter `test/probe/` laufen nur von Hand; vor „bereit“ laufen lassen und Zahlen nennen.
 - Knopf-Durchlauf: `UI_CRAWL=1 … playwright test test/e2e/ui-crawl.spec.ts` klickt jeden Knopf der Leisten
   einmal (17.11.: 301 Knöpfe, kein Befund). Er prüft, dass nichts abstürzt, nicht die Funktion.

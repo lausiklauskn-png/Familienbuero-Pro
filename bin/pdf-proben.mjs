@@ -10,7 +10,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-export const PROBEN = ['wfpdf-datenverlust', 'wpp-dokument', 'wfpdf'];
+export const PROBEN = ['pdf-rein', 'wfpdf-datenverlust', 'wpp-dokument', 'wfpdf'];
 const TYP = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

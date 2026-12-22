@@ -133,4 +133,7 @@ export const COPILOT_STIL = String.raw`.cp-stern{position:fixed;z-index:10040;ri
 .cp-warn{margin:8px 10px 0;background:#fbecec;color:#7a1f1f;border:1px solid #e9bcbc;border-radius:12px;padding:8px 11px;font-size:13.5px;flex:none}
 .cp-hinweis{margin:0 10px 6px;background:#fdf3e0;border:1px solid #e7c98a;border-radius:10px;padding:5px 10px;font-size:12.5px;flex:none}
 .cp-gesehen mark[title]{cursor:help}
+/* Handy quer: ganze Höhe, ohne Vorschlagszeile, sonst läge die Eingabe unter dem Rand; mit Tastatur bleiben nur Kopf und Eingabe */
+@media(max-height:480px){.cp{height:calc(100svh - 16px)}.cp-kopf{padding:3px 10px}.cp-reihe{padding-top:5px}.cp-wege{display:none}.cp-eing{padding:5px 10px}}
+@media(max-height:270px){.cp-reihe,.cp-offen,.cp-fuss{display:none}}
 `;

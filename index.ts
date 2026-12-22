@@ -1,4 +1,4 @@
-import { getAppWorkerScriptURL } from './lib/offline-worker-control';
+import { getAppWorkerScriptURL, isNativeShell, raeumeWorkerAuf } from './lib/offline-worker-control';
 import {
   documentIsExpected,
   healStaleController,
@@ -236,7 +236,9 @@ void (async () => {
 // "continue last time" line (public/history-recent.js) and /history.
 
 // Register Service Worker for PWA
-if ('serviceWorker' in navigator) {
+// Familienbüro Pro: nicht in den Hüllen, dort liegt alles im Paket.
+if (isNativeShell()) void raeumeWorkerAuf();
+else if ('serviceWorker' in navigator) {
   // Update policy lives in lib/sw-update.ts: a new build's worker waits until
   // no document is open, then takes over and the page reloads once.
   const controllerAtBoot = navigator.serviceWorker.controller;

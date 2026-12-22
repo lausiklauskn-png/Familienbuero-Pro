@@ -243,9 +243,3 @@ html[data-fb-farbe='koralle'] .kopf {
 .wpp-es[data-wpp-es='netz'] {
   display: none !important;
 }
-
-/* 0.1.16: „Löschen“ im Seitenraster ist ausgeblendet, bis der Baustein „PDFs ohne Reste“ da ist (0.1.17). Bis dahin bliebe eine gelöschte
-   Seite unsichtbar in der Datei. Mit 0.1.17 diesen Block entfernen (Probe test/probe/wpp-dokument-probe.mjs, „Löschen“). */
-#wppSeiten [data-seite-weg] {
-  display: none !important;
-}

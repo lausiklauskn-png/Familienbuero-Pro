@@ -5,5 +5,8 @@
   "loggingBehavior": "none",
   "server": { "androidScheme": "https", "html5mode": false },
   "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
-  "plugins": { "CapacitorHttp": { "enabled": false } }
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "SystemBars": { "insetsHandling": "disable", "initialViewportFitValueHint": "auto" }
+  }
 }

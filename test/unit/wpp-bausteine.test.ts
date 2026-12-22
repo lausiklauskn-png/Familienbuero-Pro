@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -64,8 +64,38 @@ describe('Bausteine aus Workflow PDF Pro', () => {
         praefixe.some((p) => name.startsWith(p)),
         name,
       ).toBe(true);
-    // Eigene Datenbanken legen die Bausteine nicht an (sie müssten sonst in die Tabelle der Brücke).
-    for (const n of SKRIPTE) expect(lies(`${ZIEL}/${n}`), n).not.toContain('indexedDB');
+    // Jede Datenbank, die ein Baustein anlegt, steht in der Tabelle der Brücke; sonst teilte er sie mit Workflow PDF Pro am selben Ursprung.
+    const tabelle = lies('familienbuero/wfpdf/fb-wfpdf-bruecke.js').match(/var DBS = \{([^}]*)\}/)![1];
+    const datenbanken: string[] = [];
+    for (const n of SKRIPTE) {
+      const text = lies(`${ZIEL}/${n}`);
+      for (const m of text.matchAll(/indexedDB\s*\.\s*open\(\s*([^,)]+)/g)) {
+        const wert = /^'[^']+'$/.test(m[1])
+          ? m[1].slice(1, -1)
+          : text.match(new RegExp(`\\b${m[1].trim()} = '([^']+)'`))?.[1];
+        expect(wert, `${n}: Name der Datenbank nicht gefunden (${m[1]})`).toBeTruthy();
+        datenbanken.push(wert!);
+      }
+    }
+    expect(datenbanken).toEqual(['WPPStricheNotstand1']);
+    for (const name of datenbanken) expect(tabelle, name).toContain(name + ':');
+  });
+
+  it('jede Stelle, die pdf-lib lädt, trägt auch den Baustein „PDFs ohne Reste“', () => {
+    const html = readdirSync(resolve(wurzel, 'familienbuero'), { recursive: true })
+      .map(String)
+      .filter((p) => p.endsWith('.html'));
+    const mitPdfLib = html.filter((p) => lies(`familienbuero/${p}`).includes('pdf-lib.min.js'));
+    expect(mitPdfLib.map((p) => p.split('\\').join('/'))).toEqual(['workflow-pdf/index.html']);
+    expect(index).toMatch(
+      /native\/pro-pdf-rein\.js\?v=\w+"><\/script>\n<script defer src="native\/native-pdf-rein\.js/,
+    );
+    // Der Anschluss umhüllt PDFDocument.save und bereinigt schon abgelegte Dateien beim Lesen.
+    expect(lies(`${ZIEL}/native-pdf-rein.js`)).toContain('window.WFPPdfRein.speichernUmhuellen()');
+    // Freigegeben ist Fassung 7 (HS-WPP, 22.12.2026) mit genau diesen Prüfsummen; 1 bis 6 dürfen nicht hinaus.
+    const pins = JSON.parse(lies('familienbuero/wpp.herkunft.json')).dateien;
+    expect(pins['pro-pdf-rein.js']).toBe('e0e5edb6ad901759e575774cf828536c64844cb422e80cbc98b3ae779856fb59');
+    expect(pins['native-pdf-rein.js']).toBe('d86949ffed6d78cffa5ab1edaf489940ba1ad23040101d40d1837e8a6eb4f593');
   });
 
   it('kommen in den Bau', () => {
