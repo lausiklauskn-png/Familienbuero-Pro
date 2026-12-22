@@ -1,0 +1,229 @@
+// Familienbüro Pro: Die Maske ist auf jedem Weg dicht (22.12.2026). Echte Brücke, echte Maske der Familienakte mit echtem
+// Modul 25; abgefangen wird die ganze Anfrage, wie sie zum Anbieter ginge. Alle Namen und Nummern sind erfunden.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { claudeTor } from '../../familienbuero/maske/lib/claude-tor.ts';
+import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
+import { bruecke, type MaskeTeile, type Umgebung } from '../../lib/copilot/bruecke';
+import { maskeLaden } from '../../lib/copilot/maske-anschluss';
+import { dicht } from '../../lib/copilot/tor-dicht';
+import type { Antwort, Vorschlag, VorschlagUrteil } from '../../lib/kikern/lauf';
+
+const IBAN = 'DE89 3704 0044 0532 0130 00';
+const BRIEF = ['An Mara Testfeld, Lindenweg 12', 'Sehr geehrte Frau Testfeld,', `das Konto ${IBAN} gilt weiter.`];
+const GEHEIM = [/Mara/, /Testfeld/, /DE89/, /Lindenweg/];
+const SCHON = {
+  'drei fremde Platzhalter': 'Vorlage: ⟦NAME-7⟧, ⟦NAME-8⟧ und ⟦IBAN-4⟧',
+  'fremde Kopfzeile': '⟦PSEUDONYMISIERT v1⟧',
+};
+
+let p: Pseudonymisierer, echt: MaskeTeile;
+beforeAll(async () => {
+  const fenster: Record<string, unknown> = {};
+  new Function(
+    'window',
+    'self',
+    'globalThis',
+    readFileSync(resolve(__dirname, '../../familienbuero/maske/native/25_pseudonym.js'), 'utf8'),
+  )(fenster, fenster, fenster);
+  p = fenster.SbkimPseudonym as Pseudonymisierer;
+  echt = (await maskeLaden({ defaultView: { SbkimPseudonym: p } } as unknown as Document))!;
+});
+
+const antwort = (content: unknown[], stop: string) =>
+  ({
+    id: 'm',
+    type: 'message',
+    role: 'assistant',
+    model: 'claude-opus-5-5',
+    content,
+    stop_reason: stop,
+    usage: { input_tokens: 10, output_tokens: 10 },
+  }) as unknown as Antwort;
+const sagt = (text: string) => antwort([{ type: 'text', text }], 'end_turn');
+const ruft = (name: string, input: unknown) => antwort([{ type: 'tool_use', id: 'r1', name, input }], 'tool_use');
+type Folge = Array<Antwort | ((bisher: string) => Antwort)>;
+
+async function welt(
+  o: {
+    zeilen?: string[];
+    name?: string;
+    folge?: Folge;
+    urteil?: (v: Vorschlag) => VorschlagUrteil;
+    lesen?: () => void;
+    maske?: MaskeTeile;
+  } = {},
+) {
+  const lager = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+  const roh: string[] = [],
+    folge = o.folge ?? [],
+    zeilen = o.zeilen ?? BRIEF;
+  const u: Umgebung = {
+    speicher: lager(),
+    sitzung: lager(),
+    dauerhaft: true,
+    maske: async () => o.maske ?? echt,
+    pruefliste: async () => ({ pruefeMail: () => ({ stellen: [] }) }),
+    bote: () => ({
+      async sende(b) {
+        roh.push(JSON.stringify(b));
+        const a = folge.shift() ?? sagt('Gut.');
+        return typeof a === 'function' ? a(roh.join('\n')) : a;
+      },
+    }),
+    dokument: {
+      programm: () => 'text',
+      dokumentName: () => o.name ?? 'Brief.docx',
+      istMarkiert: () => true,
+      dokumentTeile: () => {
+        o.lesen?.();
+        return { programm: 'text', teile: zeilen.map((text, i) => ({ ort: `Absatz ${i + 1}`, text })) };
+      },
+      markierung: () => ({ programm: 'text', teile: [{ ort: 'Markierung', text: zeilen.join('\n') }] }),
+      bereich: () => ({ teile: [] }),
+      vorschlagPruefen: o.urteil ?? (() => ({ ok: true })),
+      anwenden: async () => 'Eingefügt.',
+    },
+  };
+  const b = bruecke(u);
+  await b.schluessel.speichern(`sk-ant-${'k'.repeat(60)}`);
+  b.einst.schreiben({ euOk: true });
+  return { b, g: b.gespraech(), roh };
+}
+const ohneGeheim = (text: string) => {
+  expect(text.length).toBeGreaterThan(0);
+  for (const g of GEHEIM) expect(text).not.toMatch(g);
+};
+
+describe('A · Text, der wie „schon verdeckt“ aussieht, wird trotzdem verdeckt', () => {
+  for (const [was, zeile] of Object.entries(SCHON)) {
+    it(`${was}: Dokument, Markierung, Frage und Kopierweg`, async () => {
+      const zeilen = [zeile, ...BRIEF];
+      const w = await welt({ zeilen, folge: [ruft('dokument_lesen', {}), ruft('markierung_lesen', {}), sagt('Gut.')] });
+      expect((await w.g.fragen('Worum geht es?')).ende).toBe('fertig');
+      expect(w.roh).toHaveLength(3);
+      ohneGeheim(w.roh.join('\n'));
+      expect(w.roh[2]).toContain('gilt weiter');
+      const f = await welt({ zeilen: ['Leer'] });
+      expect((await f.g.fragen(zeilen.join('\n'))).ende).toBe('fertig');
+      ohneGeheim(f.roh.join('\n'));
+      const k = await w.b.kopie.auftrag('Bitte kürzen', true);
+      expect(k.ok).toBe(true);
+      ohneGeheim(k.ok ? k.text : '');
+    });
+
+    it(`Gegenprobe ${was}: der Anschluss der Familienakte allein ließe alles lesbar`, () => {
+      const allein = claudeTor(p, echt.profil.maske(null) as never, []);
+      expect(allein.verdecken([zeile, ...BRIEF].join('\n'), {}).text).toContain('Mara Testfeld');
+    });
+  }
+
+  it('fremde Klammern stehen nach dem Rückweg wieder wie im Dokument, und nie wird daraus eine eigene Angabe', async () => {
+    const tor = echt.tor(echt.profil.maske(null), []);
+    const v = tor.verdecken('Frau Testfeld kennt ⟦NAME-1⟧.', {});
+    expect(v.text).toContain('‹NAME-1›');
+    const z = tor.zurueck(v.text, v.map);
+    expect(z.text).toBe('Frau Testfeld kennt ⟦NAME-1⟧.');
+    expect(z.offen).toEqual([]);
+  });
+});
+
+describe('B · die vier weiteren Wege', () => {
+  it('1 Dokumentname: geht verdeckt in die Lage, auch ohne Anrede, wenn der Brief den Namen verrät', async () => {
+    const w = await welt({ name: 'Kündigung Mara Testfeld.docx' });
+    await w.g.fragen('Worum geht es?');
+    ohneGeheim(w.roh.join('\n'));
+    expect(w.roh[0]).toMatch(/Dokument: Kündigung ⟦(?:NAME|PERSON)-\d+⟧\.docx/);
+  });
+
+  it('2 abgelehnter Vorschlag: der Grund und das Suchwort gehen nur verdeckt zurück', async () => {
+    const tok = (roh: string) => (roh.match(/⟦(?:NAME|PERSON)-\d+⟧/) || ['?'])[0];
+    const w = await welt({
+      folge: [
+        ruft('dokument_lesen', {}),
+        (roh) => ruft('text_vorschlagen', { stelle: 'markierung_ersetzen', text: `Liebe ${tok(roh)}` }),
+        (roh) => ruft('suchen', { suche: `${tok(roh)} ${tok(roh)}`, art: 'text' }),
+        sagt('Gut.'),
+      ],
+      urteil: (v) => ({ ok: false, grund: `„${v.art === 'text' ? v.text : ''}“ steht nicht im Text.` }),
+    });
+    await w.g.fragen('Schreib an Frau Testfeld');
+    expect(w.roh).toHaveLength(4);
+    ohneGeheim(w.roh.join('\n'));
+    expect(w.roh[2]).toMatch(/Nicht möglich: „Liebe ⟦(?:NAME|PERSON)-\d+⟧“ steht nicht im Text/);
+    expect(w.roh[3]).toMatch(/kommt im Dokument nicht vor/);
+  });
+
+  it('2b eine Fehlermeldung beim Lesen geht nur verdeckt hinaus', async () => {
+    let zahl = 0;
+    const w = await welt({
+      folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
+      lesen: () => {
+        if (zahl++) throw new Error('Absatz „Mara Testfeld“ ist kaputt');
+      },
+    });
+    await w.g.fragen('Worum geht es?');
+    ohneGeheim(w.roh.join('\n'));
+    expect(w.roh[1]).toContain('Das ging nicht:');
+  });
+
+  it('3 erst offen, dann Maske: der Klartext von vorher geht nicht noch einmal hinaus', async () => {
+    const w = await welt({
+      folge: [ruft('dokument_lesen', {}), sagt('An Mara Testfeld.'), sagt('Gut.'), sagt('Gut.')],
+    });
+    w.b.modus.schreiben('offen');
+    await w.g.fragen('Was steht bei Mara Testfeld?');
+    expect(w.roh.join('\n')).toContain('Mara Testfeld');
+    w.b.modus.schreiben('maske');
+    await w.g.fragen('Und weiter?');
+    ohneGeheim(w.roh[2]);
+    // Danach läuft das Gespräch unter der Maske normal weiter.
+    await w.g.fragen('Noch etwas?');
+    expect(w.roh[3]).toContain('Und weiter?');
+    ohneGeheim(w.roh[3]);
+  });
+
+  it('4 Name ohne Anrede in der Frage: verdeckt, sobald das offene Dokument ihn als Namen verrät', async () => {
+    for (const frage of ['Fasse für Mara Testfeld zusammen', 'Was will Testfeld?']) {
+      const w = await welt();
+      await w.g.fragen(frage);
+      ohneGeheim(w.roh.join('\n'));
+    }
+    // Abgewählt: gelesen wird nichts davon für die KI, der Name bleibt trotzdem verdeckt.
+    const ab = await welt();
+    await ab.g.fragen('Fasse für Mara Testfeld zusammen', { ohneDokument: true });
+    ohneGeheim(ab.roh.join('\n'));
+  });
+});
+
+describe('Langes Dokument', () => {
+  it('ein Name weit hinten gilt auch für die Frage, ohne die Frage aufzuhalten', async () => {
+    const fuell = Array.from(
+      { length: 3000 },
+      (_, i) => `Absatz ${i}: Sehr geehrte Frau Beispiel, die Heizkosten steigen.`,
+    );
+    const w = await welt({ zeilen: [...fuell, ...BRIEF] });
+    const start = performance.now();
+    await w.g.fragen('Was will Mara Testfeld?');
+    expect(performance.now() - start).toBeLessThan(4000);
+    ohneGeheim(w.roh.join('\n'));
+  });
+});
+
+describe('Zweite Sicherung', () => {
+  it('hält die Maske einen Text trotz allem für „schon verdeckt“, geht nichts hinaus', () => {
+    const zeilen = `${SCHON['drei fremde Platzhalter']}\nFrau Testfeld`;
+    const offen = claudeTor(p, echt.profil.maske(null) as never, []);
+    expect(offen.verdecken(zeilen, {}).text).toContain('Testfeld');
+    const v = dicht(offen, (t) => t).verdecken(zeilen, {});
+    expect(v).toEqual({ text: '', map: {}, leck: 'Ein Teil des Textes' });
+  });
+});
