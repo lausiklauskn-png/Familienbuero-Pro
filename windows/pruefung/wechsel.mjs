@@ -1,7 +1,8 @@
 // Familienbüro Pro für Windows: Wechsel von einer installierten Fassung mit angemeldetem Offline-Worker, im echten WebView2 (22.12.2026).
 // Läuft im Ablauf windows.yml mit pruefen = ja. Installiert die veröffentlichte alte Fassung, meldet dort den Worker an, wie ihr Editor es
 // bei langsamem Laden tat, installiert die neue darüber und startet sie mehrmals. Dasselbe mit einem Bau ohne Startskript (Gegenprobe).
-//   node wechsel.mjs <Ordner mit alt-, neu- und ohne-setup.exe> <alte Fassung> <neue Fassung> [ja|nur-alt]
+//   node wechsel.mjs <Ordner mit alt-, neu- und ohne-setup.exe> <alte Fassung> <neue Fassung> [ja|nur-alt|ocr]
+// ocr: liest nur mit der Fassung in alt-setup.exe eine erfundene Seite mit „Genau“ (Frage HS5: hängt der Lesekern im WebView2?).
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -174,6 +175,39 @@ async function neueFassung(setup) {
   return l;
 }
 
+if (art === 'ocr') {
+  rmSync(PROFIL, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  installieren(altSetup);
+  const a = await starten();
+  await a.bis(DA);
+  await a.nach('/workflow-pdf/index.html');
+  soll(
+    await a.bis('!!(window.__wfpdf && window.WFPSeitePutzen && window.WFPPaddleLeser)', 60),
+    'PDF-Teil mit Lesekern geladen',
+  );
+  // Derselbe Weg wie der Knopf „OCR“ im Schreibprogramm (lib/pdf-import/ocr.ts): putzen, dann PaddleOCR. Zweimal: kalt und warm.
+  for (const lauf of ['kalt', 'warm']) {
+    await a.rechne(`(window.__ocr = null, void (async () => {
+      const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+      const x = c.getContext('2d'); x.fillStyle = '#f6f3ec'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#1a1a1a'; x.font = '44px sans-serif';
+      ['Stadtwerke Musterstadt', 'Musterweg 1, 12345 Musterstadt', 'Ihr Abschlag: 64,00 Euro'].forEach((t, i) => x.fillText(t, 130, 220 + i * 80));
+      const ab = performance.now();
+      const r = await WFPSeitePutzen.putzenImHintergrund(c), putzen = Math.round(performance.now() - ab);
+      const { data } = await WFPPaddleLeser.lesen(r.leinwand, { frist: 150000 });
+      window.__ocr = { text: data.text, putzen, ms: Math.round(performance.now() - ab) };
+    })().catch((e) => (window.__ocr = { fehler: String(e) })), true)`);
+    await a.bis('!!window.__ocr', 170);
+    const e = (await a.rechne('window.__ocr')) || { fehler: 'keine Antwort in 170 s' };
+    console.log(`  ${lauf}: ${JSON.stringify(e)}`);
+    soll(/Stadtwerke/.test(e.text) && /64,00/.test(e.text), `„Genau“ liest die Seite (${lauf}, ${e.ms} ms)`);
+  }
+  console.log(
+    `  ${JSON.stringify(await a.rechne(`({ fassung: '${altNr}', webview: navigator.userAgent.match(/Edg\\/(\\S+)/)?.[1], isoliert: self.crossOriginIsolated, sab: typeof SharedArrayBuffer, mehrfaden: WFPPaddleLeser.mehrfaden(), kerne: navigator.hardwareConcurrency })`))}`,
+  );
+  await a.zu();
+  console.log(`\n${gruen} grün, ${rot} rot`);
+  process.exit(rot ? 1 : 0);
+}
 if (art === 'nur-alt') {
   const z = await alteFassung();
   console.log(JSON.stringify(z));

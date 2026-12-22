@@ -21,7 +21,7 @@ on:
         required: false
         default: "nein"
       pruefen:
-        description: "Wechsel von 0.1.14 im echten WebView2 messen, ohne Release (ja/nur-alt/nein)"
+        description: "Wechsel von 0.1.14 im echten WebView2 messen, ohne Release (ja/nur-alt/nein); ocr = Texterkennung der neuesten veröffentlichten Fassung"
         required: false
         default: "nein"
 
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   web:
     name: Web-App bauen
-    if: inputs.pruefen != 'nur-alt'
+    if: inputs.pruefen != 'nur-alt' && inputs.pruefen != 'ocr'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -147,7 +147,7 @@ jobs:
   wechsel:
     name: Wechsel im echten WebView2
     needs: windows
-    if: ${{ !cancelled() && inputs.veroeffentlichen != 'ja' && (inputs.pruefen == 'nur-alt' || (inputs.pruefen == 'ja' && needs.windows.result == 'success')) }}
+    if: ${{ !cancelled() && inputs.veroeffentlichen != 'ja' && (inputs.pruefen == 'nur-alt' || inputs.pruefen == 'ocr' || (inputs.pruefen == 'ja' && needs.windows.result == 'success')) }}
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -169,6 +169,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pruef
-          gh release download windows-v0.1.14 --repo "$GITHUB_REPOSITORY" --pattern '*-setup.exe' --output pruef/alt-setup.exe
+          alt=0.1.14
+          if [ "${{ inputs.pruefen }}" = ocr ]; then
+            alt=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '[.[].tagName | select(startswith("windows-v"))][0]' | sed 's/^windows-v//')
+          fi
+          echo "Fassung $alt"
+          gh release download "windows-v$alt" --repo "$GITHUB_REPOSITORY" --pattern '*-setup.exe' --output pruef/alt-setup.exe
           fassung=$(node -p "require('./windows/src-tauri/tauri.conf.json').version")
-          node windows/pruefung/wechsel.mjs "$PWD/pruef" 0.1.14 "$fassung" "${{ inputs.pruefen }}"
+          node windows/pruefung/wechsel.mjs "$PWD/pruef" "$alt" "$fassung" "${{ inputs.pruefen }}"
