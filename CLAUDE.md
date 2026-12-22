@@ -391,7 +391,7 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
   verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
   wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
-  Proben `copilot-dicht.test.ts` 40 (darin 1500 Zufallstexte), `tabellen-angaben.test.ts` 7, `copilot-bau-probe.mjs` 33.
+  Proben `copilot-dicht.test.ts` 41 (darin 1500 Zufallstexte), `tabellen-angaben.test.ts` 8, `copilot-bau-probe.mjs` 33.
 - **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
   (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
   für den Namen. Ganze Namen vor Nachnamen vor Namensteilen, sonst bleibt der Vorname stehen. Verglichen wird geglättet (Striche, Leerzeichen, Zeilentrenner), hinaus und
@@ -404,6 +404,8 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
 - **0.1.17:** weitere und englische Tabellenköpfe; fehlt in einer Text-Tabelle eine Zelle, gilt jede, die zu einem Kopf passt; Leerzeile beendet sie nicht; Namensteile zählen bei der
   Verlaufsprüfung; „Stellplatz 20,00 EUR“ und „Catering 12.10.2026“ bleiben lesbar; halbe und nackte Platzhalter werden zurückgeführt, Reste gemeldet. Weiter offen: Sachen in einer Spalte
   „Name“ werden verdeckt, wenn kein Warenkopf danebensteht; steht im Dokument selbst ‹NAME-1›, kommt es als ⟦NAME-1⟧ zurück.
+- Die vierte Durchsicht hat den Masken-Stand `3615adae` freigegeben; danach nur deren kleine Reste (Geburtsdatum hinter einer Straße, kurze Vornamen, lange Namen, keine
+  Krankheitsgruppe „[Psyche]“ mehr). Offen: eine Frist in einer Zeile mit fehlender Zelle gilt als Geburtsdatum (kommt richtig zurück).
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort

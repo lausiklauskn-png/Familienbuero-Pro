@@ -10,7 +10,8 @@
 //   · Verglichen wird am geglätteten Text (Striche, Leerzeichen, Zeilentrenner), zurück kommt die Schreibweise des Dokuments.
 //   · Von der KI leicht veränderte Platzhalter ([NAME-1], ⟦name_1⟧) werden erkannt, alle übrigen gemeldet.
 import { claudeTor, freigabeSatz, istFreigegeben } from '../../familienbuero/maske/lib/claude-tor.ts';
-import { istPseudonymisiert, namensTeile, type MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
+import { icdGruppe, istPseudonymisiert, namensTeile, type MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
+import { istStopp } from '../../familienbuero/maske/lib/namensmuster.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import {
   dateiNamen,
@@ -50,6 +51,7 @@ export type Begriff = {
   /** Teil eines Namens: wird nicht noch einmal zusammengeschrieben gesucht (`false`: ein Nachname, der schon). */
   teil?: boolean;
 };
+const KEIN_VORNAME = new Set('Am An Im In Zu Da De Di Du Le La El Dr Hr Fr Ob So Wo Er Es Ab Um'.split(' '));
 const ziffern = (w: string) => (w.match(/\d/g) || []).length;
 function artVon(wert: string, sonst: string) {
   const w = glaetten(wert).trim();
@@ -76,6 +78,12 @@ export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
     if (/\s/.test(w.trim()) && l.length >= 4) dazu({ wert: l, art: 'NAME', teil: false });
   };
   const teile = (name: string) => {
+    // Kurze Vornamen („Li“, „Jo“) kennt die Maske nicht als Namensteil; hier gelten sie, genau so geschrieben.
+    const worte = name.trim().split(/\s+/);
+    if (worte.length > 1)
+      for (const w of worte)
+        if (/^\p{Lu}\p{Ll}$/u.test(w) && !istStopp(w) && !KEIN_VORNAME.has(w))
+          dazu({ wert: w, art: 'NAME', teil: true });
     for (const n of [name, name.replace(/-/g, ' ')])
       for (const w of namensTeile([n], nie)) dazu({ wert: w, art: 'NAME', teil: true });
   };
@@ -139,7 +147,7 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   /** Ein Zeichen, hinter dem kein Platzhalter steht, sondern der Text selbst: die Maske soll ihn nicht deuten. */
   const stehenLassen = (wert: string) => `⟦m${eigene.push(wert)}⟧`;
   // Kontonummern zuerst und ganz: sonst nähme ihnen eine früher gemerkte kürzere Zahl ein Stück weg, und der Rest bliebe lesbar.
-  const ganz = text.replace(IBAN, (m) => merke(m, 'IBAN')).replace(KEINE_HAUSNUMMER, stehenLassen);
+  const ganz = text.replace(IBAN, (m) => merke(m, 'IBAN'));
   const nurZeichen = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase('de'),
     alleZeichen = nurZeichen(ganz);
   // Ein Datum steht auch als „3. Mai 1980“ da: dann verrät es nur das Jahr.
@@ -152,6 +160,12 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
     ganz,
     begriffe.filter((b) => ziffern(b.wert) >= 4 && zahlDa(b)),
     (m, art) => merke(m, art),
+  );
+  // Erst danach, was keine Hausnummer ist: ein bekanntes Geburtsdatum hinter einer Straße ist schon verdeckt, ein angekündigtes hier.
+  t = t.replace(KEINE_HAUSNUMMER, (m, ort: number) =>
+    /\d\. ?\d/.test(m) && /geb(?:\.|oren|urts)[^\n]*$/i.test(t.slice(Math.max(0, ort - 80), ort))
+      ? merke(m, 'GEBURTSDATUM')
+      : stehenLassen(m),
   );
   t = dateiNamen(nummernFinden(t, merke), merke);
   const je = new Map(begriffe.map((b) => [schluessel(b.wert), b]));
@@ -168,6 +182,7 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
           (m: string, wert: string, endung: string) => {
             const b = je.get(schluessel(wert)),
               klein = /^\p{Ll}/u.test(wert);
+            if (b && b.wert.length < 3 && wert !== b.wert) return m;
             if (!b || (klein && (endung || AUCH_EIN_WORT.has(schluessel(wert)))) || (endung && !/\p{L}$/u.test(wert)))
               return m;
             return merke(m, b.art, b.token && !endung && wert === b.wert ? b.token : undefined);
@@ -258,13 +273,10 @@ function schreibweisen(
         gesetzt.add(token);
         return token;
       }
-      // Nach einem Diagnose-Code ergänzt die Maske die Gruppe („ [Kreislauf]“): die steht nicht im Dokument.
-      const gruppe = glattText.startsWith(x, ab) ? '' : (/^ \[[^\]\n]*\]/.exec(x)?.[0] ?? ''),
-        rest = x.slice(gruppe.length),
-        i = glattText.startsWith(rest, ab) ? ab : glattText.indexOf(rest, ab);
+      const i = glattText.startsWith(x, ab) ? ab : glattText.indexOf(x, ab);
       if (i < 0) return x;
-      ab = i + rest.length;
-      return gruppe + ohneKlammern(echt.slice(i, ab));
+      ab = i + x.length;
+      return ohneKlammern(echt.slice(i, ab));
     })
     .join('');
   return { text, map };
@@ -287,11 +299,16 @@ export function dicht(
       const vor = vorbereiten(t, map0, ausText ? [...begriffe, ...ausText(t)] : begriffe);
       const r = tor.verdecken(vor.text, vor.map);
       if (r.leck) return { ...r, map };
+      // Die Maske schreibt hinter eine Diagnose ihre Gruppe („[Psyche]“). Das verrät Gesundheitliches und stünde am Ende im Dokument.
+      const ohneGruppe = r.text.replace(/(⟦ICD-\d+⟧) \[([^\]\n]*)\]/g, (m, token: string, gruppe: string) => {
+        const code = r.map[token] ?? '';
+        return code && icdGruppe(code) === gruppe && !t.includes(`${code} [${gruppe}]`) ? token : m;
+      });
       // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
       const glatt: Record<string, string> = {};
       for (const [k, w] of Object.entries(r.map)) glatt[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
       const nach = schreibweisen(
-        vor.zurueck(r.text, (token) => token),
+        vor.zurueck(ohneGruppe, (token) => token),
         t,
         sichtbar(text),
         glatt,

@@ -101,12 +101,12 @@ const EINST = 'fb-ki-einst-v1',
   SCHLUESSEL = 'fb-ki-schluessel-v1',
   PROFIL = 'fb-ki-profil-v1';
 /** Ein Wert als ganzes Wort, auch über einen Zeilenumbruch und gebeugt („Testfelds“). */
-const ganzesWort = (wert: string) =>
+const ganzesWort = (wert: string, gebeugt = true) =>
   new RegExp(
     `(?<![\\p{L}\\p{N}])${wert
       .split(/\s+/)
       .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('\\s+')}(?:['’]?s|es|n)?(?![\\p{L}\\p{N}])`,
+      .join('\\s+')}${gebeugt ? "(?:['’]?s|es|n)?" : ''}(?![\\p{L}\\p{N}])`,
     'u',
   );
 export const FREI_MAX = 200;
@@ -465,7 +465,7 @@ export function bruecke(u: Umgebung) {
         { personen: geheim, stellen: [...sicht.stellen, ...(sicht.nieVerdecken || [])] },
         frei,
       ).filter((b) => b.art === 'NAME' && b.teil !== undefined);
-      if (teile.some((b) => b.wert.length >= 3 && ganzesWort(b.wert).test(altText))) return true;
+      if (teile.some((b) => ganzesWort(b.wert, b.wert.length > 2).test(altText))) return true;
       return geheim.some((w) => {
         const k = glaetten(w).trim().toLocaleLowerCase('de');
         if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;

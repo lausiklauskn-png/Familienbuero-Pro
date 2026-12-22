@@ -554,8 +554,7 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     const eins = tor.verdecken(text, {});
     expect(eins.leck).toBeNull();
     expect(eins.text).not.toMatch(/Mara|Müller|3704|2345678|1980|Feld/);
-    // Ohne die Ergänzung der Maske („[Kreislauf]“ nach dem Diagnose-Code) gleicht der Rückweg dem Original.
-    expect(tor.zurueck(eins.text.replace(' [Kreislauf]', ''), eins.map).text).toBe(text);
+    expect(tor.zurueck(eins.text, eins.map).text).toBe(text);
     // Ein zweites Stück mit derselben Zuordnung: die alten Platzhalter behalten ihren Wert.
     const zwei = tor.verdecken(`Konto ${IBAN.replace(/ /g, '\u2212')}, Mara Müller\u2010Lüdtke`, eins.map);
     expect(tor.zurueck(zwei.text, zwei.map).text).toBe(
@@ -749,5 +748,39 @@ describe('D · Durchsicht vom 22.12.2026', () => {
       expect(v.text, text).not.toMatch(/Müller|Lüdtke|2345678|3704|(?<!\p{L})Mara(?!\p{L})|1980|Lindenweg|Sandmoor/iu);
       expect(tor.zurueck(v.text, v.map, v.text).text).toBe(text);
     }
+  });
+
+  it('vierte Prüfung: Geburtsdatum hinter einer Straße, kurzer Vorname, keine Krankheitsgruppe', async () => {
+    const eigen = await torMit(NAME, ['12.03.1980']),
+      ohne = echt.tor(echt.profil.maske(null), []);
+    for (const [tor, text] of [
+      [eigen, 'wohnt Lindenweg 12.03.1980'],
+      [ohne, 'geboren Lindenweg 12.03.1980'],
+      [ohne, 'geb. in Kiel, Lindenweg 12.03.1980'],
+    ] as const) {
+      const r = hinUndZurueck(tor, text);
+      expect(r.text, text).not.toMatch(/1980|\.03/);
+      expect(r.zurueck).toBe(text);
+    }
+    expect(ohne.verdecken('Catering 12.10.2026', {}).text).toBe('Catering 12.10.2026');
+    for (const text of [
+      'Diagnose: F32.1 seit Mai',
+      'Diagnose: I10.9 [Kreislauf] bekannt',
+      'Diagnose: I10.9 [Anm. 3]',
+    ]) {
+      const r = hinUndZurueck(ohne, text);
+      expect(r.text, text).not.toMatch(/Psyche|F32|I10/);
+      expect(r.zurueck).toBe(text);
+    }
+    const w = await welt({ zeilen: ['Leer'] });
+    await w.g.fragen('Li rief an.');
+    expect(w.roh[0]).toContain('Li rief an.');
+    await w.g.fragen('Frau Li Testfeld wartet');
+    expect(w.roh[1]).not.toMatch(/\bLi\b|Testfeld/);
+    // Gegenprobe: ein Wort, das nur so anfängt, bleibt; „Lis“ zählt als gebeugt und sperrt den Text nicht.
+    const li = await torMit('Li Testfeld', []);
+    const r = hinUndZurueck(li, 'Li liest die Liste und Lis Brief');
+    expect(r.text).toMatch(/^⟦NAME-1⟧ liest die Liste und ⟦NAME-2⟧ Brief$/);
+    expect(r.zurueck).toBe('Li liest die Liste und Lis Brief');
   });
 });

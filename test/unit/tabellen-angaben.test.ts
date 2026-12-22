@@ -106,6 +106,10 @@ describe('Angaben aus Tabellen', () => {
         k,
       ).toEqual(['Mara Testfeld']);
   });
+  it('sehr langer Name in einer Zelle', () => {
+    const lang = 'Maria Anna Sofia Elisabeth von und zu Testfeld';
+    expect(angabenAusTabelle(zellen([['Name'], [lang]]))).toEqual([lang]);
+  });
   it('verdeckt nicht zu viel: Sätze unter „Kunde“ oder „Kinder“, ein Ort neben „Kontakt“, Geräte', () => {
     expect(angabenAusTabelle(zellen([['Kunde'], ['Der Kunde wünscht einen Rückruf am Nachmittag.']]))).toEqual([]);
     expect(angabenAusTabelle(zellen([['Kinder'], ['spielen gern im großen Garten']]))).toEqual([]);

@@ -36,13 +36,13 @@ function passt(sorte: Sorte, roh: string): boolean {
   if (w.length < 2 || w.length > 120 || istKopf(w)) return false;
   if (sorte === 'zahl') return /\d{3}|@|\d\.\s?\d/.test(w);
   if (sorte === 'ort') return /\p{L}{2}/u.test(w);
-  // Ein Satz unter „Kunde“ oder „Kinder“ ist kein Name: höchstens fünf Wörter, alle groß (oder „von“, „de“ …); klein nur zu zweit.
+  // Ein Satz unter „Kunde“ oder „Kinder“ ist kein Name: höchstens neun Wörter, alle groß (oder „von“, „de“ …); klein nur zu zweit.
   const worte = w.split(/[\s,]+/).filter(Boolean),
     gross = worte.every(
       (x) =>
         /^\p{Lu}/u.test(x) || /^(?:von|vom|van|der|den|dem|de|di|da|du|del|la|le|zu|zur|zum|und|bin|al|el)$/u.test(x),
     );
-  return /\p{L}{2}/u.test(w) && !/[\d!?:;=€]|\p{Ll}{3}\.$/u.test(w) && worte.length <= (gross ? 5 : 2) && !istFirma(w);
+  return /\p{L}{2}/u.test(w) && !/[\d!?:;=€]|\p{Ll}{3}\.$/u.test(w) && worte.length <= (gross ? 9 : 2) && !istFirma(w);
 }
 
 const ZELLE = /^([A-Z]{1,3})(\d+)$/;
