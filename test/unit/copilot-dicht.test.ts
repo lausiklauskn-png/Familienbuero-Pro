@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { claudeTor } from '../../familienbuero/maske/lib/claude-tor.ts';
+import type { MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import { bruecke, type MaskeTeile, type Umgebung } from '../../lib/copilot/bruecke';
 import { maskeLaden } from '../../lib/copilot/maske-anschluss';
-import { dicht } from '../../lib/copilot/tor-dicht';
+import { dicht, dichtesTor } from '../../lib/copilot/tor-dicht';
 import type { Antwort, Vorschlag, VorschlagUrteil } from '../../lib/kikern/lauf';
 
 const IBAN = 'DE89 3704 0044 0532 0130 00';
@@ -818,12 +819,18 @@ describe('D · Durchsicht vom 22.12.2026', () => {
   });
 
   it('scheitert die Maske, geht nichts hinaus, und ihre Fehlermeldung erscheint nirgends (Fund HS-WPP)', async () => {
-    const geheim = 'Mara Testfeld '.repeat(900),
-      lang = await torMit(NAME, [geheim]);
-    // Gegenprobe: dieselbe Angabe als Suchmuster wirft mit der Angabe in der Meldung.
-    expect(() =>
-      new RegExp(`(?<![\\p{L}])(${geheim.trim().split(' ').join('\\s+')})(?:s|es)?(?![\\p{L}])`, 'giu').exec(geheim),
-    ).toThrow(/Testfeld/);
+    const geheim = 'Mara Testfeld '.repeat(900);
+    // Ob ein so langes Suchmuster wirft, hängt von der JavaScript-Maschine ab (Node 22 ja, neuere nicht). Darum wirft hier die Maske selbst,
+    // mit der Angabe in der Meldung, und die echte Länge darf nur nie etwas verraten.
+    const wirft = () => {
+      throw new SyntaxError(`Invalid regular expression: /${geheim}/`);
+    };
+    const profil = { personen: [], stellen: [], feste: [], nieVerdecken: [] } as unknown as MaskeProfil,
+      kaputt = { ...p, pseudonymize: wirft } as unknown as Pseudonymisierer,
+      lang = dichtesTor(kaputt, profil, []),
+      echtLang = await torMit(NAME, [geheim]);
+    // Gegenprobe: ohne unser Tor käme die Meldung mit der Angabe durch.
+    expect(() => claudeTor(kaputt, profil, []).verdecken('Hallo', {})).toThrow(/Testfeld/);
     const meldungen: string[] = [];
     const spione = (['log', 'warn', 'error', 'info', 'debug'] as const).map((k) =>
       vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void meldungen.push(a.map(String).join(' '))),
@@ -831,11 +838,9 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     try {
       const v = lang.verdecken(`Bitte an ${geheim}`, { '⟦NAME-1⟧': 'Alt' });
       expect(v).toEqual({ text: '', map: { '⟦NAME-1⟧': 'Alt' }, leck: 'Ein Teil des Textes' });
+      expect(echtLang.verdecken(`Bitte an ${geheim}`, {}).text).not.toMatch(/Testfeld/);
 
       // Ganzer Weg: eine Maske, die mit der Angabe in der Meldung wirft, beim Bauen und beim Verdecken.
-      const wirft = () => {
-        throw new SyntaxError(`Invalid regular expression: /${geheim}/`);
-      };
       for (const maske of [
         { ...echt, tor: wirft } as unknown as MaskeTeile,
         { ...echt, tor: () => lang } as unknown as MaskeTeile,
