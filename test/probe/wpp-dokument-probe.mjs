@@ -268,14 +268,16 @@ async function weitertippen(ohneSchutz, drehen = false) {
   await pg.waitForSelector('#seiten.ausfuellen .feld input');
   await pg.waitForTimeout(400);
   await pg.click('#seiten .feld input');
-  // Ein langsames Gerät, mit und ohne Schutz gleich: zwischen neuem Feld und Ende des Öffnens vergehen 300 ms. Ohne das ist die Lücke auf einem
-  // schnellen Rechner kürzer als der Abstand zweier Tasten, und die Gegenprobe zeigt nichts.
+  // Mit und ohne Schutz gleich: zwischen neuem Feld und Ende des Öffnens entsteht eine Lücke. Sie bleibt beim ersten Mal offen, bis die Probe
+  // hineingetippt hat. Mit einer festen Zeit entschied das Tempo des Rechners, ob das Tippen die Lücke überhaupt trifft.
   await pg.evaluate(() => {
     const w = window.__wfpdf,
-      kern = w.oeffneDok;
+      kern = w.oeffneDok,
+      weiter = new Promise((g) => (window.__lueckeZu = g));
     w.oeffneDok = async function (...a) {
       const r = await kern.apply(this, a);
-      await new Promise((g) => setTimeout(g, 300));
+      window.__lueckeOffen = true;
+      await weiter;
       return r;
     };
   });
@@ -307,7 +309,13 @@ async function weitertippen(ohneSchutz, drehen = false) {
             );
         }
       }, id);
-  await pg.keyboard.type(TEXT, { delay: 45 });
+  await pg.keyboard.type(TEXT.slice(0, 10), { delay: 45 });
+  if (!drehen) {
+    await pg.waitForFunction(() => window.__lueckeOffen, null, { timeout: 30000 });
+    await pg.keyboard.type(TEXT.slice(10, 20), { delay: 45 });
+    await pg.evaluate(() => window.__lueckeZu());
+    await pg.keyboard.type(TEXT.slice(20), { delay: 45 });
+  } else await pg.keyboard.type(TEXT.slice(10), { delay: 45 });
   await ordnen;
   await pg.waitForTimeout(1800);
   const r = await pg.evaluate(async (id) => (await window.WFP.DB.get('docs', id)).fields[0].value, id);
