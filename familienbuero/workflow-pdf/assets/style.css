@@ -648,3 +648,30 @@ div.dok-pruefung{cursor:default;font-weight:600;opacity:.8}
 /* Klaus 2026-11-28: Erklärtexte hinter ⓘ. Der ⓘ-Knopf in der Bedeutungs-Leiste so hoch wie der Knopf daneben; der Text darunter, wenn offen. */
 .bedeutung-leiste .bild-info{min-height:0;height:32px;width:32px;padding:3px}
 .bedeutung-leiste .bed-hilfe{flex:1 1 100%;font-size:.82rem}
+
+/* Drei-Tasten-Leiste und Bildschirmtastatur (Klaus 2026-12-22): nichts Bedienbares liegt darunter — hoch unten, quer an der Seite.
+   EINE Stelle für alle: --sicher-oben/-unten/-links/-rechts, was das Gerät (env) oder die App-Hülle (--safe-area-inset-*) meldet. Wer etwas am Rand
+   festmacht, rechnet damit und schreibt nie selbst env(). Eingebettet in einer App, die die Ränder schon freihält: :root[data-sicher="aussen"] = alles 0.
+   --tastatur setzt app.js (visualViewport), solange die Tastatur ÜBER der Seite liegt; --fuss: was darunter verschwindet, braucht den Rand nicht noch einmal. */
+:root{
+  --sicher-oben:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sicher-unten:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px));
+  --sicher-links:max(env(safe-area-inset-left,0px),var(--safe-area-inset-left,0px));--sicher-rechts:max(env(safe-area-inset-right,0px),var(--safe-area-inset-right,0px));
+  --tastatur:0px;--fuss:max(0px,var(--sicher-unten) - var(--tastatur));--unten:max(var(--sicher-unten),var(--tastatur))}
+:root[data-sicher="aussen"]{--sicher-oben:0px;--sicher-unten:0px;--sicher-links:0px;--sicher-rechts:0px}
+.kopf{padding-top:calc(4px + var(--sicher-oben));border-left:var(--sicher-links) solid var(--flaeche);border-right:var(--sicher-rechts) solid var(--flaeche)}
+#app{padding-left:var(--sicher-links);padding-right:var(--sicher-rechts)}
+#sc-bib{padding-bottom:calc(14px + var(--unten))}
+#sc-ed.on{box-sizing:border-box;padding-bottom:var(--tastatur);height:calc(100vh - 71px - var(--sicher-oben));height:calc(100dvh - 71px - var(--sicher-oben))}   /* 71 px = Kopfzeile, wie sie wirklich ist (Floh 60 + Rand 8 + Strich 3) */
+.ed-fuss{padding-bottom:calc(8px + var(--fuss))}
+@media (max-width:760px){.ed-fuss{padding-bottom:calc(4px + var(--fuss))}#sc-ed.on{height:calc(100vh - 61px - var(--sicher-oben));height:calc(100dvh - 61px - var(--sicher-oben))}}
+@media (max-width:520px){#sc-ed.on{height:calc(100vh - 57px - var(--sicher-oben));height:calc(100dvh - 57px - var(--sicher-oben))}}
+.dlg-grund{padding:calc(14px + var(--sicher-oben)) calc(14px + var(--sicher-rechts)) calc(14px + var(--unten)) calc(14px + var(--sicher-links))}
+.dlg{max-height:min(90vh,100%)}
+.toast{bottom:calc(22px + var(--unten));max-width:min(92vw,560px,100vw - 24px - 2*var(--sicher-links) - 2*var(--sicher-rechts))}
+.scan{padding:var(--sicher-oben) var(--sicher-rechts) var(--tastatur) var(--sicher-links)}
+.scan-fuss{padding-bottom:calc(8px + var(--fuss))}
+#wfp-chrome{padding:0 var(--sicher-rechts) var(--unten) var(--sicher-links);box-sizing:border-box}
+
+/* KI-Richter im Mycel-Fenster: ausgeblendet und gesperrt, bis Sage eine Maske davorsetzt (assets/richter-sperre.js, tests/ki-richter.mjs).
+   Die Zeile hat keine Kennung; erkannt wird sie an Anbieter-Auswahl neben Schlüsselfeld — die Titel fehlen, wenn die Hinweise ausgeschaltet sind. */
+#sbkim-rdv-panel div:has(> select + input[type="password"]){display:none!important}

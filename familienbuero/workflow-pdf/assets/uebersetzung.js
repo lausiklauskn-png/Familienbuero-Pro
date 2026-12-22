@@ -342,18 +342,38 @@
     const woerter = t.match(/\p{L}+/gu) || [];
     return woerter.some(w => w.length >= 5) || woerter.filter(w => w.length >= 4).length >= 2;
   }
+  /* Schräg eingelegte Seite: der Kasten einer Zeile wächst mit ihrer Länge — die Schrift geriet bis 2,4-mal zu groß, und Zeilen überlappten.
+     Kennt der Leser die Ecken der Schrift (schrift, Lesekern Fassung 3), wird im geraden Rahmen gerechnet: das Seitenbild und die Zeilen werden um die
+     Seitenmitte zurückgedreht (schief = [Winkel in Grad, Mitte x, Mitte y]), und pdfBauen dreht Deckflächen und Text wieder hinein. Ohne schrift ändert sich nichts. */
+  const SCHIEF_AB = 0.3;
+  function schraeglage(data, W, H) {
+    let wx = 0, wy = 0;
+    for (const bl of (data.blocks || [])) for (const pa of (bl.paragraphs || [])) for (const li of (pa.lines || [])) { const e = li.schrift && li.schrift.ecken; if (!e) continue; const x = e[1][0] - e[0][0], y = e[1][1] - e[0][1]; if (x > 0 && Math.abs(y / x) < 0.27) { wx += x; wy += y; } }
+    const w = wx ? Math.atan2(wy, wx) * 180 / Math.PI : 0;
+    return Math.abs(w) >= SCHIEF_AB ? [+w.toFixed(3), W / 2, H / 2] : null;
+  }
+  const drehUm = (schief, x, y, sinn) => { const a = sinn * schief[0] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), u = x - schief[1], v = y - schief[2]; return [schief[1] + u * c - v * s, schief[2] + u * s + v * c]; };
+  function geradesBild(bild, schief, scale) {
+    const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.translate(schief[1] * scale, schief[2] * scale); x.rotate(-schief[0] * Math.PI / 180); x.translate(-schief[1] * scale, -schief[2] * scale); x.drawImage(bild, 0, 0); return c;
+  }
   async function ocrBloecke(worker, canvas, scale, dx = 0, dy = 0, imBild = false) {
     const r = await worker.recognize(canvas, {}, { blocks: true, text: false });
-    const teile = [];
+    const teile = [], schief = imBild ? null : schraeglage(r.data, canvas.width / scale, canvas.height / scale);
     for (const bl of (r.data.blocks || [])) for (const pa of (bl.paragraphs || [])) for (const li of (pa.lines || [])) {
       const t = String(li.text || '').replace(/\s+/g, ' ').trim();
       if (!t || li.confidence < 45 || !/[\p{L}]{2}/u.test(t)) continue;
       if (imBild && !bildZeileTaugt(t, li.confidence)) continue;
+      if (li.schrift && (schief || Math.abs(li.schrift.winkel) >= SCHIEF_AB)) {
+        const h = li.schrift.hoehe / scale, e = li.schrift.ecken.map(p => { const q = [p[0] / scale, p[1] / scale]; return schief ? drehUm(schief, q[0], q[1], -1) : q; });
+        const mitte = (e[0][1] + e[1][1] + e[2][1] + e[3][1]) / 4, x0 = Math.min(e[0][0], e[3][0]);
+        teile.push({ s: t, x: x0 + dx, y: mitte + h * 0.3 + dy, w: Math.max(e[1][0], e[2][0]) - x0, fh: Math.max(4, h * 0.82), ocr: true }); continue;
+      }
       const bb = li.bbox, hoehe = (bb.y1 - bb.y0) / scale;
       const basis = li.baseline && li.baseline.y0 > bb.y0 ? li.baseline.y0 / scale : bb.y1 / scale - hoehe * 0.2;
       teile.push({ s: t, x: bb.x0 / scale + dx, y: basis + dy, w: (bb.x1 - bb.x0) / scale, fh: Math.max(4, hoehe * 0.82), ocr: true });
     }
-    return gruppieren(teile, 0);
+    const aus = gruppieren(teile, 0); aus.schief = schief; return aus;
   }
 
   /* ---------- 2. Übersetzer ---------- */
@@ -705,7 +725,7 @@
         if (alte && !(alte.bildText > 0) && !r.bloecke.length) { try { page.cleanup(); } catch (_) {} continue; }
         if (alte) stand.seiten[i] = null;
         // Ohne Textebene (gescannt): Seite groß rendern und den Text erkennen lassen
-        let ocr = false;
+        let ocr = false, schief = null;
         const scale = !r.bloecke.length && opt.ocr ? 3 : 1.5;
         let bild = await seitenBild(page, scale);
         if (!r.bloecke.length && opt.ocr) {
@@ -715,7 +735,7 @@
             // die gescannten bleiben unübersetzt und werden im Ergebnis benannt.
             try { ocrWorker = await ocrStarten(opt.ocr.basis, opt.ocr.von); } catch (e) { ocrFehler = e.message || String(e); }
           }
-          if (ocrWorker) { r.bloecke = await ocrBloecke(ocrWorker, bild, scale); ocr = true; ocrSeiten++; }
+          if (ocrWorker) { r.bloecke = await ocrBloecke(ocrWorker, bild, scale); ocr = true; ocrSeiten++; schief = r.bloecke.schief; if (schief) { const g = geradesBild(bild, schief, scale); bild.width = bild.height = 0; bild = g; } }
         }
         const pr = seitenPruefer(bild, scale);
         // Reinigung vor der KI (Klaus 2026-10-14): wer opt.reinigen gibt, bekommt die Stücke der Seite
@@ -764,7 +784,7 @@
         let u;
         try { u = texte.length ? (await opt.uebersetzer(texte)).map((t, k) => kreisZurueck(texte[k], zeichenNormal(t))) : []; }
         catch (e) { fehler = (e && e.message) || String(e); break; }
-        stand.seiten[i] = { b, u, gedreht: r.gedreht, t: r.t, ocr: ocr || bildText > 0, bildText };
+        stand.seiten[i] = { b, u, gedreht: r.gedreht, t: r.t, ocr: ocr || bildText > 0, bildText }; if (schief) stand.seiten[i].schief = schief;
         neu++;
         if (opt.speichere) await opt.speichere(stand);
         if (opt.melde) opt.melde(stand.seiten.filter(Boolean).length, n, { ms: Date.now() - t0, neu });
@@ -777,7 +797,7 @@
   // Gegenprobe: dieselben Absätze, Übersetzung zurück — ohne die Seiten neu zu lesen
   // (unter dem weißen Deckblatt liegt der Originaltext noch; ein erneutes Lesen fände beide).
   async function rueck(stand, uebersetzer, opt) {
-    const r = { seiten: stand.seiten.map(s => s && { b: s.b.map(x => x.slice()), u: null, t: s.t, gedreht: s.gedreht, ocr: s.ocr }) };
+    const r = { seiten: stand.seiten.map(s => s && { b: s.b.map(x => x.slice()), u: null, t: s.t, gedreht: s.gedreht, ocr: s.ocr, schief: s.schief }) };
     const vor = opt && opt.stand;
     if (vor && vor.seiten && vor.seiten.length === r.seiten.length) vor.seiten.forEach((s, i) => { if (s && s.u && r.seiten[i]) r.seiten[i].u = s.u; });
     const n = r.seiten.length;
@@ -835,9 +855,9 @@
       if (s.ocr) ocr++;
       gedreht += s.gedreht || 0;
       // Anzeige-Matrix, die pdf.js beim Lesen geliefert hat (Maßstab 1); fehlt sie, nachgebaut
-      const inv = invert(s.t || anzeige(page).t);
-      const o = inv(0, 0), ex = inv(1, 0);
-      const winkel = Math.round(Math.atan2(ex[1] - o[1], ex[0] - o[0]) * 180 / Math.PI);
+      const inv0 = invert(s.t || anzeige(page).t), inv = s.schief ? (x, y) => { const d = drehUm(s.schief, x, y, 1); return inv0(d[0], d[1]); } : inv0;
+      const o = inv(0, 0), ex = inv(1, 0), grad = Math.atan2(ex[1] - o[1], ex[0] - o[0]) * 180 / Math.PI;
+      const winkel = s.schief ? grad : Math.round(grad);
       // Durchgang 1: je Absatz die Größe, in der er passt
       const groesse = s.b.map((b, k) => {
         const roh = s.u && s.u[k]; if (roh == null) return null;

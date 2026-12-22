@@ -179,6 +179,44 @@
    * Fund in Zeile 1. */
   var UNSICHTBAR = /[\u200B-\u200D\u2060\u180E\uFEFF\u202A-\u202E\u2066-\u2069]/;
 
+  /* ══ EBNEN VOR DER SUCHE NACH ANWEISUNGEN ═════════════════════════════════
+   * Ein weiches Trennzeichen (U+00AD) oder ein Zeichen ohne Breite mitten im
+   * Wort ändert nichts an dem, was eine KI liest, aber am Vergleich mit den
+   * Wendungen. Gesucht wird deshalb zusätzlich in einer geebneten Fassung.
+   *
+   * ⚠ U+00AD ALLEIN IST KEIN BEFUND und steht nicht in UNSICHTBAR: deutsche
+   * Mails trennen damit lange Wörter. Gemeldet wird nur, was als Wendung
+   * dasteht, sobald die Zeichen weg sind.
+   *
+   * `luecke`: die Zeichen ohne Breite gelten als Wortzwischenraum statt als
+   * nichts. Das weiche Trennzeichen nie — es steht IM Wort, und „ex|act as a"
+   * ergäbe sonst eine Wendung, die niemand geschrieben hat.
+   * ⚠ BENANNTE GRENZE: stehen weiche Trennzeichen ANSTELLE der Leerzeichen,
+   * wird die Wendung nicht erkannt.
+   *
+   * Zeilenumbrüche bleiben unberührt, die Zeilennummern stimmen also. */
+  var TARN_WEG = /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFE00-\uFE0F\uFEFF]/g;
+  var TARN_LUECKE = /[\u200B-\u200D\u2060\uFEFF]/g;
+  var TARN_NAMEN = { shy: "\u00AD", zwnj: "\u200C", zwj: "\u200D",
+                     zerowidthspace: "\u200B", nobreak: "\u2060", nbsp: " " };
+
+  function ebne(s, luecke) {
+    /* In HTML-Mails stehen dieselben Zeichen als &shy; oder &#8203;. Aufgelöst
+       werden nur sie (und &nbsp;), alles andere bleibt stehen. */
+    var aus = String(s).replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,14}));/gi,
+      function (ganz, dez, hex, name) {
+        if (name) return TARN_NAMEN[name.toLowerCase()] || ganz;
+        var n = parseInt(dez || hex, dez ? 10 : 16);
+        if (n === 160) return " ";
+        if (n > 0xffff) return ganz;
+        var z = String.fromCharCode(n);
+        return z.search(TARN_WEG) === 0 ? z : ganz;
+      });
+    if (luecke) aus = aus.replace(TARN_LUECKE, " ");
+    aus = aus.replace(TARN_WEG, "");
+    return aus.normalize ? aus.normalize("NFC") : aus;
+  }
+
   function maskiere(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
   /* Der Teil eines Namens, an dem sich zwei Rechner unterscheiden lassen:
@@ -488,16 +526,19 @@
       return { stellen: [], hinweise: ["Noch nichts zu prüfen."], text: "" };
     }
 
-    var zeilenanfaenge = [0];
-    for (var p = 0; p < text.length; p++) if (text.charCodeAt(p) === 10) zeilenanfaenge.push(p + 1);
-    function zeileVon(pos) {
-      var lo = 0, hi = zeilenanfaenge.length - 1;
-      while (lo < hi) {
-        var mid = (lo + hi + 1) >> 1;
-        if (zeilenanfaenge[mid] <= pos) lo = mid; else hi = mid - 1;
-      }
-      return lo + 1;
+    function zeilenZaehler(s) {
+      var zeilenanfaenge = [0];
+      for (var p = 0; p < s.length; p++) if (s.charCodeAt(p) === 10) zeilenanfaenge.push(p + 1);
+      return function (pos) {
+        var lo = 0, hi = zeilenanfaenge.length - 1;
+        while (lo < hi) {
+          var mid = (lo + hi + 1) >> 1;
+          if (zeilenanfaenge[mid] <= pos) lo = mid; else hi = mid - 1;
+        }
+        return lo + 1;
+      };
     }
+    var zeileVon = zeilenZaehler(text);
     var zeilen = text.split("\n");
     /* ⚠ BEI EINER WEITERGELEITETEN MAIL GIBT ES `From:` ZWEIMAL. Geurteilt
        wird über die eingepackte, angezeigt würde sonst die Zeile der
@@ -697,18 +738,35 @@
        …"). Drei Karten über dieselbe Zeile lesen sich wie drei Probleme; es ist
        eines. Was gefunden wurde, steht zusammen im Satz — gekürzt wird nichts. */
     var kiProZeile = Object.create(null), kiFolge = [], kiAnweisung = Object.create(null);
-    for (var ki = 0; ki < KI_MUSTER.length; ki++) {
-      var kre = new RegExp(KI_MUSTER[ki].re.source, KI_MUSTER[ki].re.flags.replace("g", "") + "g");
-      var km, gemeldet = 0;
-      while ((km = kre.exec(text)) !== null && gemeldet < 3) {
-        var kz = zeileVon(km.index);
-        if (!kiProZeile[kz]) { kiProZeile[kz] = []; kiFolge.push(kz); }
-        if (kiProZeile[kz].indexOf(KI_MUSTER[ki].was) === -1) kiProZeile[kz].push(KI_MUSTER[ki].was);
-        if (!KI_MUSTER[ki].begriff) kiAnweisung[kz] = true;
-        gemeldet++;
-        if (km.index === kre.lastIndex) kre.lastIndex++;
+    /* Erst der Text, wie er dasteht, dann geebnet (siehe `ebne`). Was nur
+       geebnet gefunden wird, war getarnt, und das steht im Satz. */
+    var kiFassungen = [text];
+    [ebne(text, false), ebne(text, true)].forEach(function (f) {
+      if (kiFassungen.indexOf(f) === -1) kiFassungen.push(f);
+    });
+    var kiGetarnt = Object.create(null);
+    kiFassungen.forEach(function (fassung, nr) {
+      var zeileDort = zeilenZaehler(fassung);
+      for (var ki = 0; ki < KI_MUSTER.length; ki++) {
+        var kre = new RegExp(KI_MUSTER[ki].re.source, KI_MUSTER[ki].re.flags.replace("g", "") + "g");
+        var km, gemeldet = 0;
+        while (gemeldet < 3 && (km = kre.exec(fassung)) !== null) {
+          if (km.index === kre.lastIndex) kre.lastIndex++;
+          var kz = zeileDort(km.index);
+          var neu = !kiProZeile[kz] || kiProZeile[kz].indexOf(KI_MUSTER[ki].was) === -1;
+          /* Schon Gefundenes zählt in den geebneten Fassungen nicht gegen die
+             Grenze, sonst verdeckte es die getarnte Stelle darunter. */
+          if (nr && !neu) continue;
+          if (!kiProZeile[kz]) { kiProZeile[kz] = []; kiFolge.push(kz); }
+          if (neu) kiProZeile[kz].push(KI_MUSTER[ki].was);
+          if (!KI_MUSTER[ki].begriff) {
+            if (nr && !kiAnweisung[kz]) kiGetarnt[kz] = true;
+            kiAnweisung[kz] = true;
+          }
+          gemeldet++;
+        }
       }
-    }
+    });
     kiFolge.forEach(function (kz) {
       if (!kiAnweisung[kz]) {
         melde(kz, "KI-BEGRIFF",
@@ -722,7 +780,9 @@
             "Im Text steht " + kiProZeile[kz].join(", ") + " — das richtet sich " +
             "an eine KI, die den Text liest, nicht an einen Menschen. Gefunden " +
             "über eine feste Liste solcher Wendungen; ein Text, der eine solche " +
-            "Wendung nur zitiert, wird ebenso gemeldet.");
+            "Wendung nur zitiert, wird ebenso gemeldet." +
+            (kiGetarnt[kz] ? " Die Wendung wird erst lesbar, wenn unsichtbare " +
+              "Zeichen oder Trennzeichen entfernt sind." : ""));
     });
 
     /* ── 5 · Kopfzeilen ─────────────────────────────────────────────────── */
@@ -968,6 +1028,6 @@
     BEFUNDE_MAIL: BEFUNDE_MAIL,
     KUERZEL: KUERZEL,
     VERSTECKT_AB: VERSTECKT_AB,
-    _meta: { herkunft: "PWA Toolpoint 2026-09-09", fassung: "1", zwilling: false }
+    _meta: { herkunft: "PWA Toolpoint 2026-09-09", fassung: "2", zwilling: false }
   };
 })(typeof window !== "undefined" ? window : globalThis);

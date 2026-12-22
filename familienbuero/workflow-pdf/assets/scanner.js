@@ -198,6 +198,8 @@
       const z = { text: t, conf: Math.round(li.confidence), box: [bb.x0 / c.width, bb.y0 / c.height, (bb.x1 - bb.x0) / c.width, (bb.y1 - bb.y0) / c.height] };
       const bl = li.baseline, ra = li.rowAttributes;
       if (bl && ra && ra.rowHeight > 0 && bl.x1 > bl.x0) { z.base = [bl.x0 / c.width, bl.y0 / c.height, bl.x1 / c.width, bl.y1 / c.height]; z.rh = ra.rowHeight / c.height; z.desc = (ra.descenders || 0) / c.height; }
+      // „Genau“ nennt keine Grundlinie: auf einer schiefen Seite kommt sie aus den Ecken der Schrift (Lesekern Fassung 3)
+      else if (li.schrift && Math.abs(li.schrift.winkel) >= 0.05) { const e = li.schrift.ecken, a = (o, u) => [(e[o][0] + (e[u][0] - e[o][0]) * 0.8) / c.width, (e[o][1] + (e[u][1] - e[o][1]) * 0.8) / c.height]; z.base = [...a(0, 3), ...a(1, 2)]; z.rh = li.schrift.hoehe * 0.85 / c.height; z.desc = li.schrift.hoehe * 0.2 / c.height; }
       zeilen.push(z);
     }
     s.ocr = { zeilen, dpi, sprache: ST.sprache, schluessel: JSON.stringify([s.ecken, s.drehung, ST.format]) };

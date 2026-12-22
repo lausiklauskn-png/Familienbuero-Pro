@@ -64,11 +64,11 @@
     return !!tok.k && b.k.includes(tok.k);
   }
 
-  /* Seitentext: je Seite eine Liste [text, x, y, w, h] in Prozent der angezeigten Seite.
+  /* Seitentext: je Seite eine Liste [text, x, y, w, h] in Prozent der angezeigten Seite, auf schiefen Seiten mit den vier Ecken der Schrift als sechstem Feld.
      vorbereiten() rechnet die Vergleichsformen einmal — nicht bei jedem Tastendruck. */
   function vorbereiten(seiten) {
     return (seiten || []).map(items => {
-      const it = (items || []).map(a => ({ s: a[0], x: a[1], y: a[2], w: a[3], h: a[4], b: bereite(a[0]) }));
+      const it = (items || []).map(a => ({ s: a[0], x: a[1], y: a[2], w: a[3], h: a[4], e: Array.isArray(a[5]) && a[5].length === 8 ? a[5] : undefined, b: bereite(a[0]) }));
       return { it, b: bereite(it.map(a => a.s).join(' ')) };
     });
   }
@@ -76,8 +76,17 @@
   const kurz = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const huelle = boxen => {
     const x0 = Math.min(...boxen.map(b => b.x)), y0 = Math.min(...boxen.map(b => b.y));
-    return { x: x0, y: y0, w: Math.max(...boxen.map(b => b.x + b.w)) - x0, h: Math.max(...boxen.map(b => b.y + b.h)) - y0 };
+    const aus = { x: x0, y: y0, w: Math.max(...boxen.map(b => b.x + b.w)) - x0, h: Math.max(...boxen.map(b => b.y + b.h)) - y0 }, a = boxen[0].e, z = boxen[boxen.length - 1].e;
+    if (a && z) aus.e = [a[0], a[1], z[2], z[3], z[4], z[5], a[6], a[7]];
+    return aus;
   };
+  /* Schiefe Zeile: Ecken [x0,y0 oben links, x1,y1 oben rechts, x2,y2 unten rechts, x3,y3 unten links] in Prozent der Seite → ein Rechteck,
+     das um seine Mitte gedreht genau darauf liegt. hoch = Höhe der Seite ÷ Breite (Prozent sind in x und y verschieden groß). */
+  function lageSchief(e, hoch) {
+    const p = [0, 2, 4, 6].map(k => [e[k], e[k + 1] * hoch]), mx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, my = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4;
+    const w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), h = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
+    return { x: mx - w / 2, y: (my - h / 2) / hoch, w, h: h / hoch, winkel: Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180 / Math.PI };
+  }
 
   // Wo steht das Wort auf der Seite? Erst einzelne Textstücke, sonst zwei, drei hintereinander
   // (ein Wort kann über zwei Stücke laufen, „KD-" | „4711").
@@ -126,7 +135,7 @@
     return { punkte, funde, treffer };
   }
 
-  const API = { falte, kompakt, daten, datumVonWort, anfrage, bereite, trifft, vorbereiten, sucheDok };
+  const API = { falte, kompakt, daten, datumVonWort, anfrage, bereite, trifft, vorbereiten, sucheDok, lageSchief };
   if (typeof window !== 'undefined') { window.WFP = window.WFP || {}; window.WFP.Suche = API; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (typeof globalThis !== 'undefined') globalThis.__WFP_SUCHE = API;

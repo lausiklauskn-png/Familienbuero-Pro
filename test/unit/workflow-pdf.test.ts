@@ -145,7 +145,8 @@ describe('Kein KI-Richter und kein Mycel im Klon (22.12.2026)', () => {
     expect(dateien.length).toBeGreaterThan(10);
     for (const n of ['index.html', ...dateien]) {
       const text = readFileSync(resolve(klon, n), 'utf8');
-      expect(ruftRichter(text), n).toBe(false);
+      // Seit Kern 1.2.9 sperrt eine eigene Datei die Aufrufe; was sie tut, prüft der nächste Fall.
+      if (n !== 'assets/richter-sperre.js') expect(ruftRichter(text), n).toBe(false);
       // Die Startdatei des Knotens liegt byte-gleich im Klon; sie nennt sich nur selbst.
       if (n !== 'assets/sbkim-init.js')
         expect(text, n).not.toMatch(/(?:src\s*=|import)[^\n]{0,80}(?:sbkim-init|23_rendezvous)/);
@@ -153,5 +154,26 @@ describe('Kein KI-Richter und kein Mycel im Klon (22.12.2026)', () => {
     // Gegenproben: das Modul trägt die Aufrufe, und die Quelle von Workflow PDF lüde den Knoten.
     expect(ruftRichter(readFileSync(resolve(klon, 'vendor/sbkim/04_match.js'), 'utf8'))).toBe(true);
     expect('<script defer src="assets/sbkim-init.js?v=1"></script>').toMatch(/src\s*=[^\n]{0,80}sbkim-init/);
+  });
+
+  it('der Riegel des Kerns steht vor allen anderen Skripten und sperrt Modul 04, egal wann es kommt', async () => {
+    const html = readFileSync(resolve(klon, 'index.html'), 'utf8'),
+      eigene = [...html.matchAll(/<script defer src="(assets\/[^"?]+|\.\.\/[^"?]+)/g)].map((m) => m[1]);
+    expect(eigene[0]).toBe('assets/richter-sperre.js');
+    const W: Record<string, unknown> = {};
+    new Function('window', readFileSync(resolve(klon, 'assets/richter-sperre.js'), 'utf8'))(W);
+    let gerufen = 0;
+    const modul = {
+      hybridMatch: () => gerufen++,
+      explainMatchLLM: () => gerufen++,
+      queryLocalJudged: () => gerufen++,
+      queryLocal: () => ['Treffer am Gerät'],
+    };
+    W.SbkimMatch = modul;
+    const m = W.SbkimMatch as Record<string, (...a: unknown[]) => Promise<Record<string, unknown>>>;
+    expect((await m.hybridMatch('Frage')).available).toBe(false);
+    expect((await m.explainMatchLLM('Frage')).available).toBe(false);
+    expect(await m.queryLocalJudged('Frage', 3)).toMatchObject({ judged: false, candidates: ['Treffer am Gerät'] });
+    expect(gerufen).toBe(0);
   });
 });

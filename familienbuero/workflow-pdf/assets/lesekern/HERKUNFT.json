@@ -3,11 +3,12 @@
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/lesekern/",
   "datei": "seite-putzen.js",
-  "fassung": 2,
-  "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
-  "bytes": 22994,
+  "fassung": 3,
+  "sha256": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",
+  "bytes": 24732,
   "aenderungen": {
-    "2": "09.12.2026, Befund L (Familienakte): fast leere Seite (Schrift < 0,3 % der Fläche) wurde geputzt schwarz und las sich leer. Schwarz-Grenze jetzt höchstens 215 (PARAMETER.schwarzBis = weissAb − spreizMin). O's 16 Briefe bleiben Pixel für Pixel gleich."
+    "2": "09.12.2026, Befund L (Familienakte): fast leere Seite (Schrift < 0,3 % der Fläche) wurde geputzt schwarz und las sich leer. Schwarz-Grenze jetzt höchstens 215 (PARAMETER.schwarzBis = weissAb − spreizMin). O's 16 Briefe bleiben Pixel für Pixel gleich.",
+    "3": "22.12.2026, Befund Familienbüro: auf schiefen Seiten wächst die Höhe von bbox mit der Zeilenlänge, daraus abgeleitete Schriftgrößen und Lagen waren falsch. Nur ergänzt (bbox, baseline, data.woerter … unverändert): je Zeile, je Wort und je Eintrag in data.woerter schrift = { winkel (Grad, positiv = fällt nach rechts ab), hoehe (quer zur Schrift), breite (entlang), ecken [[x,y] oben links, oben rechts, unten rechts, unten links] } auf der ungeputzten Seite; data.winkel = Schräglage der Seite. Gleich für Tesseract und PaddleOCR (paddle-leser.js). Gelesener Text unverändert."
   },
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
@@ -116,12 +117,12 @@
       "bytes": 53796
     },
     "paddle-leser.js": {
-      "sha256": "970f536f124155677a7a3294285fb0af3d05d4aa1f9350e2765fc751c1b41b8a",
-      "bytes": 17860
+      "sha256": "5567a2cef3ffcf10d056f0e9a206527b293f3c6539020cec49aed4d24c529e33",
+      "bytes": 20269
     },
     "seite-putzen.js": {
-      "sha256": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2",
-      "bytes": 22994
+      "sha256": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",
+      "bytes": 24732
     }
   }
 }

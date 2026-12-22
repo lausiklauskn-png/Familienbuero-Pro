@@ -1,4 +1,4 @@
-/* Seiten putzen – gemeinsamer Lesekern aller Apps mit Texterkennung (Tesseract), Fassung 1.
+/* Seiten putzen – gemeinsamer Lesekern aller Apps mit Texterkennung (Tesseract), Fassung 3.
  *
  * QUELLE IST WORKFLOW PDF PRO (native/lesekern/). Nur hier ändern, dann
  * `node tools/native/lesekern-pins.mjs --schreiben`; die anderen Apps ziehen die Datei
@@ -30,7 +30,7 @@
   else welt.WFPSeitePutzen = api;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var FASSUNG = 2;
+  var FASSUNG = 3;
   // Zahlen aus dem Messstand (nicht verstellen ohne neue Messung)
   var P = Object.freeze({
     kachel: 16,          // Kachelgröße der Papierschätzung
@@ -234,6 +234,16 @@
     });
   }
 
+  /* Schrift einer Zeile oder eines Worts (Fassung 3, Befund Familienbüro): bbox ist achsenparallel; auf einer schiefen Seite wächst ihre
+     Höhe mit der Länge der Zeile. Darum zusätzlich schrift = { winkel, hoehe, breite, ecken }:
+       winkel  Grad, positiv = fällt nach rechts ab (im Uhrzeigersinn, wie canvas.rotate)
+       hoehe   quer zur Schrift, breite  entlang der Schrift (Bildpunkte)
+       ecken   [[x, y] oben links, oben rechts, unten rechts, unten links] aus Sicht der Schrift
+     Lage immer auf der ungeputzten Seite. Leser, die ihre Zeilen schon gedreht kennen (PaddleOCR), bringen schrift selbst mit. */
+  function schriftAus(b) { return { winkel: 0, hoehe: b.y1 - b.y0, breite: b.x1 - b.x0, ecken: [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]] }; }
+  function schriftAn(o) { if (o && !o.schrift && o.bbox && typeof o.bbox.x0 === 'number') o.schrift = schriftAus(o.bbox); }
+  function schriftKopie(s) { return s && { winkel: s.winkel, hoehe: s.hoehe, breite: s.breite, ecken: s.ecken.map(function (e) { return [e[0], e[1]]; }) }; }
+
   /* Ergebnis der Texterkennung auf die ungeputzte Seite zurückrechnen: die Drehung um die Mitte
      wird für jeden Kasten (bbox, als umschließendes Rechteck) und jede Grundlinie (baseline) aufgehoben,
      damit Markierungen, Deckflächen und Textebene auf dem ORIGINAL stimmen. Ändert data an Ort und Stelle. */
@@ -248,12 +258,14 @@
       b.y0 = Math.min(e[0][1], e[1][1], e[2][1], e[3][1]); b.y1 = Math.max(e[0][1], e[1][1], e[2][1], e[3][1]);
     }
     function linie(l) { var p0 = pkt(l.x0, l.y0), p1 = pkt(l.x1, l.y1); l.x0 = p0[0]; l.y0 = p0[1]; l.x1 = p1[0]; l.y1 = p1[1]; }
-    function gehe(o) {
+    function gehe(o, art) {
       if (!o || typeof o !== 'object') return;
       if (gesehen) { if (gesehen.has(o)) return; gesehen.add(o); }
+      if (art === 'lines' || art === 'words') schriftAn(o); // vor dem Drehen: hier ist der Kasten noch die wahre Höhe
+      if (o.schrift) { o.schrift = schriftKopie(o.schrift); o.schrift.winkel += winkel; o.schrift.ecken = o.schrift.ecken.map(function (e) { return pkt(e[0], e[1]); }); }
       if (o.bbox && typeof o.bbox.x0 === 'number') kasten(o.bbox);
       if (o.baseline && typeof o.baseline.x0 === 'number') linie(o.baseline);
-      ['blocks', 'paragraphs', 'lines', 'words', 'symbols'].forEach(function (k) { if (Array.isArray(o[k])) o[k].forEach(gehe); });
+      ['blocks', 'paragraphs', 'lines', 'words', 'symbols'].forEach(function (k) { if (Array.isArray(o[k])) o[k].forEach(function (x) { gehe(x, k); }); });
     }
     gehe(data);
     return data;
@@ -266,14 +278,17 @@
     return !!q && typeof q.getContext === 'function' && q.width > 0 && q.height > 0;
   }
   /* Wortebene für alle Leser: data.woerter = [{ text, sicher (0–1), bbox {x0,y0,x1,y1} auf der Seite, zeile }],
-     data.unsicher = die Wörter unter der Schwelle des Lesers, data.unsicherSchwelle, data.leser. */
+     data.unsicher = die Wörter unter der Schwelle des Lesers, data.unsicherSchwelle, data.leser.
+     Fassung 3: jede Zeile, jedes Wort und jeder Eintrag in data.woerter trägt schrift (siehe schriftAus), data.winkel = Schräglage der Seite. */
   function woerterAus(data, leser) {
     if (!data) return data;
     var woerter = [], z = 0;
     (data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (p) { (p.lines || []).forEach(function (l) {
-      (l.words || []).forEach(function (w) { var t = String(w.text || '').trim(); if (t && w.bbox) woerter.push({ text: t, sicher: Math.max(0, Math.min(1, (w.confidence || 0) / 100)), bbox: { x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }, zeile: z }); });
+      schriftAn(l);
+      (l.words || []).forEach(function (w) { schriftAn(w); var t = String(w.text || '').trim(); if (t && w.bbox) woerter.push({ text: t, sicher: Math.max(0, Math.min(1, (w.confidence || 0) / 100)), bbox: { x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }, zeile: z, schrift: schriftKopie(w.schrift) }); });
       z++; }); }); });
     var schwelle = P.unsicher[leser] != null ? P.unsicher[leser] : P.unsicher.tesseract;
+    if (typeof data.winkel !== 'number') data.winkel = 0;
     data.woerter = woerter; data.unsicherSchwelle = schwelle; data.leser = leser;
     data.unsicher = woerter.filter(function (w) { return w.sicher < schwelle; });
     return data;
@@ -321,6 +336,7 @@
         }).then(function (erg) {
           freigeben(r.leinwand, quelle); // Seite für Seite: geputztes Bild sofort weg
           if (r.gedreht && erg && erg.data) zurueckrechnen(erg.data, r.winkel, quelle.width, quelle.height);
+          if (erg && erg.data) erg.data.winkel = r.gedreht ? r.winkel : 0;
           if (erg) woerterAus(erg.data, meldung.leser);
           return erg;
         }, function (err) { freigeben(r.leinwand, quelle); throw err; });
