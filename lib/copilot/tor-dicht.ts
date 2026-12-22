@@ -79,7 +79,9 @@ export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
         for (const wert of teil.match(
           new RegExp(`\\S(?:[^]{0,${LANGE_ANGABE - 2}}\\S)?(?!\\S)|\\S{1,${LANGE_ANGABE}}`, 'g'),
         ) || [])
-          if (wert.trim().length >= 4) dazu({ wert, art: artVon(wert, b.art), teil: b.teil });
+          // Kurze Teile nur, wenn sie ein Name, ein Kürzel oder eine Nummer sein können („Bo“, „A7“, „77“).
+          if (wert.trim().length >= 4 || /^[\p{Lu}\p{N}]./u.test(wert.trim()))
+            dazu({ wert, art: artVon(wert, b.art), teil: b.teil });
       return;
     }
     const wert = glaetten(b.wert).trim(),

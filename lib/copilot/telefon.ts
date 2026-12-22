@@ -1,8 +1,13 @@
 // Familienbüro Pro: Co-Pilot · Telefonnummern ohne „Tel.“ davor (Fund HS-WPP, 22.12.2026). Die gepinnte Maske kennt „0171 2345678“ und
 // „+49 171 2345678“; mit Klammern („+49 (0) 4321 987654“, „(04321) 987654“), mit „ / “ oder am Stück („01712345678“) blieben sie lesbar.
 // Erst eine einfache Reihe aus Ziffern und Trennern, dann wird sie Gruppe für Gruppe angesehen: kein verschachteltes Muster.
-const REIHE = /(?<![\p{L}\p{N}.,/+-]|[\p{N}] )(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
+// Eine Zahl davor („Lindenweg 12 (04321) …“) stört nicht, ein Punkt nur hinter einer Zahl („3.0…“), nicht hinter einem Kürzel („Fon.“).
+// Ausgenommen sind Tausendergruppen („12 000 000“, „10 005 000 000“) und Zählungen („5 0 10 20“).
+const REIHE =
+  /(?<![\p{L}\p{N}+-]|(?<!\p{L})[.,/])(?<!\p{N} (?=0(?:0(?:0|\d?(?!\d))| (?!\d{1,3}(?: \d{1,3}){0,2} ?\/))))(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
 const DATUM = /(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})(?!\d)/;
+/** „01-12-2026“ und „01/2026“: Vorwahlen haben mindestens drei Ziffern. */
+const DATUM_VORN = /^(?:\d{1,2}-\d{1,2}-|\d{1,2}\/)(?:19|20)\d{2}(?!\d)/;
 /** Zwischen zwei Gruppen steht höchstens ein Zeichen mit einem Leerzeichen davor und dahinter. */
 const TRENNER = /^(?: ?[/.\u2013-] ?| | ?\(| ?\) ?[/-]? ?| \((?=0)|)$/;
 
@@ -11,11 +16,11 @@ const ziffern = (t: string) => t.replace(/\D/g, '');
 function istTelefon(t: string): boolean {
   const z = ziffern(t),
     land = /^\(?(?:\+|00)/.test(t);
-  if (z.length < (land ? 9 : 8) || z.length > 15 || DATUM.test(t)) return false;
+  if (z.length < (land ? 9 : 8) || z.length > 15 || DATUM.test(t) || DATUM_VORN.test(t)) return false;
   if ((t.match(/\//g) || []).length > 1 || (t.match(/\(/g) || []).length > 2) return false;
   if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) return false;
   if (land) return true;
-  if (/^\(0\d{1,5}(?: \d{1,3})?\)/.test(t)) return true; // „(04321) 987654“
+  if (/^\(0(?:\d{1,5}(?: \d{1,3})?|(?: \d{1,3}){1,3})\)/.test(t)) return true; // „(04321) 987654“, „(0 43 21) 98 76 54“
   if (/^0\d+$/.test(t)) return /^01[5-7]\d{8,9}$/.test(t); // am Stück nur Handynummern: sonst wäre es oft eine Kundennummer
   // „04321 / 98 76 54“, „0 43 21 / 98 76 54“, „043 21-9 87 65“, „030.12345678“
   if (t.startsWith('0 ')) return /[/(]/.test(t);

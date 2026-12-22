@@ -48,6 +48,7 @@ const FORMEN = [
   '(+49) 171 2345678',
   '(04321)\u00a0987654',
   '+49 (0) 4321 \u2011 987654',
+  '(0 43 21) 98 76 54',
 ];
 const UMGEBUNG: Array<[string, string]> = [
   ['', ''],
@@ -57,11 +58,18 @@ const UMGEBUNG: Array<[string, string]> = [
   ['Rückruf ', ' 12.03.2027 um 10 Uhr'],
   ['(', ')'],
   ['Büro ', ' 0172 3456789'],
+  // Eine Zahl oder ein Kürzel direkt davor (Durchsicht 22.12.2026: schaltete die Erkennung ab)
+  ['Lindenweg 12 ', ''],
+  ['Zimmer 5 ', ' anrufen'],
+  ['am 12.03.2027 ', ''],
+  ['um 10:30 ', ' anrufen'],
+  ['Fon.', ''],
+  ['Nr.', ' bitte'],
   ['Name\tNummer\nMara Testfeld\t', '\n'],
 ];
 const lesbar = (form: string, verdeckt: string) => {
   const e = verdeckt.replace(/⟦[^⟧]*⟧/g, ' ');
-  return (form.match(/\d+/g) || []).filter((x) => x.length > 2 && e.includes(x));
+  return [form, ...(form.match(/\d+/g) || [])].filter((x) => x.length > 2 && e.includes(x));
 };
 
 describe('Telefonnummern ohne Stichwort', () => {
@@ -93,8 +101,17 @@ describe('Telefonnummern ohne Stichwort', () => {
       'Uhrzeit 08:30 bis 09:45',
       'Punkte 0 10 20 30 40 50',
       'Maße 0.75 x 1234.50',
+      'Frist 01-12-2026.',
+      'Zeitraum 01/2026 02/2026',
+      'Monate 01/2026 02/2026 03/2026',
+      'Werte 5 0 10 20 30 40 50',
+      'Version 3.0.12345678',
     ])
       expect(tor.verdecken(t, {}).text, t).toBe(t);
+  });
+  // Die gepinnte Maske hält „000 000“ selbst für eine Nummer (kommt richtig zurück); diese Erkennung lässt Beträge in Ruhe.
+  it('Beträge mit Tausendergruppen sind hier keine Nummer', () => {
+    for (const t of ['12 000 000 Euro', '10 005 000 000 Euro', '7 000 000']) expect(telefoneFinden(t), t).toEqual([]);
   });
   it('lange Zahlenreihen halten nichts auf', () => {
     for (const t of [
@@ -138,6 +155,15 @@ describe('Sehr lange Angaben und Listen', () => {
     }
     const r = mit(['Mara Testfeld', leute.join('\n')]).verdecken(`Heute: ${leute.slice(300, 320).join(' und ')}.`, {});
     for (const n of leute.slice(300, 320)) for (const w of n.split(' ')) expect(r.text).not.toContain(w);
+  });
+
+  it('kurze Teile einer sehr langen Angabe bleiben verdeckt', () => {
+    const t = mit(['Mara Testfeld', `${leute.slice(0, 40).join(', ')}, Bo, Li, A7, 77, Jo, ${leute[41]}`]),
+      klar = 'Heute kommen Bo und Li, Raum A7, Platz 77, dazu Jo.',
+      r = t.verdecken(klar, {});
+    expect(r.leck).toBeNull();
+    expect(r.text).not.toMatch(/\b(?:Bo|Li|Jo|A7|77)\b/);
+    expect(t.zurueck(r.text, r.map).text).toBe(klar);
   });
 
   it('tausend bekannte Namen im selben Text: alle verdeckt, in höchstens 6 s, zeichengenau zurück', () => {
