@@ -233,7 +233,7 @@ Drei weitere Fälle (Befund PB, 22.12.2026):
   im PDF-Teil enden darum sofort und halten an, was dann noch anfängt. Im Testfeld läuft das Einstellen als `vorher` in `aufnehmenSicher`; „Fertig“ gilt auch währenddessen.
 - **Browser mit fest gewähltem Mikrofon:** war schon dicht, auch wenn das Mikrofon des Geräts einspringt; jetzt mit Probe.
 - Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
-  `docs/BAUANLEITUNG_SPRACHEINGABE.md`; Java nur gelesen, am Gerät ungeprüft.
+  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (3, Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 

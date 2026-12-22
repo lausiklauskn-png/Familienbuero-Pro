@@ -18,6 +18,7 @@
 //      Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67: sonst verlöre der Arbeitsplatz oder das Backup den Zugriff).
 //   6. Handy-Ränder (22.12.2026): FensterRaender byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/fenster/, Pin HERKUNFT.json) samt Einzeltest;
 //      eine Zeile nach super.onCreate. Capacitors eigener Abstand ist dafür aus (SystemBars.insetsHandling in capacitor.config.json).
+//   7. AndroidDiktatPluginTest: das Diktat-Plugin auf nachgestelltem Android (Robolectric, nur für Tests, nicht in der APK).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
 // Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
@@ -25,6 +26,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPIEGEL } from './maven-spiegel.mjs';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 export const ISOLATION_ALT = 'if (w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) {';
@@ -120,6 +122,15 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       `\ndependencies {\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"\n`,
       'androidx.webkit',
     );
+  if (!gradle.includes('org.robolectric:robolectric'))
+    gradle =
+      einmal(
+        gradle,
+        '\ndependencies {\n',
+        '\ndependencies {\n    testImplementation "org.robolectric:robolectric:4.16.1"\n',
+        'Robolectric',
+      ) +
+      `\n// Familienbüro Pro: das nachgestellte Android der Einzeltests kommt über Googles Spiegel (Maven Central drosselt).\ntasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', '${SPIEGEL.replace(/\/$/, '')}' }\n`;
   const ablage = einmal(
     einmal(
       lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
@@ -154,6 +165,10 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
     );
   const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const diktat = lies(join(HIER, 'vorlagen', 'AndroidDiktatPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const diktatTest = lies(join(HIER, 'vorlagen', 'test', 'AndroidDiktatPluginTest.java.vorlage')).replaceAll(
+    '{appId}',
+    appId,
+  );
   const main = `package ${appId};
 
 import android.os.Bundle;
@@ -181,6 +196,7 @@ public class MainActivity extends BridgeActivity {
       [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
       [join(java, 'AndroidDiktatPlugin.java')]: diktat,
       [join(java, 'ArbeitsplatzPlugin.java')]: arbeitsplatz,
+      [join(projekt, 'app', 'src', 'test', 'java', ...appId.split('.'), 'AndroidDiktatPluginTest.java')]: diktatTest,
       [join(java, 'Freigaben.java')]: freigaben,
       [pfadePfad]: pfade,
       ...update,

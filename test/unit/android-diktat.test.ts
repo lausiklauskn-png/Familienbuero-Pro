@@ -157,5 +157,10 @@ describe('Android-Paket: AndroidDiktat', () => {
     expect(d).not.toContain('startActivityForResult');
     expect(d).not.toContain('{appId}');
     expect(r['/p/app/src/main/AndroidManifest.xml']).toContain('android.speech.RecognitionService');
+    // Der Einzeltest des Plugins läuft im Android-Bau mit und kommt nicht in die APK.
+    const test = r[`${java.replace('/main/', '/test/')}/AndroidDiktatPluginTest.java`];
+    expect(test.startsWith(`package ${appId};`)).toBe(true);
+    expect(r['/p/app/build.gradle']).toContain('testImplementation "org.robolectric:robolectric:');
+    expect(r['/p/app/build.gradle']).not.toMatch(/\n\s*implementation "org\.robolectric/);
   });
 });
