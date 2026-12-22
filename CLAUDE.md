@@ -154,9 +154,7 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
 
 Maske im Co-Piloten, Android ohne Neustart (Testbau ohne Veröffentlichung grün, Lauf 51066419070), CI-Job „PDF-Proben“. **Windows überspringt 0.1.16** (steht auf 0.1.14 und geht direkt auf 0.1.17). Grund: seit 0.1.15
 bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen“ ist darum bis 0.1.17 ausgeblendet (`fb-wfpdf-thema.css`, letzter Block; Probe
-`wpp-dokument-probe.mjs`). Der Baustein dagegen und die verlorenen Striche beim Markieren liegen im Zweig `claude/pdf-ohne-reste` (PR #62) und warten auf die Freigabe
-aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
-einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
+`wpp-dokument-probe.mjs`). Behoben in 0.1.17. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
 
 ## PDFs ohne Reste (22.12.2026, Fassung 0.1.17, Datenschutz)
 
@@ -174,14 +172,14 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
 - Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
 - Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
 
-## Windows: Startskript gegen alte Offline-Worker (22.12.2026, für 0.1.17)
+## Windows: Startskript gegen alte Offline-Worker (22.12.2026, seit 0.1.17)
 
 `windows/ohne-worker.js` (Vorlage BookLedgerPro @ `5ec6581`, angepasst) läuft in der Windows-App vor jeder Seite: Es meldet einen Worker älterer Fassungen ab, lädt einmal neu und
 lässt keinen neuen zu. Dafür steht das Fenster in `tauri.conf.json` mit `create: false` und entsteht in `main.rs`. Dokumente, Einstellungen und Sprachmodelle bleiben. Fehlt im PDF-Teil
 die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 → 0.1.17: `test/probe/windows-wechsel-probe.mjs` 9 (Browser, Gegenprobe ohne Skript) und
 `windows/pruefung/wechsel.mjs` im echten WebView2 (`windows.yml` mit `pruefen=ja`, ohne Release).
 
-## Handy-Ränder: Android-Tasten, Fensterleiste und quer (22.12.2026, für 0.1.17)
+## Handy-Ränder: Android-Tasten, Fensterleiste und quer (22.12.2026, seit 0.1.17)
 
 - **`FensterRaender.java`** (gemeinsam für alle Pro-Apps, byte-gleich aus Workflow PDF Pro @ `69f31f3`, `handy/vorlagen/fenster/`) hält den Inhalt frei von Statusleiste, Tasten,
   Aussparung, Fensterleiste und Tastatur. `plugins-einbauen.mjs` setzt sie samt Einzeltest und einer Zeile nach `super.onCreate` ein. Capacitors eigener Abstand ist aus
@@ -211,6 +209,11 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
 unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
+
+## Veröffentlichung 0.1.17 – Android, Windows, Web-App (22.12.2026)
+
+Von main `d8318ea` (#62): `android-v0.1.17` (Lauf 51138735365, APK 254 219 703 B, SHA-256 `cb1ace6e…6e91`, versionCode 117), `windows-v0.1.17` (Lauf 51140529997, Setup
+217 258 091 B, SHA-256 `0c6bb667…1cbf`), Pages (Lauf 51138739440). Nachweis `docs/VEROEFFENTLICHUNG-0.1.17.json` – **nicht erneut ausgeben; nächste Fassung 0.1.18.**
 
 ## Veröffentlichung 0.1.16 – nur Android (22.12.2026)
 
@@ -532,6 +535,9 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
+- **0.1.18, Kern und Textkern:** Klon auf Workflow PDF 1.2.13 @ `93a91f8` (heute 1.2.6 @ `39dc2de`), Textkern aus WPP 1.0.33, sobald veröffentlicht. Der neue Kern bringt `pro-pdf-rein.js`
+  selbst mit: prüfen, dass nicht doppelt aufgeräumt wird, und welcher Anschluss gilt. `pruefer-mail.js` ist neu und zugleich die Prüfliste des Co-Piloten. `richter-sperre.js` nicht
+  übernehmen („Mit KI erkennen“ bleibt, HS5).
 - **0.1.18, Maske:** Telefonnummern mit Klammern ohne „Tel.“ davor („+49 (0) 4321 …“, „(04321) …“) bleiben lesbar. Angaben ab etwa 10 000 Zeichen lassen die Maske scheitern: seit 0.1.17 geht
   dann nichts hinaus, und es erscheint nur ein fester Satz (`stumm` in `tor-dicht.ts`, `fehlerSatz` in `bruecke.ts`). **Fehlertexte der Maske nie anzeigen oder protokollieren.**
 - **0.1.18, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je

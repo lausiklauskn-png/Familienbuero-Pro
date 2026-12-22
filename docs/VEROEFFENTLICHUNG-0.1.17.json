@@ -1,0 +1,77 @@
+{
+  "version": "0.1.17",
+  "build": 117,
+  "source": {
+    "android": "d8318eac5f90bf479a3381c0d91c07aa1440f3d9",
+    "windows": "d8318eac5f90bf479a3381c0d91c07aa1440f3d9",
+    "pwa": "d8318eac5f90bf479a3381c0d91c07aa1440f3d9"
+  },
+  "pullRequest": [62],
+  "recordedUtc": "2026-12-22T19:10:00Z",
+  "freigabe": "Vollfreigabe Klaus, 22.12.2026, laut Hauptsitzung HS5; zusammengeführt und ausgelöst von HS5.",
+  "inhalt": "Android, Windows und Web-App. PDF-Teil: gelöschte Seiten, alte Feldwerte und radierte Notizen bleiben nicht mehr in der Datei; „Löschen“ ist wieder da; beim Markieren geht kein Strich verloren. Co-Pilot: Anschriften mit eigenem Straßenwort werden verdeckt, Fehlermeldungen der Maske nie gezeigt. Android: Seiten liegen nicht mehr unter Tasten und Leisten, Kacheln unter Android 12 nicht mehr abgeschnitten. Windows: nach dem Update sofort die neue Fassung.",
+  "releases": [
+    {
+      "tag": "android-v0.1.17",
+      "run": 51138735365,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.17.apk",
+          "bytes": 254219703,
+          "sha256": "cb1ace6e54e6c58582e0d6459ff643dcf15424653ebcb8b616a17495f4086e91",
+          "versionCode": 117,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: Hauptsitzung HS5. Größe, Prüfsumme, .sha256-Datei und Stand hier an den Angaben des Releases verglichen; Signatur, Zertifikat und Version im Lauf geprüft."
+        }
+      ],
+      "updateServer": "https://family-projekt.de/updates/familienbuero/Familienbuero-Pro-0.1.17.apk (laut Lauf abgelegt)"
+    },
+    {
+      "tag": "windows-v0.1.17",
+      "run": 51140529997,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-Windows-0.1.17-x64-setup.exe",
+          "bytes": 217258091,
+          "sha256": "0c6bb667888d8279980fb3b256f9969aecb69cc0e691099ccadf217df5ea1cbf",
+          "anonymousDownload": true,
+          "codeSigniert": false,
+          "geprueftVon": "Download ohne Anmeldung: Hauptsitzung HS5. Größe, Prüfsumme und Stand hier an den Angaben des Releases verglichen."
+        }
+      ]
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 51138739440,
+      "conclusion": "success",
+      "note": "Nur der Lauf geprüft; die Seite selbst ist aus dieser Sitzung nicht abrufbar."
+    }
+  ],
+  "vorabGeprueft": {
+    "ciPullRequest": 51133877464,
+    "androidTestbau": 51126854024,
+    "raenderEmulator": "51106053207 (Android 12 und 15); Kacheln danach gesondert nachgemessen",
+    "windowsWechsel": "51123740796: 0.1.14 → 0.1.17 mit echten Installationsprogrammen, 18 von 18 Starts sauber; Gegenprobe ohne Startskript 3 von 18 gestört (Stand 16c40033, windows/ seither unverändert)",
+    "unabhaengigeDurchsichten": "Maske und PDF-Aufräumer (Fassung 7) von HS-WPP freigegeben."
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Windows-Rechner von Klaus",
+    "Tastatur am Handy",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse"
+  ],
+  "bekannteLuecken": [
+    "Co-Pilot: Telefonnummern mit Klammern ohne „Tel.“ davor bleiben lesbar (0.1.18)",
+    "Co-Pilot: ganz klein geschriebene Straßen und Straßen ohne Straßenwort und ohne Ort dahinter bleiben lesbar",
+    "PDFs mit gemeinsamem Bilderverzeichnis: ein Bild einer gelöschten Seite kann bleiben, die App sagt es",
+    "OCR im Editor liest nur das zuletzt importierte Dokument nachträglich (0.1.18)",
+    "Schon geteilte PDFs und alte Sicherungen ändern sich nicht"
+  ],
+  "naechsteFreieFassung": "0.1.18"
+}
