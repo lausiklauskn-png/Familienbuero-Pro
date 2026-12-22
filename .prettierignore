@@ -212,4 +212,5 @@ familienbuero/sprachkern.herkunft.json
 
 # Familienbüro Pro: Maske der Familienakte mit Pin (bin/maske-nachziehen.mjs) -- nie umformatieren.
 familienbuero/maske/
+familienbuero/wpp-maske/
 familienbuero/maske.herkunft.json

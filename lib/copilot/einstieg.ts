@@ -1,11 +1,15 @@
 // Familienbüro Pro: Co-Pilot · der Einstieg auf der Editor-Seite (✦-Knopf). Klein und ohne Abhängigkeiten: Fenster, Kern,
 // Maske und Netzweg werden erst beim ersten Tipp geladen, damit der Editor so schnell startet wie bisher.
 // Bei deutscher Oberfläche ist der Co-Pilot der EINZIGE KI-Eingang (Klaus 01.12.2026, Frage 0): der Assistent der Vorlage sendet
-// ohne Maske und tritt darum zurück. In jeder anderen Sprache bleibt das Verhalten der Vorlage unverändert.
+// ohne Maske und tritt darum zurück. In jeder anderen Sprache ist er in der veröffentlichten App gesperrt (`assistentGesperrt`).
 // Der Knopf steht nur, solange Schreibprogramm, Tabelle oder Folien offen sind – nicht im PDF-Betrachter des Kerns.
 
 const KNOPF_ORT = 'fb-ki-knopf-v1',
   EINST = 'fb-ki-einst-v1';
+
+/** Trägt diese Ausgabe die Marke der veröffentlichten App? Dann gibt es den Assistenten der Vorlage nicht: er sendet ohne Maske. */
+export const assistentGesperrt = (doc: Document = document) =>
+  Boolean(doc.querySelector('meta[name="fb-assistent"][content="gesperrt"]'));
 
 /** Welches Programm im Rahmen offen ist (ohne den Rest des Co-Piloten zu laden). */
 function programmOffen(doc: Document): boolean {

@@ -23,7 +23,7 @@ const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
 export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=5"></script>';
-export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=3">';
+export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=4">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';
 export const ANSCHLUSS_ZEILE = '<script defer src="../fb-wpp-anschluss.js?v=1"></script>';

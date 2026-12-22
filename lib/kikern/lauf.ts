@@ -13,6 +13,7 @@
 // WO die KI erreicht wird (Bote), WIE verdeckt wird (Tor) und WIE das Dokument gelesen wird (Ausführer) reicht die App herein.
 // Kein Netz, kein DOM, keine Datei: prüfbar ohne Browser (test/unit/kikern.test.ts).
 import type Anthropic from '@anthropic-ai/sdk';
+import { nachSchnitt } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 import { KEINE_KOSTEN, PREISE, eurVon, kostenAusAntwort, kostenPlus, type Kosten, type ModellId } from './kosten';
 import {
   WERKZEUGE,
@@ -43,15 +44,28 @@ export type Tor = {
     text: string,
     map: Record<string, string>,
   ) => { text: string; map: Record<string, string>; leck: string | null };
-  zurueck: (text: string, map: Record<string, string>) => { text: string; offen: string[] };
+  /** `gesendet`: was die KI zu sehen bekam. „[NAME-1]“ aus dem Dokument ist kein Platzhalter der App. */
+  zurueck: (text: string, map: Record<string, string>, gesendet?: string) => { text: string; offen: string[] };
   /** Hinweise der Rückweg-Prüfung (erfundene Platzhalter, neue Namen …), schon als Sätze. */
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
+  /** Für „offen“, wenn das Gespräch schon Platzhalter kennt: fremde ⟦…⟧ aus dem Text dürfen nicht wie eigene aussehen. */
+  klartext?: (text: string) => string;
 };
 
 export type StueckArt = 'dokument' | 'markierung' | 'bereich' | 'zaehlung' | 'fundstelle';
 /** Ein Stück Inhalt aus dem Dokument, im Klartext, wie die App es gelesen hat. Die Zeilen bleiben Zeilen: Regeln der Maske
  *  greifen am Zeilenanfang (Fund 3 der Familienakte, 01.12.2026) – nichts wird vor der Maske zu einer Zeile gemacht. */
-export type Stueck = { kennung: string; art: StueckArt; titel: string; text: string; hinweis?: string };
+export type Stueck = {
+  kennung: string;
+  art: StueckArt;
+  titel: string;
+  text: string;
+  hinweis?: string;
+  schnitt?: Schnitt;
+};
+/** Der Text ist mitten in einer langen Zeile abgeschnitten. Dann reicht er weiter als nötig: erst wird verdeckt, danach fallen
+ *  die Ränder weg. Eine Nummer am Schnitt ginge sonst halb und damit unerkannt hinaus. */
+export type Schnitt = { vorne: boolean; hinten: boolean };
 /** Etwas, das nicht hinausgeht. `titel` bleibt auf dem Gerät; die KI erfährt nur Kennung und Grund. */
 export type Sperre = { kennung: string; titel: string; grund: string };
 export type WerkzeugErgebnis = { stuecke: Stueck[]; gesperrt: Sperre[]; leer?: string };
@@ -194,6 +208,7 @@ export type Ergebnis = {
 export const MAX_TOKENS = 16000;
 export const MAX_RUNDEN = 8;
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+export const LESEN_GING_NICHT = 'Das ging nicht: Die App konnte das nicht lesen.';
 export const WERKZEUG_AUS =
   'Dieses Werkzeug ist ausgeschaltet. Die Person kann es im Fenster unter Einstellungen › Werkzeuge einschalten.';
 
@@ -251,6 +266,14 @@ export function nachWechsel(inhalt: Antwort['content']): { echo: Antwort['conten
   };
 }
 
+/** Alle Texte eines Verlaufs einzeln, mit echten Zeilenumbrüchen (ohne Bilder). */
+export function texteAus(wert: unknown): string[] {
+  if (typeof wert === 'string') return [wert];
+  if (Array.isArray(wert)) return wert.flatMap(texteAus);
+  if (!wert || typeof wert !== 'object' || (wert as { type?: string }).type === 'image') return [];
+  return Object.values(wert).flatMap(texteAus);
+}
+
 export type AuftragEingang = {
   bote: Bote;
   modell: ModellId;
@@ -302,6 +325,8 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   const zuschnitt: Zuschnitt = o.zuschnitt?.werkzeuge
     ? { ...o.zuschnitt, werkzeuge: o.zuschnitt.werkzeuge.filter((w) => angeboten.has(w.name as WerkzeugName)) }
     : o.zuschnitt || {};
+  /** Alles, was die KI in diesem Gespräch von der App bekam. */
+  const gesehen = () => [...texteAus(o.verlauf.filter((n) => n.role === 'user')), ...gesendet].join('\n');
   const schritt = (s: Schritt) => {
     schritte.push(s);
     gesendet.push(s.hinaus);
@@ -314,9 +339,9 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
 
   const schluss = (ende: Ende, mehr: { antwortHinaus?: string; meldung?: string } = {}): Ergebnis => {
     const antwortHinaus = mehr.antwortHinaus || '';
-    const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };
+    const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map, gesehen()) : { text: '', offen: [] };
     const hinweise =
-      antwortHinaus && Object.keys(map).length ? o.tor.pruefen(antwortHinaus, r.text, map, gesendet.join('\n')) : [];
+      antwortHinaus && Object.keys(map).length ? o.tor.pruefen(antwortHinaus, r.text, map, gesehen()) : [];
     const hinausZeichen = schritte.reduce((a, s) => a + s.hinausZeichen, 0);
     const protokoll: ProtokollEintrag = {
       id: o.id || `C${jetzt().toString(36).toUpperCase()}`,
@@ -352,6 +377,8 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     };
   };
 
+  /** „offen“ nach der Maske: die KI kennt noch Platzhalter von vorher, und die App führt sie zurück. */
+  const klartext = (t: string) => (Object.keys(map).length && o.tor.klartext ? o.tor.klartext(t) : t);
   // Die Frage des Nutzers: mit Maske verdeckt, und nur wenn danach nichts mehr im Klartext steht.
   let frageHinaus = o.frage.trim();
   if (!frageHinaus) return schluss('fehler', { meldung: 'Die Frage ist leer.' });
@@ -367,7 +394,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       });
     frageHinaus = v.text;
     map = v.map;
-  }
+  } else frageHinaus = klartext(frageHinaus);
   const kopf = `<lage>${attr(o.lage || '')} · Was die App dir zeigt: ${o.modus === 'maske' ? 'durch die Maske (Platzhalter)' : 'offen (Klartext)'}</lage>`;
   const frageText = `${kopf}\n\n${frageHinaus}`;
   // Ohne Bild bleibt die Nachricht ein Text; mit Bildern stehen sie davor.
@@ -509,9 +536,9 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
         }
         const unbekannt: string[] = [];
         const klar: Klar = (t) => {
-          if (o.modus !== 'maske' || !t) return t;
-          const z = o.tor.zurueck(t, map);
-          unbekannt.push(...z.offen);
+          if (!t || (o.modus !== 'maske' && !Object.keys(map).length)) return t;
+          const z = o.tor.zurueck(t, map, gesehen());
+          if (o.modus === 'maske') unbekannt.push(...z.offen);
           return z.text;
         };
         const nr = `V${(o.vorschlagZahl || 0) + vorschlaege.length + 1}`;
@@ -555,7 +582,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       // Die KI kennt mit Maske nur Platzhalter: vor dem Zählen und Suchen kommen die echten Angaben zurück.
       const mitSuche = name === 'zaehlen' || name === 'suchen';
       const eingabe = mitSuche
-        ? { ...ein.wert, suche: o.tor.zurueck((ein.wert as Eingabe['suchen']).suche, map).text }
+        ? { ...ein.wert, suche: o.tor.zurueck((ein.wert as Eingabe['suchen']).suche, map, gesehen()).text }
         : ein.wert;
       const eingabeText = mitSuche
         ? `${(eingabe as Eingabe['suchen']).suche} (${(eingabe as Eingabe['suchen']).art})`
@@ -567,9 +594,9 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
         r = await (
           o.ausfuehrer[name] as (e: unknown, l: { modus: Modus; signal?: AbortSignal }) => Promise<WerkzeugErgebnis>
         )(eingabe, { modus: o.modus, signal: o.signal });
-      } catch (e) {
-        const satz = satzHinaus(e instanceof Error ? e.message : String(e), '');
-        fehler(satz ? `Das ging nicht: ${daten(satz).slice(0, 300)}` : 'Das ging nicht.');
+      } catch {
+        // Der Fehlertext kann einen Pfad oder Inhalt nennen: hinaus geht nur ein fester Satz.
+        fehler(LESEN_GING_NICHT);
         schritt({ werkzeug: name, eingabe: eingabeText, gelesen: [], gesperrt: [], hinausZeichen: 0, hinaus: '' });
         continue;
       }
@@ -578,8 +605,8 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
         teile: string[] = [],
         gelesen: Schritt['gelesen'] = [];
       for (const s of r.stuecke) {
-        const klartext = `Titel: ${s.titel}\n${s.text}${s.hinweis ? `\n(${s.hinweis})` : ''}`;
-        const funde = o.anweisung(klartext);
+        const klar = `Titel: ${s.titel}\n${s.text}${s.hinweis ? `\n(${s.hinweis})` : ''}`;
+        const funde = o.anweisung(klar);
         if (funde.length) {
           gesperrt.push({
             kennung: s.kennung,
@@ -590,15 +617,24 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
           });
           continue;
         }
-        let hinaus = klartext;
+        // Fundstelle aus einer langen Zeile: Text allein verdecken, dann die Ränder abschneiden.
+        const teil = s.schnitt ? s.text : klar,
+          vorDemStueck = map;
+        let hinaus = klartext(teil);
         if (o.modus === 'maske') {
-          const v = o.tor.verdecken(klartext, map);
+          const v = o.tor.verdecken(teil, map);
           if (v.leck) {
             gesperrt.push({ kennung: s.kennung, titel: s.titel, grund: 'ließ sich nicht sicher verdecken' });
             continue;
           }
           hinaus = v.text;
           map = v.map;
+        }
+        if (s.schnitt) {
+          const mitte = nachSchnitt(hinaus, s.schnitt).trim();
+          // Am Rand kann eine Nummer halb gestanden haben. Gemerkt wird nur, was in der Mitte ganz steht.
+          map = Object.fromEntries(Object.entries(map).filter(([k]) => k in vorDemStueck || mitte.includes(k)));
+          hinaus = `${satzHinaus(`Titel: ${s.titel}`, 'Titel: Fundstelle')}\n${s.schnitt.vorne ? '… ' : ''}${mitte}${s.schnitt.hinten ? ' …' : ''}${s.hinweis ? `\n(${s.hinweis})` : ''}`;
         }
         teile.push(`<daten quelle="${attr(s.kennung)}" art="${s.art}">\n${daten(hinaus)}\n</daten>`);
         gelesen.push({ kennung: s.kennung, art: s.art, titel: s.titel });

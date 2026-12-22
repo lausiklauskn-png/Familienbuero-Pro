@@ -22,6 +22,7 @@ import {
 import {
   auftragFahren,
   spur,
+  texteAus,
   type Bild,
   type Bote,
   type Ende,
@@ -34,6 +35,8 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
+import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
+import { glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
 export type MaskeProfilSicht = {
@@ -99,6 +102,11 @@ const EINST = 'fb-ki-einst-v1',
   PROFIL = 'fb-ki-profil-v1';
 export const FREI_MAX = 200;
 const NAMEN_STUECK = 20_000;
+const NEU_ANGEFANGEN = 'Die Maske verdeckt jetzt mehr. Die KI kennt das Gespräch davor darum nicht mehr.';
+/** Die Prüfliste sieht den rohen Text UND die Fassung ohne unsichtbare Trenner: hinaus geht mit Maske die zweite. */
+const beideFassungen = (pruefen: (text: string) => string[]) => (text: string) => [
+  ...new Set([...pruefen(text), ...pruefen(glaetten(text))]),
+];
 
 export type Einstellungen = {
   anbieter: string;
@@ -389,19 +397,21 @@ export function bruecke(u: Umgebung) {
     },
   };
   /** Das Tor für einen Auftrag. `mitFrei: false` für den Kopierweg (Freigaben gelten nur direkt). */
-  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile } | null> {
+  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
     const m = await u.maske();
     if (!m) return null;
     const sicht = m.profil.maske(await profilHolen(m));
     const personen = [...new Set([...sicht.personen, ...namenImDokument(m.tor(sicht, []))])];
-    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m };
+    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m, sicht: { ...sicht, personen } };
   }
   /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
    *  und Meldungen, wo sie ohne Anrede stehen. Gerechnet wird nur auf dem Gerät; hinaus geht davon nichts. */
   function namenImDokument(tor: Tor): string[] {
     try {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
-      const zeilen = new Set(u.dokument.dokumentTeile().teile.map((t) => t.text));
+      const { teile } = u.dokument.dokumentTeile(),
+        angaben = [...angabenAusTabelle(teile), ...angabenAusText(teile.map((t) => t.text).join('\n'))],
+        zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
       const rechnen = () => {
@@ -413,9 +423,10 @@ export function bruecke(u: Umgebung) {
         stueck += `${z}\n`;
       }
       rechnen();
-      return Object.entries(map)
+      const namen = Object.entries(map)
         .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
         .map(([, wert]) => wert);
+      return [...namen, ...angaben];
     } catch {
       return [];
     }
@@ -430,6 +441,25 @@ export function bruecke(u: Umgebung) {
       laeuft = false;
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
+    /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
+     *  verraten)? Dann ginge es mit jeder Frage noch einmal hinaus. */
+    const verlaufVerraet = (sicht: MaskeProfilSicht, bekannt: Record<string, string>) => {
+      const frei = freiLesen(),
+        lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
+          glaetten(x).toLocaleLowerCase('de'),
+        );
+      const alt = glaetten(texteAus(verlauf).join('\n')).toLocaleLowerCase('de');
+      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
+      return geheim.some((w) => {
+        const k = glaetten(w).trim().toLocaleLowerCase('de');
+        if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
+        const wort = k
+          .split(/\s+/)
+          .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join('\\s+');
+        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?:['’]?s|es|n)?(?![\\p{L}\\p{N}])`, 'u').test(alt);
+      });
+    };
     const nachtragen = (auftrag: string, was: string) => protokoll.find((x) => x.id === auftrag)?.geaendert.push(was);
 
     return {
@@ -464,12 +494,7 @@ export function bruecke(u: Umgebung) {
         try {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
-          const { tor, teile } = t;
-          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
-          if (modus === 'maske' && verlaufOffen) {
-            verlauf = [];
-            verlaufOffen = false;
-          }
+          const { tor, teile, sicht } = t;
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -481,7 +506,15 @@ export function bruecke(u: Umgebung) {
                 nameHinaus = v.text;
                 map = v.map;
               }
-            } else nameHinaus = name;
+            } else nameHinaus = Object.keys(map).length && tor.klartext ? tor.klartext(name) : name;
+          }
+          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
+          // Was erst diese Frage als Name verrät, zählt schon mit: sonst ginge der alte Verlauf noch einmal lesbar mit.
+          const bekannt = modus === 'maske' ? tor.verdecken(frage, map).map : map;
+          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht, bekannt));
+          if (neuAnfang) {
+            verlauf = [];
+            verlaufOffen = false;
           }
           const aus = WERKZEUG_TAFEL.filter((x) => !werkzeugAn(x.name, e.werkzeuge)).map((x) => x.name);
           const lage = [
@@ -526,7 +559,7 @@ export function bruecke(u: Umgebung) {
             ausfuehrer,
             tor,
             // Ohne Prüfliste meldet der Prüfer „UNGEPRUEFT“: dann geht nichts aus dem Dokument hinaus.
-            anweisung: teile.anweisung(await u.pruefliste()),
+            anweisung: beideFassungen(teile.anweisung(await u.pruefliste())),
             zuschnitt: { werkzeuge: werkzeugeAn(e.werkzeuge) },
             grenzeAuftragEur: e.grenzen.jeAuftragEur,
             tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur),
@@ -569,7 +602,7 @@ export function bruecke(u: Umgebung) {
             ende: r.ende,
             antwort: r.antwort,
             ...(r.meldung ? { meldung: r.meldung } : {}),
-            hinweise: r.hinweise,
+            hinweise: neuAnfang ? [NEU_ANGEFANGEN, ...r.hinweise] : r.hinweise,
             gelesen: sp.gelesen,
             gesperrt: sp.gesperrt,
             karten,
@@ -664,7 +697,7 @@ export function bruecke(u: Umgebung) {
       if (!Object.keys(kopieMap).length) return { text: antwort, hinweise: [] };
       const t = await torBauen(false);
       if (!t) return { text: antwort, hinweise: ['Die Maske ließ sich nicht laden.'] };
-      const r = t.tor.zurueck(antwort, kopieMap);
+      const r = t.tor.zurueck(antwort, kopieMap, kopieGesendet);
       return { text: r.text, hinweise: t.tor.pruefen(antwort, r.text, kopieMap, kopieGesendet) };
     },
     /** Was hinter einem Platzhalter des kopierten Auftrags steht (nur für die Anzeige auf dem Gerät). */

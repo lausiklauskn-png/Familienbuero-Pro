@@ -2,9 +2,47 @@
 // und PowerPoint-Dateien an („Öffnen mit“). Das Android-Projekt entsteht bei
 // jedem Lauf frisch, darum wird das Manifest hier nach `cap add android` ergänzt.
 // Die Datei selbst nimmt public/oeffnen-mit.js entgegen.
+// Dazu `configChanges`: fehlt dort eine Umstellung (Schriftgröße, fette Schrift, Sprache, Farbmodus, Touch …), startet Android
+// die App neu und Getipptes ist weg. Capacitors Vorlage lässt mehrere weg; Werte wie Workflow PDF Pro (docs/ANDROID-GERAETE.md).
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const pfad = process.argv[2] || 'android/app/src/main/AndroidManifest.xml';
+export const UMSTELLUNGEN = [
+  'orientation',
+  'keyboardHidden',
+  'keyboard',
+  'screenSize',
+  'locale',
+  'layoutDirection',
+  'smallestScreenSize',
+  'screenLayout',
+  'uiMode',
+  'navigation',
+  'density',
+  'fontScale',
+  'fontWeightAdjustment',
+  'touchscreen',
+  'colorMode',
+  'grammaticalGender',
+  'mcc',
+  'mnc',
+];
+
+/** Ergänzt die fehlenden Umstellungen an der MainActivity; Vorhandenes bleibt. Wirft, wenn die Vorlage anders aussieht. */
+export function umstellungenEintragen(manifest) {
+  const activity = [...manifest.matchAll(/<activity\b[^>]*>/g)].filter((m) =>
+    /android:name="\.MainActivity"/.test(m[0]),
+  );
+  if (activity.length !== 1) throw new Error('Manifest: MainActivity nicht eindeutig gefunden.');
+  const alt = activity[0][0];
+  const da = alt.match(/android:configChanges="([^"]*)"/);
+  if (!da) throw new Error('Manifest: configChanges an der MainActivity fehlt – die Vorlage hat sich geändert.');
+  const werte = [...new Set([...da[1].split('|').filter(Boolean), ...UMSTELLUNGEN])];
+  const neu = alt.replace(da[0], () => `android:configChanges="${werte.join('|')}"`);
+  return manifest.replace(alt, () => neu);
+}
+
 const arten = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -25,20 +63,17 @@ ${arten.map((art) => `                <data android:mimeType="${art}" />`).join(
             </intent-filter>
 `;
 
-let manifest = readFileSync(pfad, 'utf8');
-if (manifest.includes('android.intent.action.EDIT')) {
-  console.log('Manifest: „Öffnen mit“ ist schon eingetragen.');
-} else {
+/** Meldet die App für „Öffnen mit“ an; schon Eingetragenes bleibt. */
+export function oeffnenMitEintragen(manifest) {
+  if (manifest.includes('android.intent.action.EDIT')) return manifest;
   const stelle = manifest.indexOf('</activity>');
-  if (stelle < 0) {
-    console.error('Manifest: keine Activity gefunden.');
-    process.exit(1);
-  }
-  manifest =
-    manifest.slice(0, stelle) +
-    filter.trimStart().padStart(filter.trimStart().length + 12) +
-    '        ' +
-    manifest.slice(stelle);
+  if (stelle < 0) throw new Error('Manifest: keine Activity gefunden.');
+  return manifest.slice(0, stelle) + ' '.repeat(12) + filter.trimStart() + ' '.repeat(8) + manifest.slice(stelle);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const pfad = process.argv[2] || 'android/app/src/main/AndroidManifest.xml';
+  const manifest = umstellungenEintragen(oeffnenMitEintragen(readFileSync(pfad, 'utf8')));
   writeFileSync(pfad, manifest);
-  console.log('Manifest: „Öffnen mit“ für Word-, Excel- und PowerPoint-Dateien eingetragen.');
+  console.log('Manifest: „Öffnen mit“ und alle Umstellungen ohne Neustart eingetragen.');
 }

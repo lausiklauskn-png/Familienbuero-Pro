@@ -2,30 +2,317 @@
 // Die Maske (mit Pin, hier nie geändert) lässt einen Text ganz unverdeckt stehen, wenn sie ihn für schon verdeckt hält: Kopfzeile
 // ⟦PSEUDONYMISIERT …⟧ oder drei Platzhalter ⟦WORT-n⟧. Beides kann in einem fremden Dokument oder in einer Frage stehen. Vor
 // der Maske ist hier jeder Text Klartext, eigene Platzhalter kommen darin nicht vor – darum werden alle ⟦…⟧ zu ‹…›.
-import { claudeTor } from '../../familienbuero/maske/lib/claude-tor.ts';
-import { istPseudonymisiert, type MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
+// Dazu die Vorbereitung aus Workflow PDF Pro (dreifach abgenommen, byte-gleich unter familienbuero/wpp-maske/): unsichtbare Trenner und
+// besondere Leerzeichen, Namen in Dateinamen und zusammengeschrieben, Versicherten- und Kartennummern, eigene Nummern anders gegliedert.
+// Dazu eigene Regeln (Durchsicht vom 22.12.2026):
+//   · Jede Angabe und jede Schreibweise bekommt ihren EIGENEN Platzhalter. Der feste (⟦ICH-1⟧) steht nur für den Namen selbst; sonst käme
+//     statt der Telefonnummer der Name zurück.
+//   · Verglichen wird am geglätteten Text (Striche, Leerzeichen, Zeilentrenner), zurück kommt die Schreibweise des Dokuments.
+//   · Von der KI leicht veränderte Platzhalter ([NAME-1], ⟦name_1⟧) werden erkannt, alle übrigen gemeldet.
+import { claudeTor, freigabeSatz, istFreigegeben } from '../../familienbuero/maske/lib/claude-tor.ts';
+import { istPseudonymisiert, namensTeile, type MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
+import {
+  dateiNamen,
+  ebnen,
+  geklebteNamen,
+  nummernFinden,
+  werteVerdecken,
+} from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 import type { Tor } from '../kikern/lauf';
+import { angabenAusText } from './tabellen-angaben';
 
-export const entschaerfen = (text: string) => text.replace(/⟦/g, '‹').replace(/⟧/g, '›');
+const BESONDERES_LEER = /([\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000])/;
+/** Ohne unsichtbare Trenner, Umlaute zusammengesetzt, Zeilentrenner als Zeilenumbruch. Striche und besondere Leerzeichen bleiben. */
+const sichtbar = (text: string) =>
+  text
+    .split(BESONDERES_LEER)
+    .map((x, i) => (i % 2 ? x : ebnen(x)))
+    .join('')
+    .replace(/[\u2028\u2029\u0085]/g, '\n');
+/** Zeichen für Zeichen (gleiche Länge): alle Striche „-“, alle Leerzeichen gleich. Der Gedankenstrich nur zwischen Buchstaben oder Ziffern. */
+const gleichLang = (text: string) =>
+  text
+    .replace(new RegExp(BESONDERES_LEER, 'g'), ' ')
+    .replace(/[\u2010\u2011\u2012\u2212\ufe58\ufe63\uff0d]/g, '-')
+    .replace(/(?<=[\p{L}\p{N}])[\u2013\u2014](?=[\p{L}\p{N}])|(?<=\d ?)[\u2013\u2014](?= ?\d)/gu, '-');
+export const glaetten = (text: string) => gleichLang(sichtbar(text));
+const ohneKlammern = (text: string) => text.replace(/⟦/g, '‹').replace(/⟧/g, '›');
+export const entschaerfen = (text: string) => ohneKlammern(glaetten(text));
 /** Auf dem Gerät stehen fremde Platzhalter wieder so da wie im Dokument (sonst änderte ein Vorschlag ihre Klammern). */
 const zurueckKlammern = (text: string) => text.replace(/‹([A-Z][A-Z0-9_]*-\d+|PSEUDONYMISIERT[^‹›\n]*)›/g, '⟦$1⟧');
 
-export function dicht(tor: Tor, vorher: (text: string) => string = entschaerfen): Tor {
+/** Etwas, das immer verdeckt wird. `token`: der feste Platzhalter, nur für den Namen eines Eintrags. */
+export type Begriff = {
+  wert: string;
+  art: string;
+  token?: string;
+  /** Teil eines Namens: wird nicht noch einmal zusammengeschrieben gesucht. */
+  teil?: boolean;
+};
+const ziffern = (w: string) => (w.match(/\d/g) || []).length;
+function artVon(wert: string, sonst: string) {
+  const w = glaetten(wert).trim();
+  if (w.includes('@')) return 'MAIL';
+  if (!/\d/.test(w)) return sonst;
+  if (/^[A-Z]{2}\d{2} ?[A-Z0-9]{4}/.test(w)) return 'IBAN';
+  if (/^(?:\d{1,2}\. ?\d{1,2}\. ?\d{2,4}|\d{4}-\d{2}-\d{2})$/.test(w)) return 'GEBURTSDATUM';
+  if (/^(?:\+|0)[\d ()/-]{6,}$/.test(w)) return 'TELEFON';
+  if (/\p{L}{3}.*\d/u.test(w)) return 'ADRESSE';
+  return 'NUMMER';
+}
+/** Alles, was aus Profil und Dokument bekannt ist, als einzelne Begriffe. Freigegebenes fehlt. */
+export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
+  const satz = freigabeSatz(frei.map(glaetten).flatMap((f) => [f, f.replace(/-/g, ' ')])),
+    nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((x) => x.trim().toLocaleLowerCase('de')));
+  const aus = new Map<string, Begriff>();
+  const dazu = (b: Begriff) => {
+    const wert = glaetten(b.wert).trim(),
+      k = wert.toLocaleLowerCase('de');
+    if (wert.length >= 2 && !aus.has(k) && !nie.has(k) && !istFreigegeben(wert, satz)) aus.set(k, { ...b, wert });
+  };
+  const nachname = (w: string) => {
+    const l = w.trim().split(/\s+/).at(-1)!;
+    if (/\s/.test(w.trim()) && l.length >= 4) dazu({ wert: l, art: 'NAME' });
+  };
+  const teile = (name: string) => {
+    for (const n of [name, name.replace(/-/g, ' ')])
+      for (const w of namensTeile([n], nie)) dazu({ wert: w, art: 'NAME', teil: true });
+  };
+  for (const f of profil.feste || []) {
+    const stelle = f.token.startsWith('⟦STELLE-');
+    f.werte.forEach((w, i) =>
+      dazu({ wert: w, art: artVon(w, stelle ? 'FIRMA' : 'NAME'), ...(i ? {} : { token: f.token }) }),
+    );
+  }
+  for (const w of profil.personen) dazu({ wert: w, art: artVon(w, 'NAME') });
+  // Namensteile erst nach allen ganzen Angaben: steht ein Teil selbst als Angabe da, gilt die.
+  for (const f of profil.feste || [])
+    if (!f.token.startsWith('⟦STELLE-')) f.werte.filter((w) => !/\d|@/.test(w)).forEach(teile);
+  for (const w of profil.personen.filter((x) => !/\d|@/.test(x))) {
+    nachname(w);
+    teile(w);
+  }
+  return [...aus.values()];
+}
+
+/** Nachnamen, die klein geschrieben gewöhnliche Wörter sind („ein klein wenig“): die bleiben dann stehen. */
+const AUCH_EIN_WORT = new Set(
+  'klein groß gross lang kurz schwarz weiß weiss braun roth rot grün blau jung alt neu stark frei reich ernst kühn fromm frisch kalt gut schön lieb recht mark rose wolf'.split(
+    ' ',
+  ),
+);
+const R = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const formel = (wert: string) =>
+  wert
+    .split(/(\s+|-)/)
+    .map((x) => (/^\s+$/.test(x) ? '\\s+' : x === '-' ? '\\s?-\\s?' : R(x)))
+    .join('');
+const schluessel = (wert: string) =>
+  wert
+    .replace(/\s*-\s*/g, '-')
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('de');
+const oder = (l: Begriff[]) =>
+  [...l]
+    .sort((a, b) => b.wert.length - a.wert.length)
+    .map((b) => formel(b.wert))
+    .join('|');
+
+const IBAN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ -]?\d{4}){4}(?:[ -]?\d{1,2})?(?![\p{L}\p{N}])/gu;
+/** Ersetzt, was bekannt ist und was die gepinnte Maske nicht erkennt, schon vorher durch Platzhalter. Im Text stehen dafür nur Zeichen
+ *  ⟦m1⟧: an drei fertigen Platzhaltern hielte die Maske ihn für „schon verdeckt“. */
+function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begriff[]) {
+  const map = { ...map0 },
+    eigene: string[] = [];
+  const merke = (wert: string, art: string, fest?: string) => {
+    let token = fest && (map[fest] ?? wert) === wert ? fest : undefined;
+    if (token) map[token] = wert;
+    token ??= Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === wert);
+    for (let n = 1; !token; n++) if (!(`⟦${art}-${n}⟧` in map)) map[(token = `⟦${art}-${n}⟧`)] = wert;
+    eigene.push(token);
+    return `⟦m${eigene.length}⟧`;
+  };
+  // Kontonummern zuerst und ganz: sonst nähme ihnen eine früher gemerkte kürzere Zahl ein Stück weg, und der Rest bliebe lesbar.
+  const ganz = text.replace(IBAN, (m) => merke(m, 'IBAN'));
+  const nurZeichen = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase('de'),
+    alleZeichen = nurZeichen(ganz);
+  // Ein Datum steht auch als „3. Mai 1980“ da: dann verrät es nur das Jahr.
+  const zahlDa = (b: Begriff) =>
+    alleZeichen.includes(
+      b.art === 'GEBURTSDATUM' ? (b.wert.match(/\d{2}(?!\d)/g) || ['']).at(-1)! : nurZeichen(b.wert),
+    );
+  // Eigene Nummern und Daten in jeder Gliederung (Telefon, Geburtstag …), jede Schreibweise mit eigenem Platzhalter.
+  let t = werteVerdecken(
+    ganz,
+    begriffe.filter((b) => ziffern(b.wert) >= 4 && zahlDa(b)),
+    (m, art) => merke(m, art),
+  );
+  t = dateiNamen(nummernFinden(t, merke), merke);
+  const je = new Map(begriffe.map((b) => [schluessel(b.wert), b]));
+  /** Nur suchen, was überhaupt vorkommt: eine Mitgliederliste bringt schnell tausend Begriffe mit. */
+  const kommtVor = (x: string) => {
+    const klein = x.toLocaleLowerCase('de');
+    return (wert: string) => klein.includes(wert.toLocaleLowerCase('de').split(/[\s-]+/)[0]);
+  };
+  const ersetzen = (x: string, alle: Begriff[], vorn: string, hinten: string, da = kommtVor(x)) => {
+    const liste = alle.filter((b) => da(b.wert));
+    return liste.length
+      ? x.replace(
+          new RegExp(`${vorn}(${oder(liste)})((?:['’]?s|es|n)?)${hinten}(?![^⟦⟧]*⟧)`, 'giu'),
+          (m: string, wert: string, endung: string) => {
+            const b = je.get(schluessel(wert)),
+              klein = /^\p{Ll}/u.test(wert);
+            if (!b || (klein && (endung || AUCH_EIN_WORT.has(schluessel(wert)))) || (endung && !/\p{L}$/u.test(wert)))
+              return m;
+            return merke(m, b.art, b.token && !endung && wert === b.wert ? b.token : undefined);
+          },
+        )
+      : x;
+  };
+  // Reihenfolge: erst die ganzen Namen, frei stehend; dann zusammengeschrieben oder in Dateinamen; zuletzt Nachnamen und Teile
+  // allein. Andersherum nähme der Nachname dem ganzen Namen das Ende weg, und der Vorname bliebe lesbar.
+  const ganze = begriffe.filter((b) => /\s/.test(b.wert));
+  t = ersetzen(t, ganze, '(?<![\\p{L}\\p{N}_-])', '(?![\\p{L}\\p{N}_-]|\\.\\p{L})');
+  const klein = t.toLocaleLowerCase('de');
+  const namen = begriffe
+    .filter(
+      (b) =>
+        !b.teil &&
+        !/\d|@/.test(b.wert) &&
+        klein.includes(
+          b.wert
+            .toLocaleLowerCase('de')
+            .split(/[\s-]+/)
+            .at(-1)!,
+        ),
+    )
+    .map((b) => b.wert);
+  t = geklebteNamen(t, namen, (m) => merke(m, 'NAME'));
+  t = ersetzen(t, begriffe, '(?<![\\p{L}\\p{N}])', '(?![\\p{L}\\p{N}])');
+  const zurueck = (x: string, wie: (token: string) => string) =>
+    x.replace(/⟦m(\d+)⟧/g, (m, n) => (eigene[Number(n) - 1] ? wie(eigene[Number(n) - 1]) : m));
+  return { text: t, map, zurueck };
+}
+
+/** Eine leicht veränderte Form eines Platzhalters. In unseren Klammern ⟦…⟧ gilt jede Schreibweise (fremde gehen als ‹…› hinaus), in
+ *  gewöhnlichen eckigen nur [NAME-1]: „[Name 1]“ ist ein übliches Feld in einem Musterbrief. */
+const VERAENDERT =
+  /⟦\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*⟧|\[{1,2}([A-Z][A-Z0-9_]*)[\u2010-\u2014\u2212-](\d+)\]{1,2}/g;
+/** Jedes Feld in eckigen Klammern, das wie ein Platzhalter aussehen könnte. */
+const FELD = /\[{1,2}\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*\]{1,2}/g;
+const alsToken = (art: string, n: string) => `⟦${art.toUpperCase()}-${Number(n)}⟧`;
+/** Bringt sie wieder in ihre Form. Nur bekannte, und keine eckige, die schon im gesendeten Text stand: die gehört zum Dokument. */
+function geradebiegen(text: string, map: Record<string, string>, gesendet = '') {
+  const fremd = new Set([...gesendet.matchAll(FELD)].map((m) => alsToken(m[1], m[2])));
+  return text.replace(VERAENDERT, (m, a: string, n: string, a2: string, n2: string) => {
+    const token = a ? alsToken(a, n) : alsToken(a2, n2);
+    return token in map && (a || !fremd.has(token)) ? token : m;
+  });
+}
+const REST = /⟦[^⟦⟧\n]{0,60}⟧/g;
+
+/** Erkannt wird am geglätteten Text `glattText`, gelten soll die Schreibweise des Dokuments `echt` (Zeichen für Zeichen gleich lang, nur
+ *  Striche und Leerzeichen sind anders). Der verdeckte Text wird Stück für Stück daran entlanggeführt: was lesbar bleibt, geht
+ *  unverändert hinaus, und jeder Platzhalter merkt sich genau die Zeichen seiner Stelle. Steht dieselbe Nummer zweimal verschieden
+ *  geschrieben da, bekommt jede Schreibweise ihren eigenen Platzhalter. */
+function schreibweisen(
+  verdeckt: string,
+  glattText: string,
+  echt: string,
+  glatt: Record<string, string>,
+  vorherMap: Record<string, string>,
+): { text: string; map: Record<string, string> } {
+  const map = { ...glatt, ...vorherMap };
+  if (echt.length !== glattText.length) return { text: verdeckt, map };
+  const gesetzt = new Set(Object.keys(vorherMap));
+  let ab = 0;
+  const text = verdeckt
+    .split(/(⟦[^⟦⟧\n]*⟧)/)
+    .map((x, k) => {
+      if (!x) return x;
+      if (k % 2) {
+        const wert = glatt[x];
+        if (wert === undefined || !glattText.startsWith(wert, ab)) return x;
+        const hier = ohneKlammern(echt.slice(ab, (ab += wert.length)));
+        if (!gesetzt.has(x)) {
+          gesetzt.add(x);
+          map[x] = hier;
+        }
+        if (map[x] === hier) return x;
+        const art = x
+          .slice(1, x.lastIndexOf('-'))
+          .replace(/^(?:ICH|FAMILIE|KONTAKT)$/, 'NAME')
+          .replace(/^STELLE$/, 'FIRMA');
+        let token = Object.keys(map).find((t) => t.startsWith(`⟦${art}-`) && map[t] === hier);
+        for (let n = 1; !token; n++) if (!(`⟦${art}-${n}⟧` in map)) token = `⟦${art}-${n}⟧`;
+        map[token] = hier;
+        gesetzt.add(token);
+        return token;
+      }
+      // Nach einem Diagnose-Code ergänzt die Maske die Gruppe („ [Kreislauf]“): die steht nicht im Dokument.
+      const gruppe = glattText.startsWith(x, ab) ? '' : (/^ \[[^\]\n]*\]/.exec(x)?.[0] ?? ''),
+        rest = x.slice(gruppe.length),
+        i = glattText.startsWith(rest, ab) ? ab : glattText.indexOf(rest, ab);
+      if (i < 0) return x;
+      ab = i + rest.length;
+      return gruppe + ohneKlammern(echt.slice(i, ab));
+    })
+    .join('');
+  return { text, map };
+}
+
+export function dicht(
+  tor: Tor,
+  vorher: (text: string) => string = entschaerfen,
+  begriffe: Begriff[] = [],
+  ausText?: (text: string) => Begriff[],
+): Tor {
   return {
     ...tor,
+    klartext: ohneKlammern,
     verdecken(text, map) {
       const t = vorher(text);
       // Zweite Sicherung: was die Maske auch dann noch für „schon verdeckt“ hält, geht nicht hinaus.
       if (istPseudonymisiert(t)) return { text: '', map, leck: 'Ein Teil des Textes' };
-      return tor.verdecken(t, map);
+      const map0 = Object.fromEntries(Object.entries(map).map(([k, w]) => [k, glaetten(w)]));
+      const vor = vorbereiten(t, map0, ausText ? [...begriffe, ...ausText(t)] : begriffe);
+      const r = tor.verdecken(vor.text, vor.map);
+      if (r.leck) return { ...r, map };
+      // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
+      const glatt: Record<string, string> = {};
+      for (const [k, w] of Object.entries(r.map)) glatt[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
+      const nach = schreibweisen(
+        vor.zurueck(r.text, (token) => token),
+        t,
+        sichtbar(text),
+        glatt,
+        map,
+      );
+      return { ...r, ...nach };
     },
-    zurueck(text, map) {
-      const r = tor.zurueck(text, map);
-      return { ...r, text: zurueckKlammern(r.text) };
+    zurueck(text, map, gesendet) {
+      const r = tor.zurueck(geradebiegen(text, map, gesendet), map);
+      return { text: zurueckKlammern(r.text), offen: [...new Set(r.text.match(REST) || [])] };
+    },
+    pruefen(antwort, klar, map, gesendet) {
+      const gerade = geradebiegen(antwort, map, gesendet),
+        rest = [...new Set(gerade.match(REST) || [])].filter((x) => !/^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(x));
+      return [
+        ...tor.pruefen(gerade, klar, map, gesendet),
+        ...(rest.length
+          ? [`Diese Platzhalter gab es im Auftrag nicht: ${rest.slice(0, 5).join(', ')}. Bitte von Hand ersetzen.`]
+          : []),
+      ];
     },
   };
 }
 
+/** Die Maske der Familienakte, vorbereitet und dicht. Bekannte Namen und Angaben setzt das Tor selbst ein (je Angabe einen eigenen Platzhalter);
+ *  die Maske findet, was der Text sonst verrät. */
 export const dichtesTor = (p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor =>
-  dicht(claudeTor(p, profil, frei));
+  dicht(claudeTor(p, { ...profil, feste: [], personen: [] }, frei), entschaerfen, begriffeVon(profil, frei), (text) => {
+    // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
+    const personen = angabenAusText(text);
+    return personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+  });
