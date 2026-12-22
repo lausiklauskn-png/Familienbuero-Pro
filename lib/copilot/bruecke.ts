@@ -22,6 +22,7 @@ import {
 import {
   auftragFahren,
   spur,
+  texteAus,
   type Bild,
   type Bote,
   type Ende,
@@ -34,7 +35,7 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
-import { angabenAusTabelle } from './tabellen-angaben';
+import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
@@ -409,7 +410,7 @@ export function bruecke(u: Umgebung) {
     try {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
       const { teile } = u.dokument.dokumentTeile(),
-        angaben = angabenAusTabelle(teile),
+        angaben = [...angabenAusTabelle(teile), ...angabenAusText(teile.map((t) => t.text).join('\n'))],
         zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
@@ -447,15 +448,16 @@ export function bruecke(u: Umgebung) {
         lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
           glaetten(x).toLocaleLowerCase('de'),
         );
-      const alt = glaetten(JSON.stringify(verlauf)).toLocaleLowerCase('de');
+      const alt = glaetten(texteAus(verlauf).join('\n')).toLocaleLowerCase('de');
       const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
       return geheim.some((w) => {
         const k = glaetten(w).trim().toLocaleLowerCase('de');
         if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
-        const wort = JSON.stringify(k)
-          .slice(1, -1)
-          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?![\\p{L}\\p{N}])`, 'u').test(alt);
+        const wort = k
+          .split(/\s+/)
+          .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+          .join('\\s+');
+        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?:['’]?s|es|n)?(?![\\p{L}\\p{N}])`, 'u').test(alt);
       });
     };
     const nachtragen = (auftrag: string, was: string) => protokoll.find((x) => x.id === auftrag)?.geaendert.push(was);
@@ -695,7 +697,7 @@ export function bruecke(u: Umgebung) {
       if (!Object.keys(kopieMap).length) return { text: antwort, hinweise: [] };
       const t = await torBauen(false);
       if (!t) return { text: antwort, hinweise: ['Die Maske ließ sich nicht laden.'] };
-      const r = t.tor.zurueck(antwort, kopieMap);
+      const r = t.tor.zurueck(antwort, kopieMap, kopieGesendet);
       return { text: r.text, hinweise: t.tor.pruefen(antwort, r.text, kopieMap, kopieGesendet) };
     },
     /** Was hinter einem Platzhalter des kopierten Auftrags steht (nur für die Anzeige auf dem Gerät). */

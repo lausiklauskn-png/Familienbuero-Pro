@@ -222,6 +222,14 @@ try {
   // Der Assistent der Vorlage sendet ohne Maske: in der veröffentlichten App gibt es ihn in keiner Sprache und nicht eingebettet.
   const assistent = async (frage, ohneMarke = false) => {
     const q = await ctx.newPage();
+    // Ein Browser mit eigener KI (WebMCP): was die Seite ihr anbietet, wird hier gezählt.
+    await q.addInitScript(() => {
+      window.__angeboten = [];
+      const merken = (t) => void window.__angeboten.push(t.name);
+      Object.defineProperty(document, 'modelContext', {
+        value: { registerTool: merken, unregisterTool() {}, provideContext: (c) => c.tools.forEach(merken) },
+      });
+    });
     if (ohneMarke)
       await q.route('**/editor.html*', async (r) => {
         const a = await r.fetch();
@@ -237,17 +245,29 @@ try {
     await q.evaluate(() => window.__toggleAgentPanel?.());
     let zahl = await q.locator('.agent-panel, .agent-sidebar-entry').count();
     for (const r of q.frames()) if (r !== q.mainFrame()) zahl += await r.locator('.agent-sidebar-entry').count();
+    const angeboten = await q.evaluate(() => window.__angeboten);
     await q.close();
-    return zahl;
+    return { zahl, angeboten };
   };
   const [en, eingebettet, gegen] = await Promise.all([
     assistent('locale=en'),
     assistent('locale=de&embed=true'),
     assistent('locale=en', true),
   ]);
-  soll(en === 0, 'Englisch: der Assistent der Vorlage ist gesperrt', String(en));
-  soll(eingebettet === 0, 'eingebettet: der Assistent der Vorlage ist gesperrt', String(eingebettet));
-  soll(gegen > 0, 'Gegenprobe ohne die Marke: der Assistent wäre da', String(gegen));
+  soll(en.zahl === 0, 'Englisch: der Assistent der Vorlage ist gesperrt', String(en.zahl));
+  soll(eingebettet.zahl === 0, 'eingebettet: der Assistent der Vorlage ist gesperrt', String(eingebettet.zahl));
+  soll(gegen.zahl > 0, 'Gegenprobe ohne die Marke: der Assistent wäre da', String(gegen.zahl));
+  const deutsch = await assistent('locale=de');
+  soll(
+    deutsch.angeboten.length === 0 && en.angeboten.length === 0,
+    'eine KI im Browser bekommt keine Werkzeuge zum Lesen des Dokuments',
+    [...deutsch.angeboten, ...en.angeboten].join(' '),
+  );
+  soll(
+    gegen.angeboten.includes('get_document_text'),
+    'Gegenprobe ohne die Marke: sie bekäme den Text ohne Maske',
+    gegen.angeboten.join(' '),
+  );
   // Startseite: Wackel-Knöpfchen führt zur Seite
   await p.goto(`${BASIS}/`);
   await p.click('#was-kann');

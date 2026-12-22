@@ -44,7 +44,8 @@ export type Tor = {
     text: string,
     map: Record<string, string>,
   ) => { text: string; map: Record<string, string>; leck: string | null };
-  zurueck: (text: string, map: Record<string, string>) => { text: string; offen: string[] };
+  /** `gesendet`: was die KI zu sehen bekam. „[NAME-1]“ aus dem Dokument ist kein Platzhalter der App. */
+  zurueck: (text: string, map: Record<string, string>, gesendet?: string) => { text: string; offen: string[] };
   /** Hinweise der Rückweg-Prüfung (erfundene Platzhalter, neue Namen …), schon als Sätze. */
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
   /** Für „offen“, wenn das Gespräch schon Platzhalter kennt: fremde ⟦…⟧ aus dem Text dürfen nicht wie eigene aussehen. */
@@ -265,6 +266,14 @@ export function nachWechsel(inhalt: Antwort['content']): { echo: Antwort['conten
   };
 }
 
+/** Alle Texte eines Verlaufs einzeln, mit echten Zeilenumbrüchen (ohne Bilder). */
+export function texteAus(wert: unknown): string[] {
+  if (typeof wert === 'string') return [wert];
+  if (Array.isArray(wert)) return wert.flatMap(texteAus);
+  if (!wert || typeof wert !== 'object' || (wert as { type?: string }).type === 'image') return [];
+  return Object.values(wert).flatMap(texteAus);
+}
+
 export type AuftragEingang = {
   bote: Bote;
   modell: ModellId;
@@ -316,6 +325,8 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   const zuschnitt: Zuschnitt = o.zuschnitt?.werkzeuge
     ? { ...o.zuschnitt, werkzeuge: o.zuschnitt.werkzeuge.filter((w) => angeboten.has(w.name as WerkzeugName)) }
     : o.zuschnitt || {};
+  /** Alles, was die KI in diesem Gespräch von der App bekam. */
+  const gesehen = () => [...texteAus(o.verlauf.filter((n) => n.role === 'user')), ...gesendet].join('\n');
   const schritt = (s: Schritt) => {
     schritte.push(s);
     gesendet.push(s.hinaus);
@@ -328,9 +339,9 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
 
   const schluss = (ende: Ende, mehr: { antwortHinaus?: string; meldung?: string } = {}): Ergebnis => {
     const antwortHinaus = mehr.antwortHinaus || '';
-    const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: '', offen: [] };
+    const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map, gesehen()) : { text: '', offen: [] };
     const hinweise =
-      antwortHinaus && Object.keys(map).length ? o.tor.pruefen(antwortHinaus, r.text, map, gesendet.join('\n')) : [];
+      antwortHinaus && Object.keys(map).length ? o.tor.pruefen(antwortHinaus, r.text, map, gesehen()) : [];
     const hinausZeichen = schritte.reduce((a, s) => a + s.hinausZeichen, 0);
     const protokoll: ProtokollEintrag = {
       id: o.id || `C${jetzt().toString(36).toUpperCase()}`,
@@ -526,7 +537,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
         const unbekannt: string[] = [];
         const klar: Klar = (t) => {
           if (!t || (o.modus !== 'maske' && !Object.keys(map).length)) return t;
-          const z = o.tor.zurueck(t, map);
+          const z = o.tor.zurueck(t, map, gesehen());
           if (o.modus === 'maske') unbekannt.push(...z.offen);
           return z.text;
         };
@@ -571,7 +582,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       // Die KI kennt mit Maske nur Platzhalter: vor dem Zählen und Suchen kommen die echten Angaben zurück.
       const mitSuche = name === 'zaehlen' || name === 'suchen';
       const eingabe = mitSuche
-        ? { ...ein.wert, suche: o.tor.zurueck((ein.wert as Eingabe['suchen']).suche, map).text }
+        ? { ...ein.wert, suche: o.tor.zurueck((ein.wert as Eingabe['suchen']).suche, map, gesehen()).text }
         : ein.wert;
       const eingabeText = mitSuche
         ? `${(eingabe as Eingabe['suchen']).suche} (${(eingabe as Eingabe['suchen']).art})`

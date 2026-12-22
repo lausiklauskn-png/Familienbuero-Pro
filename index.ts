@@ -49,7 +49,8 @@ initEvents();
 initEmbedApi();
 // WebMCP (browser-agent tools): no-op unless the browser exposes
 // document/navigator.modelContext and this is a top-level window.
-initWebMcp();
+// Familienbüro Pro: in der veröffentlichten App nicht: eine fremde KI bekäme darüber Text und Dateinamen ohne Maske.
+if (!assistentGesperrt()) initWebMcp();
 
 // Warn before an accidental close/reload throws away edits that never reached
 // the user's disk. No-op in embed mode -- the host page owns that UX.

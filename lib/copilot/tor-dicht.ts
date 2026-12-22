@@ -20,6 +20,7 @@ import {
   werteVerdecken,
 } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 import type { Tor } from '../kikern/lauf';
+import { angabenAusText } from './tabellen-angaben';
 
 const BESONDERES_LEER = /([\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000])/;
 /** Ohne unsichtbare Trenner, Umlaute zusammengesetzt, Zeilentrenner als Zeilenumbruch. Striche und besondere Leerzeichen bleiben. */
@@ -194,15 +195,21 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   return { text: t, map, zurueck };
 }
 
-/** Von der KI leicht veränderte Platzhalter wieder in ihre Form bringen: [NAME-1], ⟦name-1⟧, ⟦NAME_1⟧. Nur bekannte. */
-const geradebiegen = (text: string, map: Record<string, string>) =>
-  text.replace(
-    /(?:⟦|\[{1,2})\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*(?:⟧|\]{1,2})/g,
-    (m, art: string, n: string) => {
-      const token = `⟦${art.toUpperCase()}-${Number(n)}⟧`;
-      return token in map ? token : m;
-    },
-  );
+/** Eine leicht veränderte Form eines Platzhalters. In unseren Klammern ⟦…⟧ gilt jede Schreibweise (fremde gehen als ‹…› hinaus), in
+ *  gewöhnlichen eckigen nur [NAME-1]: „[Name 1]“ ist ein übliches Feld in einem Musterbrief. */
+const VERAENDERT =
+  /⟦\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*⟧|\[{1,2}([A-Z][A-Z0-9_]*)[\u2010-\u2014\u2212-](\d+)\]{1,2}/g;
+/** Jedes Feld in eckigen Klammern, das wie ein Platzhalter aussehen könnte. */
+const FELD = /\[{1,2}\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*\]{1,2}/g;
+const alsToken = (art: string, n: string) => `⟦${art.toUpperCase()}-${Number(n)}⟧`;
+/** Bringt sie wieder in ihre Form. Nur bekannte, und keine eckige, die schon im gesendeten Text stand: die gehört zum Dokument. */
+function geradebiegen(text: string, map: Record<string, string>, gesendet = '') {
+  const fremd = new Set([...gesendet.matchAll(FELD)].map((m) => alsToken(m[1], m[2])));
+  return text.replace(VERAENDERT, (m, a: string, n: string, a2: string, n2: string) => {
+    const token = a ? alsToken(a, n) : alsToken(a2, n2);
+    return token in map && (a || !fremd.has(token)) ? token : m;
+  });
+}
 const REST = /⟦[^⟦⟧\n]{0,60}⟧/g;
 
 /** Erkannt wird am geglätteten Text `glattText`, gelten soll die Schreibweise des Dokuments `echt` (Zeichen für Zeichen gleich lang, nur
@@ -255,7 +262,12 @@ function schreibweisen(
   return { text, map };
 }
 
-export function dicht(tor: Tor, vorher: (text: string) => string = entschaerfen, begriffe: Begriff[] = []): Tor {
+export function dicht(
+  tor: Tor,
+  vorher: (text: string) => string = entschaerfen,
+  begriffe: Begriff[] = [],
+  ausText?: (text: string) => Begriff[],
+): Tor {
   return {
     ...tor,
     klartext: ohneKlammern,
@@ -264,7 +276,7 @@ export function dicht(tor: Tor, vorher: (text: string) => string = entschaerfen,
       // Zweite Sicherung: was die Maske auch dann noch für „schon verdeckt“ hält, geht nicht hinaus.
       if (istPseudonymisiert(t)) return { text: '', map, leck: 'Ein Teil des Textes' };
       const map0 = Object.fromEntries(Object.entries(map).map(([k, w]) => [k, glaetten(w)]));
-      const vor = vorbereiten(t, map0, begriffe);
+      const vor = vorbereiten(t, map0, ausText ? [...begriffe, ...ausText(t)] : begriffe);
       const r = tor.verdecken(vor.text, vor.map);
       if (r.leck) return { ...r, map };
       // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
@@ -279,12 +291,12 @@ export function dicht(tor: Tor, vorher: (text: string) => string = entschaerfen,
       );
       return { ...r, ...nach };
     },
-    zurueck(text, map) {
-      const r = tor.zurueck(geradebiegen(text, map), map);
+    zurueck(text, map, gesendet) {
+      const r = tor.zurueck(geradebiegen(text, map, gesendet), map);
       return { text: zurueckKlammern(r.text), offen: [...new Set(r.text.match(REST) || [])] };
     },
     pruefen(antwort, klar, map, gesendet) {
-      const gerade = geradebiegen(antwort, map),
+      const gerade = geradebiegen(antwort, map, gesendet),
         rest = [...new Set(gerade.match(REST) || [])].filter((x) => !/^⟦[A-Z][A-Z0-9_]*-\d+⟧$/.test(x));
       return [
         ...tor.pruefen(gerade, klar, map, gesendet),
@@ -299,4 +311,8 @@ export function dicht(tor: Tor, vorher: (text: string) => string = entschaerfen,
 /** Die Maske der Familienakte, vorbereitet und dicht. Bekannte Namen und Angaben setzt das Tor selbst ein (je Angabe einen eigenen Platzhalter);
  *  die Maske findet, was der Text sonst verrät. */
 export const dichtesTor = (p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor =>
-  dicht(claudeTor(p, { ...profil, feste: [], personen: [] }, frei), entschaerfen, begriffeVon(profil, frei));
+  dicht(claudeTor(p, { ...profil, feste: [], personen: [] }, frei), entschaerfen, begriffeVon(profil, frei), (text) => {
+    // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
+    const personen = angabenAusText(text);
+    return personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+  });

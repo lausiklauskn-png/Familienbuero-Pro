@@ -42,18 +42,13 @@ function passt(sorte: Sorte, roh: string): boolean {
 const ZELLE = /^([A-Z]{1,3})(\d+)$/;
 const spalte = (s: string) => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
 
-function ausZellen(teile: Teil[]): string[] {
+type Zelle = { r: number; c: number; text: string };
+function ausZellen(orte: Zelle[]): string[] {
   const zelle = new Map<string, string>(),
     spalten = new Map<number, number[]>(),
     zeilen = new Map<number, number[]>();
-  const orte: Array<{ r: number; c: number; text: string }> = [];
-  for (const t of teile) {
-    const m = ZELLE.exec(t.ort);
-    if (!m) continue;
-    const c = spalte(m[1]),
-      r = Number(m[2]);
-    zelle.set(`${r},${c}`, t.text);
-    orte.push({ r, c, text: t.text });
+  for (const { r, c, text } of orte) {
+    zelle.set(`${r},${c}`, text);
     spalten.set(c, [...(spalten.get(c) || []), r]);
     zeilen.set(r, [...(zeilen.get(r) || []), c]);
   }
@@ -104,6 +99,65 @@ function ausAbsaetzen(teile: Teil[]): string[] {
 export const ANGABEN_MAX = 2000;
 /** Werte aus Tabellen, die ihre Beschriftung als persönlich ausweist. Sie gelten danach überall: auch in der Frage und einzeln gelesen. */
 export function angabenAusTabelle(teile: Teil[]): string[] {
-  const zellen = teile.some((t) => ZELLE.test(t.ort));
-  return [...new Set(zellen ? ausZellen(teile) : ausAbsaetzen(teile))].slice(0, ANGABEN_MAX);
+  const zellen = teile.flatMap((t): Zelle[] => {
+    const m = ZELLE.exec(t.ort);
+    return m ? [{ r: Number(m[2]), c: spalte(m[1]), text: t.text }] : [];
+  });
+  return [...new Set(zellen.length ? ausZellen(zellen) : ausAbsaetzen(teile))].slice(0, ANGABEN_MAX);
+}
+
+/** Trennzeichen einer Tabelle, die als Text dasteht. Komma und Leerzeichen kommen auch in Sätzen vor: dort muss eine Zeile aus
+ *  mindestens zwei Köpfen den Anfang machen. */
+const TRENNER: Array<{ da: RegExp; teilen: (zeile: string, spalten: number) => string[]; streng: boolean }> = [
+  { da: /\t/, teilen: (z) => z.split('\t'), streng: false },
+  { da: /;/, teilen: (z) => z.split(';'), streng: false },
+  { da: /\|/, teilen: (z) => z.replace(/^\s*\||\|\s*$/g, '').split('|'), streng: false },
+  { da: /\S {2,}\S/, teilen: (z) => z.trim().split(/ {2,}/), streng: true },
+  {
+    da: /,/,
+    streng: true,
+    // „612,40 €“ ist eine Zelle, wenn die Zeile sonst mehr Zellen hätte als der Kopf.
+    teilen: (z, n) => {
+      const alle = z.split(',');
+      return n && alle.length > n ? z.split(/(?<!\d),|,(?!\d{2}(?!\d))/) : alle;
+    },
+  },
+];
+/** Dasselbe für Tabellen, die als Text dastehen: Semikolon, Tab, senkrechte Striche (auch Markdown), Komma, mehrere Leerzeichen. */
+export function angabenAusText(text: string): string[] {
+  const aus = new Set<string>(),
+    // Leerzeichen jeder Art gleich, Ortszeilen der App („[Absatz 3]“) zählen nicht.
+    zeilen = text
+      .replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ')
+      .split(/\r?\n/)
+      .filter((z) => !/^\[[^\]|;\t]{1,40}\]$/.test(z));
+  for (const { da, teilen, streng } of TRENNER) {
+    let block: Zelle[] = [],
+      spalten = 0;
+    const schluss = () => {
+      if (block.length) for (const w of ausZellen(block)) aus.add(w);
+      block = [];
+      spalten = 0;
+    };
+    zeilen.forEach((zeile, r) => {
+      if (/^[\s|:+=-]+$/.test(zeile) && zeile.trim()) return;
+      const zellen = da.test(zeile)
+        ? teilen(zeile, spalten).map((x) =>
+            x
+              .trim()
+              .replace(/^(["'*_]+)([\s\S]*)\1$/, '$2')
+              .trim(),
+          )
+        : [];
+      if (zellen.length < 2) return schluss();
+      if (streng && zellen.filter(istKopf).length >= 2 && zellen.some(sorteVon)) schluss();
+      else if (streng && !spalten) return;
+      spalten ||= zellen.length;
+      zellen.forEach((x, c) => {
+        if (x) block.push({ r: r + 1, c: c + 1, text: x });
+      });
+    });
+    schluss();
+  }
+  return [...aus].slice(0, ANGABEN_MAX);
 }

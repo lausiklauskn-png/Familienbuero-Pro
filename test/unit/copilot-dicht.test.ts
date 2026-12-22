@@ -602,4 +602,76 @@ describe('D · Durchsicht vom 22.12.2026', () => {
       }
     }
   });
+
+  it('B1 ein Feld wie [Name 1] oder [NAME-1] aus dem Musterbrief wird nie zur echten Angabe', async () => {
+    const muster = 'Muster: Sehr geehrte Frau [Name 1], Konto [IBAN 1], [NAME-1], [IBAN-1], [name_1]';
+    const w = await welt({
+      zeilen: [...BRIEF, muster],
+      folge: [
+        ruft('dokument_lesen', {}),
+        ruft('text_vorschlagen', { stelle: 'ans_ende', text: muster }),
+        sagt(muster),
+        // Zweiter Auftrag: das Muster steht nur noch im Verlauf.
+        ruft('text_vorschlagen', { stelle: 'ans_ende', text: muster }),
+        sagt('Gut.'),
+      ],
+    });
+    const r = await w.g.fragen('Übernimm das Muster');
+    expect(r.karten[0].zeilen[1][1]).toBe(muster);
+    expect(r.antwort).toBe(muster);
+    expect((await w.g.fragen('Noch einmal')).karten[0].zeilen[1][1]).toBe(muster);
+    // Auch wenn das Feld nur in der Frage stand, auf dem Kopierweg, und wenn die KI selbst ein Musterfeld schreibt.
+    const f = await welt({ folge: [ruft('dokument_lesen', {}), sagt('Hier: [NAME-1], [Name 1]')] });
+    expect((await f.g.fragen('Setze [Name 1] ein')).antwort).toBe('Hier: [NAME-1], [Name 1]');
+    const k = await w.b.kopie.auftrag('Bitte prüfen', true);
+    if (!k.ok) throw new Error(k.grund);
+    expect((await w.b.kopie.zurueck(muster)).text).toBe(muster);
+    // Gegenprobe: stand das Feld nirgends, hat die KI nur die Klammern verändert.
+    const g = await welt({ folge: [ruft('dokument_lesen', {}), sagt('Für [NAME-1] und [Name 1].')] });
+    expect((await g.g.fragen('Für wen?')).antwort).toMatch(/^Für .*Testfeld.* und \[Name 1\]\.$/);
+  });
+
+  it('B2 steht der Name im alten Verlauf direkt nach einem Zeilenumbruch, beginnt der Verlauf trotzdem neu', async () => {
+    for (const alt of [
+      'Notiz:\nSandmoor\nEnde',
+      'Notiz:\nKira\nSandmoor',
+      'Liste:\tSandmoor',
+      'Sandmoors Brief',
+      '"Sandmoor"',
+    ]) {
+      const w = await welt({ zeilen: ['Leer'] });
+      await w.g.fragen(alt);
+      expect(w.roh[0], alt).toContain('Sandmoor');
+      const r = await w.g.fragen('Gemeint ist Frau Sandmoor.');
+      expect(w.roh[1], alt).not.toContain('Sandmoor');
+      expect(r.hinweise[0], alt).toContain('Die Maske verdeckt jetzt mehr');
+    }
+  });
+
+  it('B3 Tabelle als Text: in Dokument, Frage und Kopierweg verdeckt', async () => {
+    const reihen = [
+      ['Name', 'Vorname', 'Geburtsdatum', 'Beitrag'],
+      ['Testfeld', 'Mara', '03.05.1980', '612,40 €'],
+      ['Sandmoor', 'Ole', '07.11.1979', '20,00 €'],
+    ];
+    const offen = /Testfeld|Mara|Sandmoor|\bOle\b|1980|1979/;
+    for (const t of [';', '\t', ' | ', '   ', ',', ', ']) {
+      const zeilen = reihen.map((z) => z.join(t));
+      const w = await welt({ zeilen, folge: [ruft('dokument_lesen', {}), ruft('markierung_lesen', {}), sagt('Gut.')] });
+      await w.g.fragen('Was zahlt Testfeld?');
+      expect(w.roh.join('\n'), JSON.stringify(t)).not.toMatch(offen);
+      expect(w.roh[1]).toContain('612,40 €');
+      const f = await welt({ zeilen: ['Leer'] });
+      await f.g.fragen(`Rechne:\n${zeilen.join('\n')}`);
+      expect(f.roh[0], JSON.stringify(t)).not.toMatch(offen);
+      const k = await w.b.kopie.auftrag('Bitte prüfen', true);
+      if (!k.ok) throw new Error(k.grund);
+      expect(k.text).not.toMatch(offen);
+      expect((await w.b.kopie.zurueck(k.text)).text).toContain(zeilen.join('\n'));
+    }
+    const md = `| Name | Beitrag |\n|:---|---:|\n| Mara Testfeld | 20,00 € |`;
+    const f = await welt({ zeilen: ['Leer'] });
+    await f.g.fragen(md);
+    expect(f.roh[0]).not.toMatch(offen);
+  });
 });

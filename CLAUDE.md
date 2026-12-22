@@ -367,15 +367,17 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
   verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
   wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
-  Proben `copilot-dicht.test.ts` 33, `tabellen-angaben.test.ts` 4, `copilot-bau-probe.mjs` 26.
+  Proben `copilot-dicht.test.ts` 36, `tabellen-angaben.test.ts` 5, `copilot-bau-probe.mjs` 28.
 - **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
   (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
   für den Namen. Ganze Namen vor Nachnamen vor Namensteilen, sonst bleibt der Vorname stehen. Verglichen wird geglättet (Striche, Leerzeichen, Zeilentrenner), hinaus und
   zurück geht die Schreibweise des Dokuments (`schreibweisen`); nur unsichtbare Zeichen und zerlegte Umlaute werden bereinigt. Nach „offen“ führt der Lauf Platzhalter von vorher
-  zurück; ein Name, den erst die Frage verrät, lässt den Verlauf neu beginnen. Leicht veränderte Platzhalter werden erkannt, unbekannte gemeldet. Tabellen: `tabellen-angaben.ts`
-  liest Kopfzeile und Beschriftung links. Lange Zeilen: erst verdecken, dann schneiden (`Schnitt`). Fehlertexte beim Lesen gehen nie hinaus.
+  zurück; ein Name, den erst die Frage verrät, lässt den Verlauf neu beginnen. Leicht veränderte Platzhalter werden erkannt, unbekannte gemeldet;
+  „[Name 1]“ nie, „[NAME-1]“ nur, wenn es nicht im Gesendeten stand (Musterbrief). Tabellen: `tabellen-angaben.ts`
+  liest Kopfzeile und Beschriftung links, auch aus Tabellen, die als Text dastehen. Lange Zeilen: erst verdecken, dann schneiden (`Schnitt`). Fehlertexte beim Lesen gehen nie hinaus.
 - **Assistent der Vorlage gesperrt (22.12.2026):** er sendet ohne Maske. `bin/einfacher-server.mjs` setzt in der veröffentlichten App die Marke `fb-assistent`; damit gibt es ihn in
-  keiner Sprache und nicht eingebettet. Der Bau ohne dieses Skript und die Tests der Vorlage bleiben unverändert.
+  keiner Sprache und nicht eingebettet, und die Werkzeuge für eine KI im Browser (`lib/web-mcp.ts`) werden nicht angemeldet. Der Bau ohne dieses Skript und die Tests der Vorlage bleiben unverändert.
+- Für 0.1.17 offen: weitere Tabellenköpfe (Notfallkontakt, Lehrkraft, englische …), zu viel Verdecktes („Stellplatz 20,00 EUR“, Sachen unter „Name“), Reste von Platzhaltern.
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort

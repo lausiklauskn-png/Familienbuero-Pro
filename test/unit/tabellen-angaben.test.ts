@@ -1,6 +1,6 @@
 // Familienbüro Pro: persönliche Angaben, die nur die Beschriftung verrät (lib/copilot/tabellen-angaben.ts). Alles erfunden.
 import { describe, expect, it } from 'vitest';
-import { angabenAusTabelle } from '../../lib/copilot/tabellen-angaben';
+import { angabenAusTabelle, angabenAusText } from '../../lib/copilot/tabellen-angaben';
 
 const zellen = (t: string[][]) =>
   t
@@ -72,5 +72,17 @@ describe('Angaben aus Tabellen', () => {
       ),
     ).toEqual(['Testfeld', 'Mara', 'Sandmoor', 'Ole']);
     expect(angabenAusTabelle(absaetze(['Name', 'Mara Testfeld', 'Wir danken Ihnen.']))).toEqual(['Mara Testfeld']);
+  });
+  it('als Text: Beschriftung links, Anführungszeichen, und Sätze bleiben Sätze', () => {
+    expect(angabenAusText('Miete;850\nName;"Mara Testfeld"\nTelefon;0171 2345678')).toEqual([
+      'Mara Testfeld',
+      '0171 2345678',
+    ]);
+    for (const satz of [
+      'Bitte Name, Betrag und Datum angeben.\nDanke, Ihre Verwaltung, Abteilung Miete',
+      'Die Miete steigt; der Beitrag bleibt.\nWir danken; bis bald',
+      'Artikel;Name;Preis\n1;Apfel;1,20',
+    ])
+      expect(angabenAusText(satz), satz).toEqual([]);
   });
 });
