@@ -185,7 +185,7 @@ describe('Texterkennung (OCR)', () => {
     await expect(laden).rejects.toThrow(/Lesekern/);
   });
 
-  it('liest mit dem Lesekern: putzen, genau lesen, auf die ungeputzte Seite zurückrechnen, freigeben', async () => {
+  it('liest mit dem Lesekern: putzen, genau lesen, Schräglage melden statt zurückrechnen, freigeben', async () => {
     const leinwand = document.createElement('canvas');
     const geputzt = document.createElement('canvas');
     const w = window as unknown as Record<string, unknown>;
@@ -197,8 +197,10 @@ describe('Texterkennung (OCR)', () => {
       freigeben: frei,
     };
     w.WFPPaddleLeser = { lesen: vi.fn(async () => ({ data: ERKANNT })) };
-    await expect(seiteErkennen(leinwand)).resolves.toBe(ERKANNT);
-    expect(zurueck).toHaveBeenCalledWith(ERKANNT, 0.4, leinwand.width, leinwand.height);
+    // 22.12.2026: zurückgerechnete Kästen wachsen mit der Zeilenlänge (zu große, überlappende Schrift). Die Kästen gelten
+    // für die geradegezogene Seite, `winkel` sagt lesen.ts, wie weit es das Seitenbild gerade ziehen muss.
+    await expect(seiteErkennen(leinwand)).resolves.toEqual({ ...ERKANNT, winkel: 0.4 });
+    expect(zurueck).not.toHaveBeenCalled();
     expect(frei).toHaveBeenCalledWith(geputzt, leinwand);
     delete w.WFPSeitePutzen;
     delete w.WFPPaddleLeser;
