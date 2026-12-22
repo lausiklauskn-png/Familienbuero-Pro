@@ -130,7 +130,7 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
         '\ndependencies {\n    testImplementation "org.robolectric:robolectric:4.16.1"\n',
         'Robolectric',
       ) +
-      `\n// Familienbüro Pro: das nachgestellte Android der Einzeltests kommt über Googles Spiegel (Maven Central drosselt).\ntasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', '${SPIEGEL.replace(/\/$/, '')}' }\n`;
+      `\n// Familienbüro Pro: das nachgestellte Android der Einzeltests kommt über Googles Spiegel (Maven Central drosselt).\ntasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', '${SPIEGEL.replace(/\/$/, '')}'; testLogging { events 'passed', 'failed', 'skipped' } }\n`;
   const ablage = einmal(
     einmal(
       lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
