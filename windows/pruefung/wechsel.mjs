@@ -1,12 +1,13 @@
 // Familienbüro Pro für Windows: Wechsel von einer installierten Fassung mit angemeldetem Offline-Worker, im echten WebView2 (22.12.2026).
 // Läuft im Ablauf windows.yml mit pruefen = ja. Installiert die veröffentlichte alte Fassung, meldet dort den Worker an, wie ihr Editor es
 // bei langsamem Laden tat, installiert die neue darüber und startet sie mehrmals. Dasselbe mit einem Bau ohne Startskript (Gegenprobe).
-//   node wechsel.mjs <alt-setup.exe> <neu-setup.exe> <neu-ohne-skript-setup.exe> <alte Fassung> <neue Fassung>
+//   node wechsel.mjs <Ordner mit alt-, neu- und ohne-setup.exe> <alte Fassung> <neue Fassung> [ja|nur-alt]
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [altSetup, neuSetup, ohneSetup, altNr, neuNr] = process.argv.slice(2);
+const [ordner, altNr, neuNr, art = 'ja'] = process.argv.slice(2);
+const [altSetup, neuSetup, ohneSetup] = ['alt', 'neu', 'ohne'].map((n) => join(ordner, `${n}-setup.exe`));
 const LOKAL = process.env.LOCALAPPDATA;
 const EXE = join(LOKAL, 'Familienbüro Pro', 'familienbuero.exe');
 const PROFIL = join(LOKAL, 'de.familyprojekt.familienbuero');
@@ -26,10 +27,42 @@ const installieren = (datei) => {
   if (!existsSync(EXE)) throw new Error(`nicht installiert: ${EXE}`);
 };
 
+const still = (programm, ...args) => {
+  try {
+    return execFileSync(programm, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    return `${e.stdout || ''}${e.stderr || e.message}`;
+  }
+};
+// Läuft der Prüfrechner mit Verwalterrechten, übergeht WebView2 die Umgebungsvariable. Die Richtlinie des Rechners gilt dann trotzdem.
+const ZUSATZ = `--remote-debugging-port=${PORT} --remote-allow-origins=*`;
+for (const name of ['familienbuero.exe', '*'])
+  still(
+    'reg',
+    'add',
+    'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments',
+    '/v',
+    name,
+    '/t',
+    'REG_SZ',
+    '/d',
+    ZUSATZ,
+    '/f',
+  );
+const diagnose = () =>
+  console.log(
+    still(
+      'powershell',
+      '-NoProfile',
+      '-Command',
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'familienbuero|msedgewebview2' } | ForEach-Object { $_.ProcessId.ToString() + ' ' + $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) }; Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 9333",
+    ),
+  );
+
 async function starten() {
   const kind = spawn(EXE, [], {
     stdio: 'ignore',
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: ZUSATZ },
   });
   let ws;
   let nr = 0;
@@ -52,6 +85,7 @@ async function starten() {
       }
       await warte(500);
     }
+    diagnose();
     throw new Error('Die App hat keine Seite geöffnet');
   };
   await verbinden();
@@ -140,6 +174,16 @@ async function neueFassung(setup) {
   return l;
 }
 
+if (art === 'nur-alt') {
+  const z = await alteFassung();
+  console.log(JSON.stringify(z));
+  soll(
+    z.fassung === altNr && z.gesteuert,
+    `${altNr} läuft im WebView2 ${z.webview} mit Offline-Worker (${z.angemeldet})`,
+  );
+  console.log(`\n${gruen} grün, ${rot} rot`);
+  process.exit(rot ? 1 : 0);
+}
 for (const [name, setup, mit] of [
   ['mit Startskript', neuSetup, true],
   ['Gegenprobe ohne Startskript', ohneSetup, false],
