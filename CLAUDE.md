@@ -101,8 +101,8 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 - **Windows:** `windows/` (Tauri 2, NSIS), Ablauf `windows.yml` (von Hand, `veroeffentlichen=ja` → Release
   `windows-v<Fassung>`). Nicht code-signiert.
 - **Android:** `handy/` (Capacitor; das Android-Projekt entsteht bei jedem Lauf frisch), Ablauf `android.yml`
-  (von Hand, `veroeffentlichen=ja` → Vorab-Release `android-v<Fassung>-test`). Speichern nach
-  Dokumente/Familienbuero (`saveInAndroidShell` in `lib/save-target.ts`). **Wegwerf-Schlüssel je Lauf.**
+  (von Hand, `veroeffentlichen=ja` → Release `android-v<Fassung>`, dauerhaft signiert). Speichern nach
+  Dokumente/Familienbuero (`saveInAndroidShell` in `lib/save-target.ts`). Nur die Test-APK am Lauf trägt einen Wegwerf-Schlüssel.
 - **In beiden Hüllen gibt es keinen Offline-Worker** (`isNativeShell`). Bis 0.1.16 stimmte das nur für die Startseite: der Editor meldete ihn an, wenn die Seite langsam lud
   (Windows: aktiv mit Vorrat; Android: Anmeldung scheiterte, halber Vorrat blieb). Seit 0.1.17 meldet `index.ts` ihn dort nicht an, Startseite und Editor räumen Reste auf
   (`raeumeWorkerAuf`), und `public/sw.js` tut unter `tauri.localhost` und `https://localhost` nichts. Probe `test/probe/huelle-worker-probe.mjs` 9 (Adressen der Hüllen nachgestellt,

@@ -183,6 +183,19 @@ describe('Hüllen (Android, Windows)', () => {
     expect(schritt).toBeLessThan(ablauf.indexOf('npx cap add android'));
   });
 
+  it('Android: veröffentlicht wird nur die dauerhaft signierte APK, nie die Test-APK mit Wegwerf-Schlüssel', () => {
+    const ablauf = lies('.github/workflows/android.yml');
+    const [bau, ausgabe] = ablauf.split('\n  veroeffentlichen:\n    name:');
+    const hinaus = /gh release|softprops|rsync|scp /;
+    expect(bau).toContain('assembleDebug');
+    expect(bau).not.toMatch(hinaus);
+    expect(ausgabe).toContain("github.ref == 'refs/heads/main'");
+    expect(ausgabe).not.toMatch(/app-debug|familienbuero-android\n|emulator-apks/);
+    expect(ausgabe.indexOf('sign-apk')).toBeGreaterThan(0);
+    expect(ausgabe.indexOf('gh release create')).toBeGreaterThan(ausgabe.indexOf('sign-apk'));
+    expect(ausgabe.match(/gh release create/g)).toHaveLength(1);
+  });
+
   it('Android-Bau: Googles Spiegel vor Maven Central in Projekt und Modulen, Gradle-Vorrat in der CI', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'spiegel-'));
     try {

@@ -3,9 +3,9 @@ name: Familienbüro Pro für Android
 # Baut die Android-APK (Capacitor) aus dem fertigen Web-Bau. Das Android-Projekt
 # entsteht bei jedem Lauf frisch aus handy/ (capacitor.config.json, package.json).
 # Start von Hand (Actions -> dieser Ablauf -> "Run workflow"). Mit
-# veroeffentlichen = ja entsteht zusätzlich ein Release android-v<Fassung>-test.
+# veroeffentlichen = ja entsteht zusätzlich das Release android-v<Fassung>, dauerhaft signiert.
 #
-# Ohne „ja“: Test-APK (Debug, Wegwerf-Schlüssel) nur als Lauf-Anhang.
+# Ohne „ja“: Test-APK (Debug, Wegwerf-Schlüssel) nur als Lauf-Anhang, nie veröffentlicht.
 # Mit signieren = ja (nur von main, Nachtsitzung 01.12.2026): Release-APK mit der dauerhaften Identität signiert, nur als
 # Lauf-Anhang „familienbuero-android-signiert“ -- kein Release, kein Server. Updatefähig über eine installierte signierte Fassung.
 # Mit „ja“ (nur von main, Klaus 27.11.2026): Release-APK, signiert mit der dauerhaften
