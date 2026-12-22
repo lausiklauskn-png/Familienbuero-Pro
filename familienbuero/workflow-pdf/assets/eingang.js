@@ -24,7 +24,11 @@
 (function () {
   'use strict';
   const WFP = window.WFP = window.WFP || {};
-  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=2', 'assets/pruefer-anhang.js?v=6'];
+  const KERN = ['assets/pruefer-formate.js?v=2', 'assets/pruefer-mail.js?v=3', 'assets/pruefer-anhang.js?v=8'];
+  /* Stand der Prüfregeln, nach denen ein Befund heute entsteht (= REGELSTAND des Prüfkerns, tests/pruefung-erneuern.mjs hält beide
+     gleich). Steht hier als Zahl, weil der Kern erst beim Prüfen geladen wird. Ein PDF-Befund mit einem anderen Stand wird beim Öffnen
+     einmal erneuert (pruefungAlt in app.js): 1.2.7 nimmt damit den Fehlalarm bei senkrechten Randnummern zurück. */
+  const KERN_STAND = 3;
   const WARN = ['KI-ANWEISUNG', 'PDF-KI-ANWEISUNG', 'BILD-KI-ANWEISUNG', 'PDF-VERSTECKTER-TEXT', 'VERSTECKTER-TEXT',
     'BILD-LSB-VERDACHT', 'PDF-ANHANG', 'ANHANG-PROGRAMM', 'ANHANG-TARNUNG'];
   const NAME = {
@@ -116,7 +120,7 @@
       // Herkunftsnachweis (C2PA, Klaus 2026-10-14): eine ANGABE, nie ein Befund — ändert den Stand nicht.
       const herkunft = alle.filter(x => HERKUNFT.includes(x.kennung)).map(x => ({ kennung: x.kennung, satz: x.satz, daten: Array.isArray(x.daten) ? x.daten.map(z => [String(z[0]), String(z[1])]) : null }));
       const angaben = alle.filter(x => !WARN.includes(x.kennung) && !HERKUNFT.includes(x.kennung)).map(x => ({ kennung: x.kennung, satz: x.satz }));
-      return { stand, funde, hinweise, markiert: m, art: r.art, zeit, herkunft, angaben, abgebrochen: !!r.abgebrochen, nichtGanz: !!r.nichtGanzGeprueft };
+      return { stand, funde, hinweise, markiert: m, art: r.art, kern: A.REGELSTAND || 1, zeit, herkunft, angaben, abgebrochen: !!r.abgebrochen, nichtGanz: !!r.nichtGanzGeprueft };
     } catch (e) {
       return { stand: 'ungeprueft', funde: [], hinweise: ['Die Prüfung lief nicht: ' + (e && e.message || e)], markiert: null, art: '', zeit, herkunft: [], angaben: [] };
     }
@@ -125,5 +129,5 @@
     const A = window.PrueferAnhang;
     return A && A.wasTun ? A.wasTun(kennung) : [];
   }
-  WFP.Eingang = { pruefen, bereit, wasTun, WARN, NAME, HERKUNFT, ANGABE_NAME };
+  WFP.Eingang = { pruefen, bereit, wasTun, KERN_STAND, WARN, NAME, HERKUNFT, ANGABE_NAME };
 })();

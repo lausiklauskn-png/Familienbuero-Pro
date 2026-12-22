@@ -64,11 +64,26 @@
     t.onabort = () => rej(fehler || t.error || new Error('Speichern abgebrochen'));
   }));
   /* Der Weg für die App: eine andere Ablage (Tresor der Pro-App ersetzt WFP.DB) kennt „aendern“ vielleicht nicht —
-     dann wie früher mit get und put. */
-  async function dbAendern(db, store, id, fn) {
+     dann mit get und put, eine Änderung nach der anderen. Zwischen beiden darf der Editor nicht speichern, sonst schriebe das put
+     den Stand davor zurück (in der CI gesehen, 2026-12-22): er wartet auf dbRuhe(). null = es läuft nichts, also ohne Warten
+     speichern — beim Schließen der Seite zählt jeder Augenblick. */
+  /* Wartet höchstens WFP.speicherFrist ms: true = fertig, false = hängt noch. Ein Fehler kommt als Fehler heraus. Nichts darf hinter einem Schreiben,
+     das nie fertig wird, für immer anstehen (1.2.8). 30 s sind gewählt; ein Tresor braucht am langsamen Gerät Sekunden. */
+  function mitFrist(p) {
+    let uhr; const ab = new Promise(r => { uhr = setTimeout(() => r(false), window.WFP.speicherFrist); });
+    return Promise.race([Promise.resolve(p).then(() => true), ab]).finally(() => clearTimeout(uhr));
+  }
+  let _rueckfall = Promise.resolve(), _offen = 0;
+  const dbRuhe = () => (_offen ? _rueckfall : null);
+  function dbAendern(db, store, id, fn) {
     if (typeof db.aendern === 'function') return db.aendern(store, id, fn);
-    const d = await db.get(store, id); if (!d || fn(d) === false) return null;
-    await db.put(store, d); return d;
+    _offen++;
+    const lauf = _rueckfall.then(async () => {
+      const d = await db.get(store, id); if (!d || fn(d) === false) return null;
+      await db.put(store, d); return d;
+    });
+    _rueckfall = mitFrist(lauf).catch(() => {}).finally(() => { _offen--; });
+    return lauf;
   }
   /* Angaben eines Dokuments setzen, das zugleich im Arbeitsspeicher liegt (1.2.6): in der Liste der Bibliothek (S.docs), im Editor
      (S.doc) und in der Datenbank. Erst im Arbeitsspeicher, sonst überschriebe ein gleichzeitiges Speichern des Editors den Wert;
@@ -81,6 +96,12 @@
     if (d) imSpeicher();
     return d;
   }
+
+  /* Der Browser speichert keinen Eintrag über 133 169 152 Byte (Chrome, gemessen). Eine Ablage mit eigener Grenze setzt WFP.maxDatei. Gefragt wird VOR
+     dem Schreiben, damit nichts halb liegen bleibt; meldet die Ablage selbst „zu groß“, macht fehlerSatz denselben Satz daraus. */
+  const ZU_GROSS = 'Die Datei ist zu groß für diese App, höchstens rund 130 MB. Teile sie vorher auf.';
+  function dateiPasst(bytes) { const n = typeof bytes === 'number' ? bytes : bytes ? bytes.byteLength || bytes.length || 0 : 0; if (n > window.WFP.maxDatei) throw Object.assign(new Error(ZU_GROSS), { zuGross: true }); }
+  const fehlerSatz = e => (e && (e.zuGross || /too large|maximum .*size/i.test(String(e.message || e)))) ? ZU_GROSS : (e && e.message) || String(e);
 
   const DB = {
     aendern,
@@ -95,7 +116,7 @@
     // Wer eine Datei löscht, löscht ihr aufgehobenes Originalfoto mit (app.js, Prüfung auf Knopfdruck)
     del: (store, id) => tx(store, 'readwrite', st => { st.delete(id); if (store === 'files' && !String(id).endsWith('~original')) st.delete(id + '~original'); })
       .then(r => (store === 'files' ? abgeleitetWeg(id).then(() => r) : r)),
-    async putFile(id, bytes) { await DB.put('files', { id, bytes }); await abgeleitetWeg(id); },
+    async putFile(id, bytes) { dateiPasst(bytes); await DB.put('files', { id, bytes }); await abgeleitetWeg(id); },
     async getFile(id) { const r = await DB.get('files', id); return r ? r.bytes : null; },
     async persist() {
       try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch (_) {}
@@ -104,6 +125,13 @@
   };
   window.WFP = window.WFP || {};
   window.WFP.DB = DB;
+  window.WFP.maxDatei = 130e6;
+  window.WFP.dateiPasst = dateiPasst;
+  window.WFP.fehlerSatz = fehlerSatz;
+  window.WFP.zuGross = ZU_GROSS;
   window.WFP.dbAendern = dbAendern;
+  window.WFP.dbRuhe = dbRuhe;
+  window.WFP.speicherFrist = 30000;
+  window.WFP.mitFrist = mitFrist;
   window.WFP.dokSetzen = dokSetzen;
 })();

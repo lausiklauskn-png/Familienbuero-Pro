@@ -60,9 +60,13 @@ async function aendernProbe(ohneBruecke) {
     };
     await Promise.all(Array.from({ length: 20 }, () => D.aendern('docs', 'erfunden-1', hoch)));
     const mit = (await D.get('docs', 'erfunden-1')).zahl;
-    // Gegenprobe: derselbe Lauf über get und put einzeln (Ablage ohne „aendern“) verliert Änderungen.
-    const ohne = Object.fromEntries(['get', 'put'].map((m) => [m, D[m]]));
-    await Promise.all(Array.from({ length: 20 }, () => window.WFP.dbAendern(ohne, 'docs', 'erfunden-1', hoch)));
+    // Gegenprobe: derselbe Lauf mit get und put von Hand verliert Änderungen. (`WFP.dbAendern` reiht sie seit Kern 1.2.8 selbst auf.)
+    const vonHand = async () => {
+      const d = await D.get('docs', 'erfunden-1');
+      hoch(d);
+      await D.put('docs', d);
+    };
+    await Promise.all(Array.from({ length: 20 }, vonHand));
     return { da, mit, ohne: (await D.get('docs', 'erfunden-1')).zahl - mit };
   });
   const draussen = await c.newPage();

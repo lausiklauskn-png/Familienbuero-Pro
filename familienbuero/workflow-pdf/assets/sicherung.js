@@ -108,7 +108,9 @@
       const k = Object.assign({}, d);
       delete k.pruefung;                                 // ein Befund aus einer Datei wird nicht geglaubt — geprüft wird auf Knopfdruck
       if (k.folderId && !daO.has(k.folderId)) k.folderId = null;
-      await db.putFile(k.id, b); await db.put('docs', k);
+      // Passt eine Datei nicht in den Speicher, kommt der Rest trotzdem herein; das Dokument zählt als „ohne Datei“
+      try { await db.putFile(k.id, b); } catch (e) { if (!e || !e.zuGross) throw e; ohneDatei++; continue; }
+      await db.put('docs', k);
       // Das Original kommt mit, NACH der Datei (putFile räumt nur Abgeleitetes weg, nicht das Original).
       const o = inhalt.originale && inhalt.originale.get(k.id);
       if (o) { await db.put('files', { id: k.id + ORIGINAL, name: o.name, bytes: o.bytes }); originale++; }

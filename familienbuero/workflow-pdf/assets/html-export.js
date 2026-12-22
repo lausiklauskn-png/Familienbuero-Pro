@@ -16,6 +16,7 @@
       const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       await p.render({ canvasContext: x, viewport: vp }).promise;
+      WFP.Export.deckenMalen(x, doc.fields.filter(f => f.page === i), c.width, c.height);   // der zugedeckte Eintrag gehört nicht ins Bild
       seiten.push({ bild: c.toDataURL('image/jpeg', 0.85), w: v1.width, h: v1.height });
     }
     try { pdf.destroy(); } catch (_) {}

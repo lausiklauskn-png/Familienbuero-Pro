@@ -117,6 +117,7 @@
         if ((wo.confidence != null ? wo.confidence : 100) < grenze && /[\p{L}\p{N}]/u.test(wt)) unsicher.push({ s: k, l: wt.length });
       }
       const z = { text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100 };
+      if (li.schrift && Math.abs(li.schrift.winkel) >= 0.05) z.e = li.schrift.ecken.flatMap(e => [r2(e[0] / c.width * 100), r2(e[1] / c.height * 100)]);   // schiefe Zeile: die Ecken der Schrift
       if (unsicher.length) z.unsicher = unsicher;
       out.push(z);
     }
@@ -370,6 +371,8 @@
       try {
         let bytes = await L.lesbareKopie(b.bytes, b.angaben, b.zeilen, window.PDFLib);
         const p = await window.PDFLib.PDFDocument.load(bytes); p.setProducer('Workfloh PDF'); p.setCreator('Workfloh PDF · lesbare Kopie'); bytes = await p.save({ useObjectStreams: false });
+        // Die Kopie ist zum Weitergeben da: lässt sie sich nicht aufräumen, wird sie nicht geschrieben
+        if (WFP.PdfRein && (b.rest || WFP.PdfRein.grundVon(b.bytes) || WFP.PdfRein.grundVon(bytes))) throw new Error('sie ließ sich nicht aufräumen, gelöschte Seiten könnten noch darin stecken – nicht geschrieben');
         const name = L.eindeutigerName(b.name, belegt); belegt.add(name);
         if (ordner) { const fh = await ordner.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(bytes); await w.close(); }
         dateien.push({ name, bytes }); namen.push(name);
@@ -476,6 +479,16 @@
   const teileVon = (K, p) => K.teileAusSchnitten(p.a.n, [...p.schnitte.keys()], [...p.weg.keys()]);
   function leserZu(Z) { if (Z.io) { Z.io.disconnect(); Z.io = null; } if (Z.pdf) { const p = Z.pdf; Z.pdf = null; p.then(x => x.destroy()).catch(() => {}); } Z.pdfId = null; }
   function gedreht(r, grad) { const d = ((grad % 360) + 360) % 360; if (d === 90) return { x: 100 - r.y - r.h, y: r.x, w: r.h, h: r.w }; if (d === 180) return { x: 100 - r.x - r.w, y: 100 - r.y - r.h, w: r.w, h: r.h }; if (d === 270) return { x: r.y, y: 100 - r.x - r.w, w: r.h, h: r.w }; return r; }
+  // Schiefe Zeile: der Ausschnitt entlang der Schrift; lageCss legt ihn gedreht auf das Seitenbild
+  const drehPunkt = (p, d) => d === 90 ? [100 - p[1], p[0]] : d === 180 ? [100 - p[0], 100 - p[1]] : d === 270 ? [p[1], 100 - p[0]] : p;
+  function lageCss(z, s, l, grad, verh) {
+    const r = gedreht(rahmen(z, s, l), grad); if (!z.e) return `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
+    const n = Math.max(1, z.text.length), e = z.e, auf = (a, b, k) => [e[a] + (e[b] - e[a]) * k, e[a + 1] + (e[b + 1] - e[a + 1]) * k], d = ((grad % 360) + 360) % 360, v = verh || 1.414;
+    const g = window.WFP.Suche.lageSchief([auf(0, 2, s / n), auf(0, 2, (s + l) / n), auf(6, 4, (s + l) / n), auf(6, 4, s / n)].flatMap(p => drehPunkt(p, d)), d % 180 ? 1 / v : v);
+    return `left:${r2(g.x)}%;top:${r2(g.y)}%;width:${r2(g.w)}%;height:${r2(g.h)}%;transform:rotate(${r2(g.winkel)}deg)`;
+  }
+  // Für die lesbare Kopie (sie setzt den Text waagerecht): die wahre Höhe der Schrift, in der Mitte der schiefen Zeile
+  const geradeZeile = z => { if (!z.e) return z; const h = (z.e[7] - z.e[1] + z.e[5] - z.e[3]) / 2, m = (z.e[1] + z.e[3] + z.e[5] + z.e[7]) / 4; return Object.assign({}, z, { y: m - h / 2, h }); };
   function rahmen(z, s, l) { const x = z.x != null ? z.x : 4, w = z.w != null ? z.w : 92, hh = z.h != null ? z.h : 2.4, n = Math.max(1, z.text.length); return { x: x + w * s / n, y: z.y, w: Math.max(1.2, w * l / n), h: hh }; }
   const unsichereWoerter = a => a.seiten.flatMap((x, seite) => (x.zeilen || []).flatMap((z, zeile) => (z.unsicher || []).map(u => ({ seite, zeile, s: u.s, l: u.l }))));
   function schrittTrennen(Z, K) {
@@ -537,8 +550,8 @@
             : `${(a.beilage || []).includes(i) ? '<span class="stapel-beilage" data-stapel-beilage>Beilage/Werbung?</span>' : ''}<button class="knopf klein" type="button" data-seite-weglassen="${i}" title="Seite weglassen" aria-label="Seite ${i + 1} weglassen">🗑</button>`);
         // Lagen: Treffer der Suche (gelb) und unsichere Wörter (gelb unterstrichen, tippbar)
         const lagen = []; const s = a.seiten[i];
-        tr.forEach((x, k2) => { if (x.seite !== i) return; const z = s.zeilen[x.zeile]; const r = gedreht(rahmen(z, x.s, x.l), grad); lagen.push(`<mark class="pl-treffer${k2 === aktiv ? ' aktiv' : ''}" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%" data-leser-markierung="${k2 === aktiv ? 'aktiv' : 'treffer'}"></mark>`); });
-        (s.zeilen || []).forEach((z, j) => (z.unsicher || []).forEach(u => { const r = gedreht(rahmen(z, u.s, u.l), grad); const ist = offen && offen.seite === i && offen.zeile === j && offen.s === u.s; lagen.push(`<button type="button" class="pl-unsicher${ist ? ' offen' : ''}" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%" data-leser-unsicher="${i}-${j}-${u.s}" aria-label="Unsicher erkannt: ${h(z.text.slice(u.s, u.s + u.l))} – prüfen"></button>`); }));
+        tr.forEach((x, k2) => { if (x.seite !== i) return; const z = s.zeilen[x.zeile]; lagen.push(`<mark class="pl-treffer${k2 === aktiv ? ' aktiv' : ''}" style="${lageCss(z, x.s, x.l, grad, s.verhaeltnis)}" data-leser-markierung="${k2 === aktiv ? 'aktiv' : 'treffer'}"></mark>`); });
+        (s.zeilen || []).forEach((z, j) => (z.unsicher || []).forEach(u => { const ist = offen && offen.seite === i && offen.zeile === j && offen.s === u.s; lagen.push(`<button type="button" class="pl-unsicher${ist ? ' offen' : ''}" style="${lageCss(z, u.s, u.l, grad, s.verhaeltnis)}" data-leser-unsicher="${i}-${j}-${u.s}" aria-label="Unsicher erkannt: ${h(z.text.slice(u.s, u.s + u.l))} – prüfen"></button>`); }));
         if (offen && offen.seite === i) { const z = s.zeilen[offen.zeile]; if (z) { const r = gedreht(rahmen(z, offen.s, offen.l), grad); lagen.push(`<form class="pl-wortfeld" style="left:${Math.min(r.x, 60)}%;top:${Math.min(r.y + r.h + 0.5, 90)}%" data-leser-wortfeld><input value="${h(z.text.slice(offen.s, offen.s + offen.l))}" aria-label="Erkanntes Wort" data-leser-wort data-kein-ue><button type="submit" class="knopf klein" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button><button type="button" class="knopf klein" aria-label="Schließen" data-leser-wort-zu>×</button></form>`); } }
         b.querySelector(`[data-lagen="${i}"]`).innerHTML = lagen.join('');
       }
@@ -694,10 +707,10 @@
             const teilBytes = await zerlegen(bytes, c.seiten, p.drehung);
             d = await N.neuesDok(c.titel || p.d.name, teilBytes, 'stapel', folderId, null, false, async dd => { dd.briefkopf = bk; dd.termine = termine; dd.stapelVon = { id: p.d.id, seiten: c.seiten }; });
             // Text der Erkennung (mit Korrekturen) für die Suche – Lage wie der Seitentext der Bibliothek
-            if (c.seiten.some(s => p.a.seiten[s].ocr)) await N.textAblegen(d.id, c.seiten.map(s => (p.a.seiten[s].zeilen || []).map(z => [z.text, r2(z.x || 0), r2(z.y), r2(z.w || 50), r2(z.h || 2)])));
+            if (c.seiten.some(s => p.a.seiten[s].ocr)) await N.textAblegen(d.id, c.seiten.map(s => (p.a.seiten[s].zeilen || []).map(z => [z.text, r2(z.x || 0), r2(z.y), r2(z.w || 50), r2(z.h || 2), ...(z.e ? [z.e] : [])])));
           }
           p.abgelegt[c.key] = d.id; erg.docs.push(d); erg.termine += termine.length;
-          if (kw.an) vorrat.push({ bytes: ganz ? bytes : await N.DB.getFile(d.id), name: L_name(kopieName(c)), zeilen: c.seiten.map(s => p.a.seiten[s].ocr ? p.a.seiten[s].zeilen : null),
+          if (kw.an) vorrat.push({ rest: WFP.PdfRein && WFP.PdfRein.bleibt(d), bytes: ganz ? bytes : await N.DB.getFile(d.id), name: L_name(kopieName(c)), zeilen: c.seiten.map(s => p.a.seiten[s].ocr ? (p.a.seiten[s].zeilen || []).map(geradeZeile) : null),
             angaben: { titel: c.titel, absender: c.absender, datum: c.datum || null, bereich: c.ordner, stichwoerter: termine.map(t => 'Termin ' + deutsch(t.datum)), scan: new Date(p.d.createdAt || Date.now()) } });
           Z.fertig++; malen(Z, K);
         }

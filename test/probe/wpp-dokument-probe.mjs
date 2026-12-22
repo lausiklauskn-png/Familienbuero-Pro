@@ -23,10 +23,21 @@ const foto = async (pg, name) => {
   if (process.env.FOTOS) await pg.screenshot({ path: `${process.env.FOTOS}/${name}.png` });
 };
 
-async function seite({ w = 1280, h = 800, alt = null, leer = [], speicher = {}, fenster = {} } = {}) {
+async function seite({ w = 1280, h = 800, alt = null, leer = [], speicher = {}, fenster = {}, kern = null } = {}) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w < 600, locale: 'de-DE' });
   const pg = await c.newPage();
   pg.on('pageerror', (e) => fehler.push(String(e)));
+  // Für Gegenproben: ein Stück des Kerns in der Messkopie wegnehmen; fehlt die Stelle, ist die Gegenprobe wertlos.
+  if (kern)
+    await pg.route('**/assets/app.js*', async (r) => {
+      const a = await r.fetch();
+      let t = await a.text();
+      for (const [von, zu] of kern) {
+        if (t.split(von).length !== 2) throw new Error(`Stelle im Kern nicht gefunden: ${von}`);
+        t = t.replace(von, () => zu);
+      }
+      await r.fulfill({ response: a, body: t });
+    });
   for (const datei of leer)
     await pg.route(`**/${datei}*`, (r) => {
       const css = datei.endsWith('.css');
@@ -235,9 +246,15 @@ async function bearbeiten() {
 
 // ---------- 3. Kein Verlust beim Weitertippen (Tipp-Brücke) und beim Wechsel ----------
 const TEXT = 'Mara Testfeld wohnt in der Musterstrasse 12';
+/** Seit Kern 1.2.8 schützt er das Weitertippen auch selbst: beide Schutzwege aus, sonst zeigt die Gegenprobe nichts. */
+const KERN_OHNE = [
+  ['if (!neu && seitenAnpassen(seitenBreite())) {', 'if (false) {'],
+  ['const dazu = vor && S.doc === vor && nachtragen(d, vor, stand);', 'const dazu = false;'],
+  ['function tippZurueck(t) {', 'function tippZurueck(t) { return;'],
+];
 async function weitertippen(ohneSchutz, drehen = false) {
   const fenster = ohneSchutz ? { __ohneBruecke: true, __ohneWache: true, __nichtNachtragen: true } : {};
-  const { c, pg } = await seite({ fenster, speicher: { fb_wpp_ocr_v1: 'aus' } });
+  const { c, pg } = await seite({ fenster, speicher: { fb_wpp_ocr_v1: 'aus' }, kern: ohneSchutz ? KERN_OHNE : null });
   const id = await anlegen(pg, 'Formular', 3);
   await oeffnen(pg, id);
   await pg.evaluate(async () => {
@@ -251,6 +268,19 @@ async function weitertippen(ohneSchutz, drehen = false) {
   await pg.waitForSelector('#seiten.ausfuellen .feld input');
   await pg.waitForTimeout(400);
   await pg.click('#seiten .feld input');
+  // Mit und ohne Schutz gleich: zwischen neuem Feld und Ende des Öffnens entsteht eine Lücke. Sie bleibt beim ersten Mal offen, bis die Probe
+  // hineingetippt hat. Mit einer festen Zeit entschied das Tempo des Rechners, ob das Tippen die Lücke überhaupt trifft.
+  await pg.evaluate(() => {
+    const w = window.__wfpdf,
+      kern = w.oeffneDok,
+      weiter = new Promise((g) => (window.__lueckeZu = g));
+    w.oeffneDok = async function (...a) {
+      const r = await kern.apply(this, a);
+      window.__lueckeOffen = true;
+      await weiter;
+      return r;
+    };
+  });
   // Während getippt wird, entstehen die Seiten mehrmals neu: Seiten ordnen und zurück, oder das Gerät wird gedreht bzw. der
   // Bildschirm geteilt (Befund aus der Familienakte: „Mara Te“ statt „Mara Testfeld“).
   const drehenLassen = async () => {
@@ -279,7 +309,13 @@ async function weitertippen(ohneSchutz, drehen = false) {
             );
         }
       }, id);
-  await pg.keyboard.type(TEXT, { delay: 45 });
+  await pg.keyboard.type(TEXT.slice(0, 10), { delay: 45 });
+  if (!drehen) {
+    await pg.waitForFunction(() => window.__lueckeOffen, null, { timeout: 30000 });
+    await pg.keyboard.type(TEXT.slice(10, 20), { delay: 45 });
+    await pg.evaluate(() => window.__lueckeZu());
+    await pg.keyboard.type(TEXT.slice(20), { delay: 45 });
+  } else await pg.keyboard.type(TEXT.slice(10), { delay: 45 });
   await ordnen;
   await pg.waitForTimeout(1800);
   const r = await pg.evaluate(async (id) => (await window.WFP.DB.get('docs', id)).fields[0].value, id);
@@ -573,6 +609,8 @@ async function tasten() {
       await pg.reload();
       await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
     }
+    // Seit Kern 1.2.13 weicht der PDF-Teil im Browser selbst aus. Für die Gegenprobe aus, wie in einer Hülle, die sagt „ich halte die Ränder frei“.
+    if (!app) await pg.evaluate(() => (document.documentElement.dataset.sicher = 'aussen'));
     const randlos = await pg.evaluate(() => document.querySelector('meta[name=viewport]').content.includes('cover'));
     if (randlos) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { ...rand, left: 0 } });
     else await pg.setViewportSize({ width: w - rand.right, height: h - rand.top - rand.bottom });

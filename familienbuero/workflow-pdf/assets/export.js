@@ -231,6 +231,15 @@
     return { bytes: out, hinweise };
   }
 
+  /* Deckflächen in ein Seitenbild malen, bevor es ein JPEG wird: sonst steckt der gedruckte Eintrag weiter in den Bildpunkten (1.2.9) */
+  function deckenMalen(x, felder, W, H) {
+    for (const f of felder) {
+      if (!f.decken || !/^#[0-9a-f]{6}$/i.test(f.decken) || f.type === 'check') continue;
+      const l = Math.floor(f.x / 100 * W), o = Math.floor(f.y / 100 * H);
+      x.fillStyle = f.decken; x.fillRect(l, o, Math.ceil((f.x + f.w) / 100 * W) - l, Math.ceil((f.y + f.h) / 100 * H) - o);
+    }
+  }
+
   /* Fotos (JPEG-DataURLs) zu einem PDF: je Bild eine Seite in A4-Breite. */
   async function bilderZuPdf(bilder) {
     const { PDFDocument } = PDFLib;
@@ -247,5 +256,5 @@
   }
 
   window.WFP = window.WFP || {};
-  window.WFP.Export = { exportieren, bilderZuPdf, datumText, invert };
+  window.WFP.Export = { exportieren, deckenMalen, bilderZuPdf, datumText, invert };
 })();

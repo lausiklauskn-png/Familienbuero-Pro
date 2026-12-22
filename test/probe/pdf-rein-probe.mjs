@@ -621,12 +621,191 @@ async function schutz(w = 1280, h = 800) {
   soll((await pg.evaluate(() => window.__frage)) === false, '„Abbrechen“ gibt nichts weiter');
   await c.close();
 }
+/** Kern (seit 1.2.9) und Baustein können beide vor dem Weitergeben fragen: auf jedem Weg genau einmal (Hinweis HS-WPP, 22.12.2026). */
+async function einmalFragen(teilbar, art, doppelt = false) {
+  let zweimal = 0;
+  const c = await br.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE', acceptDownloads: true });
+  const pg = await c.newPage();
+  await pg.addInitScript((teilbar) => {
+    localStorage.setItem('fb_wpp_ocr_an', '0');
+    window.__hinaus = 0;
+    window.__dateien = [];
+    const N = Navigator.prototype;
+    Object.defineProperty(N, 'canShare', { configurable: true, value: teilbar ? () => true : undefined });
+    Object.defineProperty(N, 'share', {
+      configurable: true,
+      value: teilbar ? async (d) => (window.__dateien.push(...d.files), void window.__hinaus++) : undefined,
+    });
+    const klick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (!this.download) return klick.call(this);
+      window.__dateien.push(fetch(this.href).then((r) => r.blob()));
+      window.__hinaus++;
+    };
+  }, teilbar);
+  await pg.goto(URL_);
+  await pg.waitForFunction(
+    () => window.__wfpdf && window.PDFLib && window.WPPPdfRein?.restVon && window.WPPDokument,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const id = await pg.evaluate(async (art) => {
+    const L = PDFLib,
+      N = L.PDFName.of,
+      DB = window.WFP.DB;
+    const frueher = (d) => L.PDFDocument.prototype.save.__kern.call(d, { useObjectStreams: false });
+    const d = await L.PDFDocument.create(),
+      f = await d.embedFont(L.StandardFonts.Helvetica);
+    for (let n = 1; n <= 3; n++)
+      d.addPage([595, 842]).drawText(n === 2 && art !== 'gemeinsam' ? 'ZEBRAKUCHEN' : `Erfundenes Blatt ${n}`, {
+        x: 60,
+        y: 700,
+        size: 12,
+        font: f,
+      });
+    // „gemeinsam“: ein Bild der gelöschten Seite steht im Verzeichnis, das alle Seiten teilen (4 × 3 Punkte, die Bytes sind das Wort).
+    if (art === 'gemeinsam') {
+      const X = d.context,
+        bild = X.register(
+          X.stream('ZEBRAKUCHEN!', {
+            Type: 'XObject',
+            Subtype: 'Image',
+            Width: 4,
+            Height: 3,
+            ColorSpace: 'DeviceGray',
+            BitsPerComponent: 8,
+          }),
+        );
+      await d.flush();
+      const alle = d.getPage(0).node.Resources();
+      alle.set(N('XObject'), X.obj({ Zebra: bild }));
+      d.getPages().forEach((s) => s.node.set(N('Resources'), alle));
+      d.getPage(1).pushOperators(L.PDFOperator.of('q'), L.PDFOperator.of('Do', [N('Zebra')]), L.PDFOperator.of('Q'));
+    }
+    // „unterschrieben“: die gelöschte Seite steckt wirklich noch darin.
+    const e = await L.PDFDocument.load(await frueher(d));
+    const roh = await frueher(e);
+    e.removePage(1);
+    if (art !== 'gemeinsam')
+      e.catalog.set(N('Perms'), e.context.register(e.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] })));
+    const bytes = await frueher(e);
+    const id = (
+      await window.__wfpdf.importDateien([new File([roh], 'Unterschrieben.pdf', { type: 'application/pdf' })], null, {
+        still: true,
+      })
+    )[0].id;
+    await window.WFP.dokSetzen(window.__wfpdf.S, DB, id, (x) => {
+      x.pages.splice(1, 1);
+      x.fields = [
+        {
+          id: 'n',
+          label: 'Name',
+          value: 'Mara Testfeld',
+          type: 'text',
+          geprueft: true,
+          page: 0,
+          x: 10,
+          y: 60,
+          w: 40,
+          h: 4,
+        },
+      ];
+      x.updatedAt = new Date(Date.parse(x.createdAt) + 60000).toISOString();
+    });
+    if (art === 'unterschrieben') await window.WFP.dokSetzen(window.__wfpdf.S, DB, id, (x) => void (x.fields = []));
+    await DB.put('files', { id, bytes });
+    await DB.getFile(id);
+    await new Promise((g) => setTimeout(g, 600));
+    return id;
+  }, art);
+  const wege = {
+    'Teilen aus der Bibliothek': () => window.__wfpdf.dlg.teilenDocs([window.__id]),
+    'Dialog „PDF ausgeben“': async () => {
+      window.__wfpdf.dlg.exportDialog();
+      await new Promise((g) => setTimeout(g, 200));
+      document.querySelector('#modals [data-m="fest"]').click();
+    },
+    'Leiste › Ausgabe › Teilen': () => {
+      window.WPPDokument.ausgabe.docId = window.__id;
+      window.WPPDokument.ausgabe.form = 'fest';
+      return window.WPPDokument.weitergeben('teilen');
+    },
+    'Leiste › Ausgabe › ausfüllbar': () => {
+      window.WPPDokument.ausgabe.docId = window.__id;
+      window.WPPDokument.ausgabe.form = 'ausfuellbar';
+      return window.WPPDokument.weitergeben('teilen');
+    },
+  };
+  await pg.evaluate((id) => {
+    window.__id = id;
+    return window.__wfpdf.oeffneDok(id);
+  }, id);
+  await pg.waitForFunction((id) => window.__wfpdf.S.doc?.id === id && document.querySelector('#seiten canvas'), id);
+  // Gegenprobe: weiß der Baustein nichts vom Kern, fragt er zusätzlich.
+  if (doppelt) await pg.evaluate(() => delete window.WFP.pdfRestMerken);
+  for (const [weg, tun] of Object.entries(wege)) {
+    await pg.evaluate(() => {
+      document.querySelectorAll('#modals > *, .wpp-rest-frage').forEach((x) => x.remove());
+      window.__hinaus = 0;
+      window.__dateien = [];
+    });
+    // nicht abwarten: der Weg endet erst, wenn die Frage beantwortet ist
+    void pg.evaluate(tun).catch(() => {});
+    const fragen = [];
+    for (let i = 0; i < 40; i++) {
+      await pg.waitForTimeout(250);
+      if (await pg.evaluate(() => window.__hinaus > 0)) break;
+      // Gezählt wird jedes Fenster, das vor den Resten warnt; beantwortet wird es mit „Trotzdem …“ oder „Herunterladen“.
+      const f = await pg.evaluate(() => {
+        const g = [...document.querySelectorAll('#modals .dlg, .wpp-rest-frage .dlg')]
+          .filter((x) => x.offsetParent)
+          .pop();
+        if (!g) return null;
+        const warnt = /nicht weitergeben|Achtung beim Weitergeben/.test(g.textContent) && !g.dataset.gezaehlt;
+        if (warnt) g.dataset.gezaehlt = '1';
+        const knoepfe = [...g.querySelectorAll('button')];
+        (
+          knoepfe.find((b) => b.textContent.trim().startsWith('Trotzdem')) ||
+          knoepfe.find((b) => b.matches('[data-dl]'))
+        )?.click();
+        return warnt ? g.querySelector('h2')?.textContent || 'Frage' : null;
+      });
+      if (f) fragen.push(f);
+    }
+    if (doppelt) {
+      if (fragen.length > 1) zweimal++;
+      continue;
+    }
+    const { hinaus, b64 } = await pg.evaluate(async () => {
+      const f = window.__dateien.length ? await window.__dateien[0] : null;
+      const b = f ? new Uint8Array(await f.arrayBuffer()) : new Uint8Array();
+      return { hinaus: window.__hinaus, b64: btoa(Array.from(b, (z) => String.fromCharCode(z)).join('')) };
+    });
+    const rest = suchen(b64, 'AAAA').wort;
+    // Neu gebaut trägt die Ausgabe eines unterschriebenen PDFs die gelöschte Seite nicht mehr: dann braucht es keine Frage.
+    const noetig = rest;
+    soll(
+      hinaus > 0 && (noetig ? fragen.length === 1 : fragen.length <= 1),
+      `${teilbar ? 'teilbar' : 'nur Herunterladen'} · ${art} · ${weg}: ${noetig ? 'Rest darin, genau eine Frage' : 'Ausgabe sauber, höchstens eine Frage'} (${fragen.length}: ${fragen.join(' | ')})`,
+    );
+  }
+  if (doppelt)
+    soll(zweimal > 0, `Gegenprobe: ohne die Absprache mit dem Kern wird doppelt gefragt (${zweimal} von 4 Wegen)`);
+  await c.close();
+}
 const auf = (was, p) => p.catch((e) => soll(false, `${was}: ${String(e).split('\n')[0]}`));
 await Promise.all([
   ...ARTEN.map((a) => auf(a, lauf(a))),
   auf('weitere', weitere(false)),
   auf('schutz', schutz()),
   auf('schutz Handy', schutz(360, 740)),
+  auf('einmal teilbar', einmalFragen(true, 'unterschrieben')),
+  auf('einmal', einmalFragen(false, 'unterschrieben')),
+  auf('einmal gemeinsam teilbar', einmalFragen(true, 'gemeinsam')),
+  auf('einmal gemeinsam', einmalFragen(false, 'gemeinsam')),
+  auf('einmal Gegenprobe', einmalFragen(true, 'gemeinsam', true)),
 ]);
 await Promise.all([...ARTEN.map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);
 await br.close();

@@ -273,6 +273,16 @@
   }
 
   /** Zeilen aus dem Seitentext der Bibliothek (Seiten → [Wort, x, y, b, h] in Prozent) nach Lage zusammensetzen. */
+  /* Schiefe Seite: das sechste Feld eines Stücks sind die Ecken seiner Schrift [x,y oben links · oben rechts · unten rechts · unten links] in Prozent.
+     Ohne sie liegen Anfang und Ende einer Zeile auf verschiedener Höhe und die Kästen überlappen: Zeilen zerfallen oder verschmelzen. Alle Stücke
+     werden um die Neigung der Seite (Mittel, nach Breite gewichtet) zurückgeschert, die Höhe ist die der Schrift. Ohne Ecken bleibt alles, wie es war. */
+  function geradeRuecken(stuecke, items) {
+    let dx = 0, dy = 0; const ecken = it => (Array.isArray(it) && Array.isArray(it[5]) && it[5].length === 8 ? it[5] : null);
+    const e = (Array.isArray(items) ? items : []).filter(it => { const s = Array.isArray(it) ? it[0] : it && it.str; return typeof s === 'string' && s.trim(); }).map(ecken);
+    e.forEach(a => { if (a && a[2] > a[0]) { dx += a[2] - a[0]; dy += a[3] - a[1]; } }); if (!dx) return;
+    const m = dy / dx;
+    stuecke.forEach((t, i) => { const a = e[i]; if (a) { t.x = a[0]; t.y = a[1] - m * a[0]; t.h = Math.max(0.1, a[7] - a[1]); } else t.y -= m * t.x; });
+  }
   function zeilenAusSeiten(seiten, maxSeiten) {
     const aus = [];
     const liste = Array.isArray(seiten) ? seiten : [];
@@ -280,6 +290,7 @@
     for (const items of nehmen) {
       const stuecke = (Array.isArray(items) ? items : []).map(it => Array.isArray(it) ? { s: it[0], x: +it[1] || 0, y: +it[2] || 0, h: +it[4] || 1 } : { s: it && it.str, x: +(it && it.x) || 0, y: +(it && it.y) || 0, h: +(it && it.h) || 1 })
         .filter(t => typeof t.s === 'string' && t.s.trim());
+      geradeRuecken(stuecke, items);
       stuecke.sort((a, b) => a.y - b.y || a.x - b.x);
       let zeile = [], y0 = null, h0 = 1;
       const schliessen = () => { if (zeile.length) { zeile.sort((a, b) => a.x - b.x); aus.push(zeile.map(t => t.s).join(' ')); } zeile = []; };
