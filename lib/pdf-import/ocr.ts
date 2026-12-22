@@ -58,6 +58,8 @@ export interface OcrZeile {
 }
 /** Das Ergebnis des Lesekerns in der Form von Tesseract.js (`data`). */
 export interface OcrErgebnis {
+  /** Um so viel Grad lag die Seite schief; die Kästen gelten für die geradegezogene Seite (siehe `geradeZiehen`). */
+  winkel?: number;
   blocks?: { paragraphs?: { lines?: OcrZeile[] }[] }[];
 }
 
@@ -127,7 +129,6 @@ interface SeitePutzen {
     quelle: HTMLCanvasElement,
     opt?: object,
   ) => Promise<{ leinwand: HTMLCanvasElement; winkel: number; gedreht: boolean }>;
-  zurueckrechnen: (data: OcrErgebnis, winkel: number, w: number, h: number) => void;
   freigeben: (leinwand: HTMLCanvasElement, quelle?: HTMLCanvasElement) => void;
 }
 interface PaddleLeser {
@@ -182,8 +183,11 @@ async function lesekern(): Promise<Required<Pick<LesekernFenster, 'WFPSeitePutze
 }
 
 /**
- * Eine gezeichnete Seite lesen: putzen, mit PaddleOCR („Genau“) lesen, Kästen auf die ungeputzte Seite zurückrechnen.
- * Die Leinwand selbst bleibt unverändert.
+ * Eine gezeichnete Seite lesen: putzen (dabei geradeziehen), mit PaddleOCR („Genau“) lesen.
+ * Lag die Seite schief, gelten die Kästen für die geradegezogene Seite und `winkel` sagt, um wie viel; der Aufrufer
+ * zieht das Seitenbild ebenso gerade (`geradeZiehen`). Nicht zurückrechnen: auf der schiefen Seite wächst die Höhe eines
+ * Zeilenkastens mit der Länge der Zeile, die Schrift würde viel zu groß und die Zeilen lägen übereinander
+ * (22.12.2026, schon bei 1,5°). Die Leinwand selbst bleibt hier unverändert.
  */
 export async function seiteErkennen(leinwand: HTMLCanvasElement): Promise<OcrErgebnis> {
   const gestellt = (window as unknown as LesekernFenster).__fbOcrLeser;
@@ -192,8 +196,8 @@ export async function seiteErkennen(leinwand: HTMLCanvasElement): Promise<OcrErg
   const r = await k.WFPSeitePutzen.putzenImHintergrund(leinwand);
   try {
     const { data } = await k.WFPPaddleLeser.lesen(r.leinwand, { frist: 180000 });
-    if (r.gedreht) k.WFPSeitePutzen.zurueckrechnen(data, r.winkel, leinwand.width, leinwand.height);
-    return data;
+    // Nur der Winkel des Putzens zählt: neuere Lesekerne tragen in `data.winkel` auch Schräglagen ein, die nicht gedreht wurden.
+    return { ...data, winkel: r.gedreht ? r.winkel : undefined };
   } finally {
     k.WFPSeitePutzen.freigeben(r.leinwand, leinwand);
   }

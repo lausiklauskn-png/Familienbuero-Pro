@@ -43,6 +43,7 @@ import {
 } from '../../familienbuero/sprachkern/modellablage.mjs';
 import { fuelle } from '../../familienbuero/sprachkern/sprache.mjs';
 import { DENKT_CSS, denktPlatz } from './denkt';
+import { abschnitt, abschnittOeffnen, listeAnbinden } from '../einstellungen-liste';
 import { karteAufbauen } from '../arbeitsplatz/seite';
 import {
   APP_NAME,
@@ -113,7 +114,6 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
   navigator.mediaDevices?.addEventListener?.('devicechange', () => void mikrosNeu());
   let laedt: { stufe: string; anteil: number } | null = null;
   const T = {
-    offen: false,
     sprache: diktatSprache(),
     nr: 0,
     eigen: null as string | null,
@@ -231,17 +231,34 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
     const geraet = `<div class="zeile"><span>${esc(L('Dieses Gerät', 'This device'))}<small>${esc(
       urteilText(speicherUrteil(w.stufe, gb()), gb(), ui()),
     )}</small></span></div>`;
-    const test = `<div class="zeile"><span>${esc(L('Testfeld', 'Test field'))}<small>${esc(
-      L(
-        'Denselben Satz zweimal sprechen: einmal für Google, einmal für Whisper',
-        'Say the same sentence twice: once for Google, once for Whisper',
-      ),
-    )}</small></span><span class="knoepfe"><button class="knopf hell" data-a="test" aria-expanded="${T.offen}">${esc(T.offen ? L('Schließen', 'Close') : L('Öffnen', 'Open'))}</button></span></div>`;
     const hilfe = L(
       'Welche Erkennung schreibt, was du ins Mikrofon im Editor sprichst. Google: Der Ton geht zur Erkennung an Google, das braucht Netz. Android: die Spracherkennung des Systems, ohne Fenster wie die Spracheingabe der Tastatur; sie hört weiter, bis du „Fertig“ tippst. Nur in der Android-App. Auf dem Gerät: Ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen. In den Arbeitsspeicher kommt es nur, wenn du sprichst. Whisper rechnet nach dem Sprechen, das dauert je nach Gerät einige Sekunden. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.',
       'Which recognition writes what you say into the microphone in the editor. Google: the audio goes to Google and needs a network. Android: the system’s speech recognition, without a window like the keyboard’s voice input; it keeps listening until you tap “Done”. Only in the Android app. On the device: a Whisper model computes on this device, without a network. It is loaded once and only goes into memory while you speak. Whisper computes after you speak; depending on the device this takes a few seconds. Silence is not sent to the model, because Whisper would otherwise invent sentences.',
     );
-    return `<section class="karte" id="spracherkennung"><h2>${esc(L('Spracherkennung', 'Speech recognition'))}${infoKnopf('gruppe')}</h2>${infoText('gruppe', hilfe)}${wahlHtml}${STUFEN_FOLGE.map(stufeZeile).join('')}${ablage}${spracheHtml}${mikroHtml}${geraet}${test}${T.offen ? testfeld() : ''}</section>`;
+    const wegName =
+      w.weg === 'geraet' ? stufenName(w.stufe, ui()) : w.weg === 'android' && androidMoeglich() ? 'Android' : 'Google';
+    const mikroName = mikros.find((m) => m.id === gewaehlt)?.name;
+    const spracheName = DIKTAT_SPRACHEN.find(([c]) => c === sp)?.[2] ?? sp;
+    const neutral = (text: string): { text: string; art: 'neutral' } => ({ text, art: 'neutral' });
+    return `<div id="spracherkennung">${abschnitt(
+      'erkennung',
+      L('Spracherkennung', 'Speech recognition'),
+      neutral(wegName),
+      infoKnopf('gruppe'),
+      `${infoText('gruppe', hilfe)}${wahlHtml}${STUFEN_FOLGE.map(stufeZeile).join('')}${ablage}${geraet}`,
+    )}${abschnitt(
+      'sprache',
+      mikros.length ? L('Sprache und Mikrofon', 'Language and microphone') : L('Sprache', 'Language'),
+      neutral(mikroName ? `${spracheName} · ${mikroName}` : spracheName),
+      '',
+      spracheHtml + mikroHtml,
+    )}${abschnitt(
+      'testfeld',
+      L('Testfeld', 'Test field'),
+      neutral(T.zeilen.length ? L(`${T.zeilen.length} gemessen`, `${T.zeilen.length} measured`) : ''),
+      infoKnopf('test'),
+      testfeld(),
+    )}</div>`;
   }
 
   const tSatz = (): string => (T.eigen != null ? T.eigen : probesatz(T.sprache, T.nr, 'kueche'));
@@ -274,7 +291,17 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       : `<button class="knopf" data-a="test-los" data-weg="google" ${googleMoeglich() ? '' : 'disabled'}>🎙 Google</button>${
           androidMoeglich() ? '<button class="knopf" data-a="test-los" data-weg="android">🎙 Android</button>' : ''
         }<button class="knopf" data-a="test-los" data-weg="geraet" ${geladen.length ? '' : 'disabled'}>🎙 Whisper</button>`;
-    return `<div id="test">
+    return `${infoText(
+      'test',
+      (geladen.length
+        ? ''
+        : L('Noch keine Stufe geladen: verglichen wird nur Google.', 'No level loaded yet: only Google is compared.') +
+          ' ') +
+        L(
+          'Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Es hört erst auf, wenn du „Fertig“ tippst. Nur gemessene Werte. Dauer: bei Google vom „Fertig“ bis zum Text, bei Whisper die reine Rechenzeit. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe im Speicher belegt.',
+          'Tap “Google” and speak the sentence, then “Done”. Then the same with “Whisper”. It only stops when you tap “Done”. Measured values only. Time: for Google from “Done” to the text, for Whisper the pure computing time. Match rate: share of the sentence’s words that arrived correctly. Storage: what the level uses on the device.',
+        ),
+    )}<div id="test">
       <div class="los"><select id="test-sprache" aria-label="${esc(L('Sprache des Satzes', 'Language of the sentence'))}">${DIKTAT_SPRACHEN.map(
         ([c, , n]) => `<option value="${c}" ${c === T.sprache ? 'selected' : ''}>${esc(n)}</option>`,
       ).join('')}</select>
@@ -282,19 +309,6 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       ${T.eigen != null ? `<textarea id="eigen" rows="2" dir="auto" aria-label="${esc(L('Eigener Satz', 'Own sentence'))}">${esc(T.eigen)}</textarea>` : `<p class="satz" dir="auto">„${esc(tSatz())}“</p>`}
       <div class="los" id="test-los">${los}</div>
       <div class="ergebnis">${ergebnisse}</div>
-      <div class="los">${infoKnopf('test')}</div>${infoText(
-        'test',
-        (geladen.length
-          ? ''
-          : L(
-              'Noch keine Stufe geladen: verglichen wird nur Google.',
-              'No level loaded yet: only Google is compared.',
-            ) + ' ') +
-          L(
-            'Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Es hört erst auf, wenn du „Fertig“ tippst. Nur gemessene Werte. Dauer: bei Google vom „Fertig“ bis zum Text, bei Whisper die reine Rechenzeit. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe im Speicher belegt.',
-            'Tap “Google” and speak the sentence, then “Done”. Then the same with “Whisper”. It only stops when you tap “Done”. Measured values only. Time: for Google from “Done” to the text, for Whisper the pure computing time. Match rate: share of the sentence’s words that arrived correctly. Storage: what the level uses on the device.',
-          ),
-      )}
     </div>`;
   }
 
@@ -655,10 +669,6 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       else infoOffen.add(id);
       zeichne();
     },
-    test: () => {
-      T.offen = !T.offen;
-      zeichne();
-    },
     satz: (b) => {
       const f = document.getElementById('eigen') as HTMLTextAreaElement | null;
       if (f) T.eigen = f.value;
@@ -725,7 +735,7 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
 
   freigebenImHintergrund(document);
   // Nach einem Neustart während der Mikrofon-Frage: Testfeld wieder öffnen.
-  if (weiterNachStart({ schluessel: WEITER_SPEICHER })?.wo === 'testfeld') T.offen = true;
+  if (weiterNachStart({ schluessel: WEITER_SPEICHER })?.wo === 'testfeld') abschnittOeffnen('testfeld');
   zeichne();
   return { zeichne, stand: () => s };
 }
@@ -741,8 +751,9 @@ if (
   document.documentElement.lang = ui();
   document.getElementById('titel')!.textContent = L('Einstellungen', 'Settings');
   document.getElementById('zurueck')!.setAttribute('aria-label', L('Zurück zur Startseite', 'Back to the start page'));
+  listeAnbinden();
   void seiteAufbauen(document.getElementById('seite')!, document.getElementById('meldung')!);
-  // Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): Karte „Arbeitsplatz und Backup“ über der Spracheingabe.
+  // Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): Zeile „Arbeitsplatz und Backup“ über der Spracheingabe.
   const ap = document.getElementById('arbeitsplatz');
   if (ap) {
     const meldung = document.getElementById('meldung')!;

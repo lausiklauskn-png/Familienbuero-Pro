@@ -1,4 +1,5 @@
 // Familienbüro Pro: Probe der zwei Funde gegen Datenverlust aus Workflow PDF 1.2.5 im eingebetteten Klon.
+// Dazu 1.2.6: lange Arbeit im Hintergrund schreibt über „WFP.dokSetzen“ nur ihre eigenen Angaben.
 // Aufruf: gebauten Stand ausliefern (`node bin/einfacher-server.mjs dist`, Port 4173), dann
 //   PROBE_URL=http://localhost:4173/workflow-pdf/index.html node test/probe/wfpdf-datenverlust-probe.mjs
 // Prüft in der Hülle (mit Brücke): „DB.aendern“ ist da, schreibt in die Datenbank des Familienbüros und verliert bei
@@ -83,6 +84,35 @@ async function aendernProbe(ohneBruecke) {
   return r;
 }
 
+// 1.2.6: eine lange Arbeit im Hintergrund hält einen alten Stand, währenddessen speichern Nutzer (Name) und Baustein der
+// Dokumentansicht (WPPDocAendern, Feldwert). `ganz` = Gegenprobe: der alte Stand wird als Ganzes zurückgeschrieben.
+async function hintergrundProbe(ganz) {
+  const { c, pg } = await seite();
+  const r = await pg.evaluate(async (ganz) => {
+    const D = window.WFP.DB;
+    const S = window.__wfpdf.S;
+    const id = 'erfunden-2';
+    const feld = { id: 'f1', value: '' };
+    await D.put('docs', { id, name: 'Alt', pages: [], fields: [feld] });
+    const alt = await D.get('docs', id);
+    await window.WFP.dokSetzen(S, D, id, (x) => {
+      x.name = 'Neu benannt';
+    });
+    await window.WPPDocAendern(id, (x) => {
+      x.fields[0].value = 'Mara Testfeld';
+    });
+    if (ganz) await D.put('docs', Object.assign(alt, { stapelGeprueft: 'ja' }));
+    else
+      await window.WFP.dokSetzen(S, D, id, (x) => {
+        x.stapelGeprueft = 'ja';
+      });
+    const n = await D.get('docs', id);
+    return [n.name, n.fields[0].value, n.stapelGeprueft].join(' | ');
+  }, ganz);
+  await c.close();
+  return r;
+}
+
 // Seite an A anhängen, während B geöffnet wird: die Reihenfolge wird erzwungen (PDF bauen wartet, bis B offen ist).
 async function anhangProbe(opt) {
   const { c, pg } = await seite(opt);
@@ -137,6 +167,9 @@ async function anhangProbe(opt) {
   return r;
 }
 
+const [hinter, hinterAlt] = await Promise.all([hintergrundProbe(false), hintergrundProbe(true)]);
+soll(hinter === 'Neu benannt | Mara Testfeld | ja', `Arbeit im Hintergrund nimmt nichts zurück (${hinter})`);
+soll(hinterAlt === 'Alt |  | ja', `Gegenprobe: der ganze alte Stand nähme Name und Eintrag zurück (${hinterAlt})`);
 const mitBruecke = await aendernProbe(false);
 soll(mitBruecke.da, 'in der Hülle: „DB.aendern“ ist da');
 soll(mitBruecke.mit === 20, `20 gleichzeitige Änderungen, keine verloren (${mitBruecke.mit})`);

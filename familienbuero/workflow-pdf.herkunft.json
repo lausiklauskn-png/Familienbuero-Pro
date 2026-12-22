@@ -1,19 +1,19 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html trägt die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "82efe68dbaa589e96758f5ed2356cf87d024af16",
+  "commit": "39dc2de327b6e532b6e6b277e5a38d20df8d6ba4",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
     "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
-    "assets/app.js": "d0341cbc529db6ae0dc9af19b8cd3de71fc70ae1e1449e75590274b1d647d02d",
+    "assets/app.js": "8b212684a4b160de06b63f16a3ee14555a420ecfe537ff506575ccc24af560a2",
     "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
-    "assets/bildbeschreibung.js": "19c18a080ab98ab0ff8efe369ec0363fe35d4b994ec6cd363a2c1de06cbe6eec",
+    "assets/bildbeschreibung.js": "a1ed516f9e59bb3e01eb75ab56dca0e8a7b47a323afcbb4b50bba0d63599cfa3",
     "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
     "assets/briefkopf-ansicht.js": "d81402bd40b035ba377072628e1bb204873ece8f208ed73cee05a9891e131f24",
     "assets/briefkopf.js": "993a30e2e29eae4636e058e8bb302b77e4c5dd1bc1bf6b720f5e9025ed510ece",
-    "assets/db.js": "e5736be75f8ee6ee434bc030bef135599164b3b07001b8802254a2a83890158c",
+    "assets/db.js": "41d060fbeba1ed05fc3c095f0421df1657fe77f79f45716ebfbff85b0d266e9a",
     "assets/eingang.js": "723326db92ef1d9ec34164c828c59a793a19df7c9d1a4c9dbfd0c21d7aa9eee5",
     "assets/erkennung.js": "d9e794ec71501caee5a6da944a0721b38a5509859ac07a3d0b2cc5aad947d3e7",
     "assets/export.js": "cc712d87f4b36ecbf43c86e22b42ecd77c642ffff0116ce24612f0fa8f6dcd5f",
@@ -42,10 +42,10 @@
     "assets/schluesseltresor.js": "eaed30e8f3921835a3f58b69f89d9b008831f69f164ad1dfec630fa43161f666",
     "assets/sicherung.js": "59edc7f4bbcd02b11109ed2c7ec56f786c6e88bd9aaa9b24fd603813c1984b14",
     "assets/siegel-inhalt.js": "77d91a9287829181dfe464a1558cf3ac63fbd6f8216207202512479f8af95c84",
-    "assets/sprache-texte.js": "c13aa0cf4af664d305cacb1c01e52cbdbc1d41e6e187832694ff2cba490b1ac7",
+    "assets/sprache-texte.js": "7dce7a08253fba4e07a505361c6d1f446a65d1ee1e4fd59423b18b347492f45b",
     "assets/sprache.js": "d520001b2d2b58f8e3e90407065f0b702d51eb5f2d98856ae6f63ce9ac7ea14a",
     "assets/sprechen.js": "9e4feb404f9b729fa12e6e5aa5d7a87192e9e89595585504f22669b90c64da52",
-    "assets/stapel.js": "6b7989361b51fd0f6e2fc139e7b7ceabefec6ca23699079da58d709d7768c3ba",
+    "assets/stapel.js": "ea09f22960f668be27593c80cb93b4edd353022e08d69a5ee46c4217e4cf398b",
     "assets/stapel/erkennung.js": "b208d22227696fb18fddbd44bab5a6698d5cbce67fb9485b38a549438ac0ef75",
     "assets/stapel/lesbar.js": "9601fde44a512d2d0c9ea1ff12f52ee7012a2ce4aeafe9f474a2d08564a477dc",
     "assets/stapel/trennblatt.pdf": "6be38cac5938ab3e2a39c0a4b0b0343e9024847f439d6b81fe95b7f5d60006b0",
@@ -68,7 +68,7 @@
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
     "impressum.html": "d7f263de04e94424d94ffcfb17d843cc9e8ebe6ee82384aed184934680a686af",
-    "index.html": "798ae15a26fd7c70becd3f34924406404611a35c01d7821280d4bcf2d781f537",
+    "index.html": "c886b6e2ecb636c1de4c70eed8f192c0c661285961077ba7167539dfe245f380",
     "lesekern-herkunft.json": "67828530a88bd6717a68b7c2903c57640b45c50d0de7845357a4ebaa66154d29",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
     "pruefer-herkunft.json": "88d2f4ecff6c027ade4707f3452bc18b57d581f53739d8749a553ab10c908cf8",
@@ -102,11 +102,11 @@
     "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
     "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
     "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
-    "version.json": "cc4a850e5d2b536043e33cf30fe092881a9c1769f95382dd69df93a8d3fe36c1"
+    "version.json": "1e7f3401e5fe0907ed1cb1b8042398dbdb29a66d6dc59bd3d40d4f0223c70b4f"
   },
   "abweichungen": {
     "index.html": {
-      "quelle": "6ed1f01a5f8c9264f7fb47f12ad0258ef90855d8a4f7244b23312d57f579fdf9"
+      "quelle": "0962846b78b8949c3cf7c6f2b45f0e1a67a066ca31a66aab4c38eddfca83fe41"
     }
   }
 }

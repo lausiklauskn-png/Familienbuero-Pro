@@ -1,8 +1,9 @@
 /**
  * Familienbüro Pro: Karte „Arbeitsplatz und Backup“ auf der Einstellungsseite (sprache.html, Zahnrad der Startseite).
  * Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): nur zwei Fragen, je ein Knopf „Speicher wählen“, nie ein Ordner.
- * Erklärungen hinter ⓘ (anfangs zu), keine Kästen im Kasten: eine Karte, Zeilen mit Trennlinie, Hinweise als ruhige Marke.
+ * Erklärungen hinter ⓘ (anfangs zu), keine Kästen im Kasten: eine Zeile der Einstellungsliste mit Zustand, Hinweise als ruhige Marke.
  */
+import { abschnitt, type Zustand } from '../einstellungen-liste';
 import { L } from '../sprache/erkennung';
 import type { Ergebnis } from './abgleich';
 import { arbeitsplatzEinrichten, backupEinrichten, einlesen, sichern, stand, umziehen, type Stand } from './index';
@@ -43,6 +44,23 @@ export function ergebnisSatz(e: Ergebnis): string {
   if (e.fehler.length)
     teile.push(L(`${e.fehler.length} nicht geprüft angekommen`, `${e.fehler.length} failed the check`));
   return teile.join(' · ');
+}
+
+/** Kurzer Zustand der Zeile: rot nur, wo ein Schritt fehlt; ohne Android ist die Wahl freiwillig (dann grau). */
+export function zustandVon(s: Stand): Zustand {
+  const a = s.arbeit;
+  const b = s.backup;
+  const offen = (text: string): Zustand => ({ text, art: 'offen' });
+  if (!a)
+    return s.art === 'android'
+      ? offen(L('Speicher?', 'Storage?'))
+      : { text: L('nicht gewählt', 'not chosen'), art: 'neutral' };
+  if (!a.erreichbar) return offen(L('Speicher fehlt?', 'Storage missing?'));
+  if (s.art === 'android' && (s.altDateien > 0 || !a.aktiv)) return offen(L('Umzug?', 'Move?'));
+  if (!b) return offen('Backup?');
+  if (s.gleicherDatentraeger) return offen(L('Datenträger?', 'Same drive?'));
+  if (!b.erreichbar) return { text: L('Backup fern', 'Backup away'), art: 'neutral' };
+  return { text: L('eingerichtet ✓', 'set up ✓'), art: 'gut' };
 }
 
 export interface Karte {
@@ -102,14 +120,13 @@ export async function karteAufbauen(
         )}</em></span></div>`
       : '';
     const bereit = !!a && !!b && (!android || !!a.aktiv);
-    wurzel.innerHTML = `<h2>${esc(L('Arbeitsplatz und Backup', 'Workplace and backup'))} ${info('regel')}</h2>
-${infoText(
-  'regel',
-  L(
-    'Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup. Du wählst nur den Speicher, die Ordner legt die App selbst an.',
-    'One device, one workplace. Every copy on another drive. From device to device via the backup. You only choose the storage; the app creates the folders itself.',
-  ),
-)}
+    const inhalt = `${infoText(
+      'regel',
+      L(
+        'Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup. Du wählst nur den Speicher, die Ordner legt die App selbst an.',
+        'One device, one workplace. Every copy on another drive. From device to device via the backup. You only choose the storage; the app creates the folders itself.',
+      ),
+    )}
 <div class="zeile" id="ap-arbeit"><span>${esc(L('Wo arbeitest du?', 'Where do you work?'))} ${info('arbeit')}<small>${esc(arbeitUnter)}</small></span><span class="knoepfe">${knopf('arbeit', L('Speicher wählen', 'Choose storage'), !!a)}</span></div>
 ${infoText(
   'arbeit',
@@ -133,6 +150,13 @@ ${infoText(
 )}
 ${gleich}
 <div class="zeile" id="ap-los"><span></span><span class="knoepfe">${knopf('sichern', L('Jetzt sichern', 'Back up now'), false, !bereit)}${knopf('einlesen', L('Backup einlesen', 'Read backup'), true, !bereit)}</span></div>`;
+    wurzel.innerHTML = abschnitt(
+      'arbeitsplatz',
+      L('Arbeitsplatz und Backup', 'Workplace and backup'),
+      zustandVon(s),
+      info('regel'),
+      inhalt,
+    );
   }
 
   const tun: Record<string, (b: HTMLElement) => Promise<void>> = {

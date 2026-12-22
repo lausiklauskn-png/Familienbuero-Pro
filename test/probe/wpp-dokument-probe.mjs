@@ -229,7 +229,7 @@ async function bearbeiten() {
 
 // ---------- 3. Kein Verlust beim Weitertippen (Tipp-Brücke) und beim Wechsel ----------
 const TEXT = 'Mara Testfeld wohnt in der Musterstrasse 12';
-async function weitertippen(ohneSchutz) {
+async function weitertippen(ohneSchutz, drehen = false) {
   const fenster = ohneSchutz ? { __ohneBruecke: true, __ohneWache: true, __nichtNachtragen: true } : {};
   const { c, pg } = await seite({ fenster, speicher: { fb_wpp_ocr_v1: 'aus' } });
   const id = await anlegen(pg, 'Formular', 3);
@@ -245,21 +245,34 @@ async function weitertippen(ohneSchutz) {
   await pg.waitForSelector('#seiten.ausfuellen .feld input');
   await pg.waitForTimeout(400);
   await pg.click('#seiten .feld input');
-  // Während getippt wird, entstehen die Seiten dreimal neu (Seiten ordnen und zurück).
-  const ordnen = pg.evaluate(async (id) => {
-    for (const plan of [
-      [2, 1, 0],
-      [2, 1, 0],
-      [0, 1, 2],
+  // Während getippt wird, entstehen die Seiten mehrmals neu: Seiten ordnen und zurück, oder das Gerät wird gedreht bzw. der
+  // Bildschirm geteilt (Befund aus der Familienakte: „Mara Te“ statt „Mara Testfeld“).
+  const drehenLassen = async () => {
+    for (const [w, h] of [
+      [800, 1280],
+      [600, 800],
+      [1280, 800],
     ]) {
-      if (plan[0] === 0) await window.WPPDocNeuOeffnen(id);
-      else
-        await window.WPPDokument.seitenAnwenden(
-          plan.map((quelle) => ({ quelle, dreh: 0 })),
-          id,
-        );
+      await pg.setViewportSize({ width: w, height: h });
+      await pg.waitForTimeout(450);
     }
-  }, id);
+  };
+  const ordnen = drehen
+    ? drehenLassen()
+    : pg.evaluate(async (id) => {
+        for (const plan of [
+          [2, 1, 0],
+          [2, 1, 0],
+          [0, 1, 2],
+        ]) {
+          if (plan[0] === 0) await window.WPPDocNeuOeffnen(id);
+          else
+            await window.WPPDokument.seitenAnwenden(
+              plan.map((quelle) => ({ quelle, dreh: 0 })),
+              id,
+            );
+        }
+      }, id);
   await pg.keyboard.type(TEXT, { delay: 45 });
   await ordnen;
   await pg.waitForTimeout(1800);
@@ -286,6 +299,9 @@ async function wechsel(alt) {
 }
 async function verlust() {
   const [getippt, verloren, b] = await Promise.all([weitertippen(false), weitertippen(true), wechsel(null)]);
+  const [gedreht, gedrehtOhne] = await Promise.all([weitertippen(false, true), weitertippen(true, true)]);
+  soll(gedreht === TEXT, `Drehen und geteilter Bildschirm beim Tippen: kein Zeichen fehlt (${gedreht})`);
+  soll(gedrehtOhne !== TEXT, `Gegenprobe: ohne Schutz fehlt der Rest (${JSON.stringify(gedrehtOhne)})`);
   soll(getippt === TEXT, `Weitertippen, während die Seiten neu entstehen: kein Zeichen fehlt (${getippt})`);
   soll(verloren !== TEXT, `Gegenprobe: ohne Tipp-Brücke fehlen Zeichen (${JSON.stringify(verloren)})`);
 
@@ -368,6 +384,62 @@ async function ausgabe() {
   soll(!ohne.arabisch, 'Gegenprobe: ohne die Schriftdatei keine Ausgabe mit arabischem Eintrag');
 }
 
+// ---------- 6. Einstellungen als eine Liste mit Zustand ----------
+async function einstellungen() {
+  const liste = (pg) =>
+    pg.$$eval('.wpp-es', (l) =>
+      l
+        .filter((e) => e.offsetHeight)
+        .map((e) => ({
+          k: e.dataset.wppEs,
+          hoch: e.querySelector('.wpp-es-zeile').offsetHeight,
+          zustand: e.querySelector('.wpp-es-zustand').textContent,
+          art: e.dataset.wppZustand,
+        })),
+    );
+  const auf = async (pg) => {
+    await pg.click('#btnEinst');
+    await pg.waitForSelector('.wpp-es-liste');
+    await pg.waitForTimeout(700);
+  };
+  for (const [w, h] of [
+    [360, 740],
+    [1280, 800],
+  ]) {
+    const { c, pg } = await seite({ w, h });
+    await auf(pg);
+    const l = await liste(pg);
+    await foto(pg, `einstellungen-${w}x${h}`);
+    soll(
+      l.map((x) => x.k).join() === 'sicherung,texterk,ki,sprache,erkennung,weiteres' && l.every((x) => x.hoch === 36),
+      `${w}: eine Liste, Zeilen 36 px (${l.map((x) => x.k)})`,
+    );
+    soll(!l.some((x) => x.art === 'offen'), `${w}: kein roter Schritt, den hier niemand erledigen kann`);
+    soll(l.find((x) => x.k === 'texterk').zustand === 'Schnell', `${w}: Zustand „Schnell“`);
+    await pg.click('#wppEs-texterk');
+    await pg.check('[data-ocr-wahl][value="genau"]');
+    await pg.waitForTimeout(400);
+    await foto(pg, `einstellungen-auf-${w}x${h}`);
+    soll(
+      (await liste(pg)).find((x) => x.k === 'texterk').zustand === 'Genau',
+      `${w}: Zustand folgt der Wahl („Genau“)`,
+    );
+    await pg.click('#wppEs-erkennung');
+    soll((await pg.locator('.wpp-es-rumpf:visible').count()) === 1, `${w}: immer nur ein Abschnitt offen`);
+    await pg.uncheck('#stLin');
+    await pg.click('.wpp-es-fuss [data-ok]');
+    await auf(pg);
+    soll(!(await pg.isChecked('#stLin')), `${w}: „Speichern“ des Klons wirkt weiter`);
+    soll(await pg.isVisible('#stLin'), `${w}: der zuletzt offene Abschnitt ist gemerkt`);
+    await c.close();
+  }
+  const { c, pg } = await seite({ leer: ['fb-wpp-einstellungen.js'] });
+  await auf(pg);
+  const ohne = (await liste(pg)).find((x) => x.k === 'ablage');
+  soll(ohne?.art === 'offen', `Gegenprobe: ohne Anschluss roter Schritt „${ohne?.zustand}“`);
+  await c.close();
+}
+
 // Die Teile hängen nicht voneinander ab (je eigener Browser-Speicher) und laufen gleichzeitig.
 const teile = {
   a360: () => ansicht(360, 740),
@@ -377,6 +449,7 @@ const teile = {
   verlust,
   genau,
   ausgabe,
+  einstellungen,
 };
 const nur = process.env.NUR_TEIL?.split(',');
 await Promise.all(

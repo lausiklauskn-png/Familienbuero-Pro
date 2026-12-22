@@ -3,7 +3,12 @@ import { seiteOhneText, stueckeAusOcr } from './ocr';
 import {
   bildKaesten,
   kastenFarben,
+  nurBeiwerk,
+  ohneDoppelte,
+  scanBild,
   schriftArt,
+  stueckeDrehen,
+  textAufBild,
   weitenSetzen,
   zeilenAus,
   type Bild,
@@ -48,6 +53,29 @@ async function seiteZeichnen(
   return leinwand;
 }
 
+/** Das Seitenbild so geradeziehen, wie die Texterkennung es gelesen hat; die Ecken füllt die Farbe des Papiers. */
+function geradeZiehen(leinwand: HTMLCanvasElement, winkel: number): void {
+  const flaeche = leinwand.getContext('2d', { willReadFrequently: true });
+  if (!flaeche) return;
+  const { width, height } = leinwand;
+  const kopie = document.createElement('canvas');
+  kopie.width = width;
+  kopie.height = height;
+  kopie.getContext('2d')?.drawImage(leinwand, 0, 0);
+  const { papier } = kastenFarben(flaeche.getImageData(0, 0, width, Math.min(height, 40)).data);
+  flaeche.save();
+  flaeche.fillStyle = `rgb(${papier[0]},${papier[1]},${papier[2]})`;
+  flaeche.fillRect(0, 0, width, height);
+  flaeche.translate(width / 2, height / 2);
+  flaeche.rotate((-winkel * Math.PI) / 180);
+  flaeche.translate(-width / 2, -height / 2);
+  flaeche.imageSmoothingQuality = 'high';
+  flaeche.drawImage(kopie, 0, 0);
+  flaeche.restore();
+  kopie.width = 0;
+  kopie.height = 0;
+}
+
 /** Erkennen und als Stücke anhängen; scheitert die Erkennung, bleibt die Seite ein Bild. */
 async function erkennenDazu(
   wahl: NonNullable<LeseWahl['ocr']>,
@@ -56,8 +84,12 @@ async function erkennenDazu(
   stuecke: Stueck[],
 ): Promise<boolean> {
   try {
-    const neu = stueckeAusOcr(await wahl.erkennen(leinwand), massstab);
-    stuecke.push(...neu);
+    const ergebnis = await wahl.erkennen(leinwand);
+    if (ergebnis.winkel) {
+      geradeZiehen(leinwand, ergebnis.winkel);
+      stueckeDrehen(stuecke, ergebnis.winkel, { breite: leinwand.width / massstab, hoehe: leinwand.height / massstab });
+    }
+    stuecke.push(...ohneDoppelte(stueckeAusOcr(ergebnis, massstab), stuecke));
     return true;
   } catch (fehler) {
     console.warn('Texterkennung', fehler);
@@ -72,6 +104,40 @@ function kasten(s: Stueck, massstab: number, breite: number, hoehe: number): [nu
   const b = Math.min(breite - x, Math.ceil((s.breite + 1) * massstab));
   const h = Math.min(hoehe - y, Math.ceil(s.groesse * 1.3 * massstab));
   return b > 0 && h > 0 ? [x, y, b, h] : null;
+}
+
+/**
+ * Eine Textschicht auf einem Scan ist oft schmaler als die gescannte Schrift; daneben blieben Reste der alten Buchstaben
+ * stehen. Darum das Stück nach rechts verlängern, solange dort (ohne Wortlücke) noch Schrift steht.
+ */
+function anScanAnpassen(flaeche: CanvasRenderingContext2D, stuecke: Stueck[], massstab: number): void {
+  for (const s of stuecke) {
+    const y = Math.max(0, Math.floor(s.oben * massstab));
+    const h = Math.max(1, Math.floor(s.groesse * massstab));
+    const links = Math.max(0, Math.floor(s.x * massstab));
+    const x = Math.floor((s.x + s.breite) * massstab);
+    const nachbar = Math.min(
+      s.x + s.breite * 1.5,
+      ...stuecke.filter((n) => n !== s && n.x > s.x && Math.abs(n.oben - s.oben) < s.groesse * 0.5).map((n) => n.x - 1),
+    );
+    const b = Math.min(flaeche.canvas.width, Math.floor(nachbar * massstab)) - x;
+    if (b < 2 || y + h > flaeche.canvas.height) continue;
+    const { papier } = kastenFarben(flaeche.getImageData(links, y, Math.max(1, x - links), h).data);
+    const punkte = flaeche.getImageData(x, y, b, h).data;
+    const luecke = Math.max(2, s.groesse * 0.18 * massstab);
+    let ende = 0;
+    for (let i = 0; i < b && i - ende <= luecke; i++)
+      for (let j = 0; j < h; j++) {
+        const p = (j * b + i) * 4;
+        const ab =
+          Math.abs(punkte[p] - papier[0]) + Math.abs(punkte[p + 1] - papier[1]) + Math.abs(punkte[p + 2] - papier[2]);
+        if (ab > 150) {
+          ende = i + 1;
+          break;
+        }
+      }
+    s.breite += ende / massstab;
+  }
 }
 
 /**
@@ -191,7 +257,28 @@ export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<
         stuecke.push(stueck);
         schriften.set(stueck, teil.fontName);
       }
-      const ohneText = seiteOhneText(stuecke);
+      const bilderDer = async (auchGanze: boolean): Promise<Bild[]> => {
+        const liste = await seite.getOperatorList();
+        const OPS = pdfjs.OPS;
+        return bildKaesten(
+          liste.fnArray,
+          liste.argsArray,
+          {
+            save: OPS.save,
+            restore: OPS.restore,
+            transform: OPS.transform,
+            formAnfang: OPS.paintFormXObjectBegin,
+            formEnde: OPS.paintFormXObjectEnd,
+            bilder: [OPS.paintImageXObject, OPS.paintInlineImageXObject],
+          },
+          { breite: blick.width, hoehe: blick.height },
+          auchGanze,
+        );
+      };
+      // Scan mit einem Stempel oder einer Faxzeile: hat zwar etwas echten Text, der Brief selbst ist aber ein Bild.
+      const ohneText =
+        seiteOhneText(stuecke) ||
+        (nurBeiwerk(stuecke) && !!scanBild(await bilderDer(true), { breite: blick.width, hoehe: blick.height }));
       const ocr = ohneText ? wahl.ocr : undefined;
       let erkannt = false;
       if (ocr) ocr.fortschritt?.(n, pdf.numPages);
@@ -220,24 +307,15 @@ export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<
               // Schrift nicht geladen: die allgemeine Angabe bleibt.
             }
           }
-          const liste = await seite.getOperatorList();
-          const OPS = pdfjs.OPS;
-          const kaesten = bildKaesten(
-            liste.fnArray,
-            liste.argsArray,
-            {
-              save: OPS.save,
-              restore: OPS.restore,
-              transform: OPS.transform,
-              formAnfang: OPS.paintFormXObjectBegin,
-              formEnde: OPS.paintFormXObjectEnd,
-              bilder: [OPS.paintImageXObject, OPS.paintInlineImageXObject],
-            },
-            { breite: blick.width, hoehe: blick.height },
-          );
           // Eine erkannte Scan-Seite ist als Ganzes ein Bild: es bleibt Hintergrund (sonst läge der Scan als
           // bewegliches Bild über dem erkannten Text), nur die Schrift darin wird übermalt.
-          bilder = erkannt ? [] : await bilderHolen(leinwand, kaesten, massstab);
+          // Ebenso ein Scan, der seine Textschicht schon mitbrachte.
+          const scan = erkannt
+            ? undefined
+            : scanBild(await bilderDer(true), { breite: blick.width, hoehe: blick.height });
+          const mitSchicht = !!scan && textAufBild(stuecke, scan);
+          bilder = erkannt || mitSchicht ? [] : await bilderHolen(leinwand, await bilderDer(false), massstab);
+          if (mitSchicht) anScanAnpassen(flaeche, stuecke, massstab);
           for (const k of bilder) bildAusBild(flaeche, k, massstab);
           textAusBild(flaeche, stuecke, massstab);
           bild = await alsJpeg(leinwand);

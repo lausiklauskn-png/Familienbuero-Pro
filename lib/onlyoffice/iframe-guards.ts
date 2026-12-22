@@ -1,5 +1,6 @@
 import { installOpenFailureGuard } from './open-failure';
 import { sperreUebersetzung } from './guards/nicht-uebersetzen';
+import { installSchmaleRahmenGuard } from './guards/schmale-rahmen';
 import { injectLocalChromeCss } from './guards/chrome';
 import { shadowSharedWorker } from './guards/shared-worker';
 import { installFetchFontsGuard } from './guards/fetch-fonts';
@@ -59,6 +60,7 @@ export function prepareEditorIframe(): boolean {
       installFontLoadAcceleration(win);
       installCommentSelectionGuard(win);
       installCanvasLossGuard(win, doc);
+      installSchmaleRahmenGuard(win);
       installSingleUnloadPrompt(win);
       installUnloadPagehide(win);
       installHintFallbackGuard(win);

@@ -1,0 +1,206 @@
+/* Einstellungen im neuen Design (Bausitzung WPP-B5): native/native-einstellungen.js.
+   Maße nach Familienakte „Feste Höhen und Maße“, alles in rem (wächst mit A··A): Abschnittszeile 36 px, Knopf 28 px, Hauptknopf 32 px,
+   Feld/Auswahl 28 px, Chip 24 px (sichtbar; bei den Radio-Chips der Texterkennung bleibt die Tippfläche 44 px über einen
+   durchsichtigen Rand, wie die Ordner-Pillen), ⓘ 28 px Tippfläche mit 18 px Zeichen. Zustände: rot „…?“ offen, grün ✓ erledigt.
+   Keine Kästen im Kasten: die Pro-Kästen verlieren Rand und Polster, ihr ⓘ steht in der Abschnittszeile.
+   Ausnahmen (begründet): das Lesen der Lizenzzeile der Texterkennung bleibt sichtbar (Lizenzangabe, kein Erklärtext). */
+
+.dlg.wpp-einst { --es-rot: #b3261e; --es-gruen: #15803d; --es-linie: var(--linie, #dfe2e8); --es-leise: var(--ink2, #555b66);
+  display: flex; flex-direction: column; padding: 0; max-width: 40rem; max-height: min(90vh, 56rem); overflow: hidden; border-top-width: 3px; }
+.wpp-einst-grund { padding: .875rem; }
+
+/* Kopfzeile: ‹ Zurück (Handy) · Einstellungen · × */
+.wpp-es-kopf { flex: none; display: flex; align-items: center; gap: .375rem; padding: .375rem .5rem .375rem .75rem; border-bottom: 1px solid var(--es-linie); }
+.wpp-es-titelplatz { flex: 1 1 auto; min-width: 0; }
+.dlg.wpp-einst .wpp-es-h2 { margin: 0; font-size: 1.0625rem; line-height: 1.75rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg.wpp-einst .wpp-es-h2 svg { width: 1.125rem; height: 1.125rem; vertical-align: -.1875rem; }
+.wpp-es-rund { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; padding: 0; margin: 0;
+  border: 1px solid var(--es-linie); border-radius: 50%; background: #fff; color: var(--ink, #16181d); cursor: pointer; }
+.wpp-es-rund svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wpp-es-zurueck { display: none; }
+[dir="rtl"] .wpp-es-zurueck svg { transform: scaleX(-1); }
+
+/* Liste der Abschnitte */
+.wpp-es-liste { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 0 .25rem; }
+.wpp-es { border-bottom: 1px solid var(--es-linie); }
+.wpp-es[hidden] { display: none !important; }
+.wpp-es-zeile { display: flex; align-items: center; gap: .25rem; padding-inline: .375rem .5rem; }
+.wpp-es-tipp { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .5rem; height: 2.25rem; padding: 0 .375rem; margin: 0;
+  border: 0; border-radius: 6px; background: none; color: var(--ink, #16181d); font: inherit; text-align: start; cursor: pointer; }
+.wpp-es-tipp:hover { background: var(--grund, #f4f5f8); }
+.wpp-es-tipp:focus-visible { outline: 2px solid var(--blau, #1d4ed8); outline-offset: -2px; }
+.wpp-es-sym { flex: none; display: inline-flex; color: var(--es-leise); }
+.wpp-es-sym svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wpp-es-titel { flex: 1 1 auto; min-width: 0; font-size: .875rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpp-es-zustand { flex: 0 1 auto; min-width: 0; max-width: 48%; font-size: .75rem; font-weight: 600; color: var(--es-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpp-es-zustand[data-wpp-zustand="offen"] { color: var(--es-rot); }
+.wpp-es-zustand[data-wpp-zustand="gut"] { color: var(--es-gruen); }
+.wpp-es-pfeil { flex: none; display: inline-flex; color: var(--es-leise); transition: transform .15s; }
+.wpp-es-pfeil svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .wpp-es-pfeil { transform: scaleX(-1); }
+.wpp-es[data-offen] .wpp-es-pfeil { transform: rotate(90deg); }
+.wpp-es[data-offen] > .wpp-es-zeile { background: var(--grund, #f4f5f8); }
+@media (prefers-reduced-motion: reduce) { .wpp-es-pfeil { transition: none; } }
+.wpp-es-info { flex: none; display: inline-flex; align-items: center; }
+.wpp-es-info { width: 1.75rem; justify-content: center; }   /* Platz immer da: die Pfeile stehen untereinander */
+.dlg.wpp-einst .wpp-es-info .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; }
+.dlg.wpp-einst .wpp-es-info .pro-info svg { width: 1.125rem; height: 1.125rem; }
+
+/* Rumpf eines Abschnitts: keine Kästen im Kasten */
+.wpp-es-rumpf { padding: .375rem .875rem .75rem; display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; min-width: 0; }
+.wpp-es-rumpf[hidden] { display: none !important; }
+.wpp-es-rumpf > * { max-width: 100%; margin: 0; }
+.wpp-es-rumpf > .pro-kasten, .wpp-es-rumpf > #stUpdatesKasten, .wpp-es-rumpf > .pro-info-inhalt { align-self: stretch; }
+.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten { border: 0; border-radius: 0; padding: 0; margin: 0; background: none; }
+.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten[data-wpp-es-erster] > .pro-kasten-kopf { display: none; }
+.dlg.wpp-einst .wpp-es-rumpf > .pro-kasten + .pro-kasten { border-top: 1px solid var(--es-linie); padding-top: .5rem; margin-top: .25rem; }
+.dlg.wpp-einst .wpp-es-rumpf .pro-kasten-kopf > h3 { font-size: .8125rem; font-weight: 600; }
+.dlg.wpp-einst .wpp-es-rumpf .pro-kasten-kopf .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; }
+.dlg.wpp-einst .wpp-es-rumpf .pro-kasten-rumpf > * + * { margin-top: .375rem; }
+.dlg.wpp-einst .pro-info-inhalt { margin: 0 0 .25rem; padding: .25rem .625rem; font-size: .8125rem; }
+.dlg.wpp-einst .wpp-es-rumpf p, .dlg.wpp-einst .wpp-es-rumpf .hinweis { font-size: .8125rem; line-height: 1.35; }
+.wpp-es-leise { color: var(--es-leise); }
+.dlg.wpp-einst .wpp-es-rumpf > .zeile { margin: 0; justify-content: flex-start; gap: .375rem; }
+/* Kurze Erklärzeile des Chefcode-Bausteins: das ⓘ in der Zeile erklärt dasselbe */
+.dlg.wpp-einst .pro-ue-kurz { display: none; }
+/* Auswahl-Hinweis der Spracherkennung und Lizenzzeile klein */
+.dlg.wpp-einst .wpp-sr-hin, .dlg.wpp-einst .wpp-ocr-lizenz { font-size: .75rem; color: var(--es-leise); line-height: 1.35; }
+
+/* Felder und Auswahl: 28 px */
+.dlg.wpp-einst label { margin: .375rem 0 .125rem; font-size: .8125rem; }
+.dlg.wpp-einst .wpp-es-rumpf > label:first-of-type { margin-top: 0; }
+.dlg.wpp-einst input[type=text], .dlg.wpp-einst input[type=password], .dlg.wpp-einst input[type=search], .dlg.wpp-einst input[type=number], .dlg.wpp-einst select {
+  height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
+.dlg.wpp-einst .wpp-es-rumpf > input, .dlg.wpp-einst .wpp-es-rumpf > select { align-self: stretch; }
+.dlg.wpp-einst input[type=checkbox] { width: 1rem; height: 1rem; margin: 0 .25rem 0 0; vertical-align: -.1875rem; }
+
+/* Knöpfe: 28 px, Hauptknopf 32 px; so breit wie ihr Inhalt. Passt der Text nicht in die Zeile (breite Schrift), wird der Knopf zweizeilig */
+.dlg.wpp-einst .knopf, .dlg.wpp-einst .pro-knopf, .dlg.wpp-einst .wpp-es-rumpf button:where(:not(.pro-info):not(.wpp-es-tipp)) {
+  height: auto; min-height: 1.75rem; padding: .25rem .625rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
+  line-height: 1.2; white-space: normal; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
+.dlg.wpp-einst .knopf svg, .dlg.wpp-einst .pro-knopf svg { width: 1rem; height: 1rem; flex: none; }
+.dlg.wpp-einst .knopf.rot, .dlg.wpp-einst .pro-knopf[data-pro-haupt], .dlg.wpp-einst .wpp-es-rumpf button[data-pro-haupt] { min-height: 2rem; }
+.dlg.wpp-einst .pro-knoepfe { margin: 0; gap: .375rem; }
+:is(.dlg.wpp-einst, .wpp-ub) :is(.zeile, .pro-knoepfe, .wpp-es-fuss) { align-items: center; }   /* nebeneinander nicht auf die Höhe des Nachbarn ziehen */
+.dlg.wpp-einst .native-verbund-eintrag { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; min-width: 0; }   /* breite Schrift: das ⓘ rückt in die nächste Zeile statt aus dem Bild */
+.dlg.wpp-einst .native-verbund-eintrag > .pro-info { flex: none; }
+.dlg.wpp-einst .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; }
+
+/* Meine Angaben (native-angaben.js, B4): Personen als schlanke Zeilen (Name · Rolle · ›), Felder und Knöpfe 28 px wie überall */
+.dlg.wpp-einst #wppAngaben .wpp-ang-liste { margin: 0 0 .375rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-zeile { width: 100%; height: 1.75rem; min-height: 0; padding: 0 .25rem; border: 0; border-bottom: 1px solid var(--es-linie); border-radius: 0;
+  background: none; font-size: .875rem; font-weight: 400; justify-content: flex-start; gap: .5rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-zeile span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-form { gap: .25rem; margin: .375rem 0 .5rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-z { margin: 0; font-size: .8125rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-z input, .dlg.wpp-einst #wppAngaben .wpp-ang-z select { height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie);
+  border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-kn { gap: .375rem; }
+.dlg.wpp-einst #wppAngaben .wpp-ang-leise { margin: 0 0 .375rem; font-size: .75rem; }
+.dlg.wpp-einst #wppAngaben [data-ang-meld] { margin-top: .375rem; }   /* nicht am Knopf „+ Person hinzufügen“ kleben (HS-WPP) */
+.dlg.wpp-einst #wppAngaben .wpp-ang-hinweis:empty { display: none; }
+
+/* Auswahl als Chips 24 px, mindestens (Abnahme HS-WPP) (Spracherkennung: Knöpfe mit role=radio; Texterkennung: Radio-Felder, Tippfläche 44 px) */
+.dlg.wpp-einst .wpp-sr-wahl { display: flex; flex-wrap: wrap; gap: .375rem; }
+.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio] { height: 1.5rem; min-height: 0; white-space: nowrap; padding: 0 .625rem; border-radius: 999px; font-size: .75rem; }
+.dlg.wpp-einst .wpp-sr-wahl .pro-knopf[role=radio][aria-checked="true"], .dlg.wpp-einst #wppSprache .wpp-sr-wahl [aria-checked="true"] { border-color: var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); outline: 0; box-shadow: none; }
+.dlg.wpp-einst .wpp-ocr-wahl { display: flex; flex-wrap: wrap; column-gap: .375rem; row-gap: 0; }
+.dlg.wpp-einst .wpp-ocr-wahl label { position: relative; display: inline-flex; align-items: center; gap: .25rem; height: 2.75rem; margin: 0; padding: 0 .625rem;
+  border: .625rem solid transparent; border-inline-width: 0; background: #fff; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--es-linie);
+  border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+.dlg.wpp-einst .wpp-ocr-wahl label em { font-style: normal; font-weight: 400; color: var(--es-leise); }
+/* Das Radio-Feld liegt unsichtbar über dem ganzen Chip: ein Tipp trifft es direkt (auch Tastatur und Vorlesen wie bisher) */
+.dlg.wpp-einst .wpp-ocr-wahl input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.dlg.wpp-einst .wpp-ocr-wahl label:has(input:checked) { box-shadow: inset 0 0 0 1px var(--rot, #E0231B); background-color: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); }
+.dlg.wpp-einst .wpp-ocr-wahl label:has(input:focus-visible) { outline: 2px solid var(--blau, #1d4ed8); outline-offset: -.5rem; }
+
+/* Zeilen der Spracherkennung flacher */
+.dlg.wpp-einst .wpp-sr-zeile { padding: .25rem 0; gap: .5rem; min-height: 0; }
+.dlg.wpp-einst .wpp-sr-name { font-size: .875rem; }
+.dlg.wpp-einst .wpp-sr-name small { font-size: .75rem; }
+
+/* Tresor & Ablage: eine Zeile „Tresor ✓ · Ordner › Workflow PDF Pro“ + „Ändern“; nicht eingerichtet nur „Wo arbeitest du?“ (rot, 32 px) */
+.wpp-es-rumpf > .wpp-es-ablage { align-self: stretch; display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.wpp-es-ablage-text { flex: 1 1 auto; min-width: 0; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink, #16181d); }
+.wpp-es-ablage-text:empty { display: none; }
+.wpp-es-ablage-text[data-wpp-zustand="gut"] { color: var(--es-gruen); font-weight: 600; }
+.wpp-es-ablage > #stNativeVault { flex: none; }
+.dlg.wpp-einst .wpp-es-ablage > [data-wpp-es-haupt] { min-height: 2rem; background: var(--rot, #E0231B); border-color: var(--rot, #E0231B); color: #fff; }
+
+/* Fuß: Version · Abbrechen · Speichern (fest unten) */
+.wpp-es-fuss { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; padding: .5rem .75rem; border-top: 1px solid var(--es-linie); background: var(--flaeche, #fff); }
+.dlg.wpp-einst .wpp-es-fuss > .zeile[hidden] { display: none; }
+.dlg.wpp-einst .wpp-es-frage { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .8125rem; }
+.dlg.wpp-einst .wpp-es-frage > span { flex: 1 1 11rem; }
+@media (max-width: 600px) {
+  .dlg.wpp-einst .wpp-es-frage > span { flex: 1 1 100%; }
+  .dlg.wpp-einst .wpp-es-frage > .knopf { flex: 1 1 0; }
+  html.wpp-neu.wpp-einst-offen .toast { bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px)); }   /* Hinweis über dem Fuß: „Speichern“ bleibt antippbar */
+}
+.dlg.wpp-einst .wpp-es-fuss > .einst-version { order: -1; flex: 1 1 auto; margin: 0; font-size: .75rem; color: var(--es-leise); }
+.dlg.wpp-einst .wpp-es-fuss > .zeile { margin: 0 0 0 auto; gap: .375rem; flex-wrap: nowrap; }
+.dlg.wpp-einst .wpp-es-fuss > .update-fahne { order: -1; }
+.wpp-es-alt { display: none !important; }
+
+/* Handy: Vollbild-Blatt mit Kopfzeile, ‹ Zurück schließt erst den offenen Abschnitt, dann das Blatt */
+@media (max-width: 600px) {
+  .wpp-einst-grund { padding: 0; align-items: stretch; }
+  .dlg.wpp-einst { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .wpp-es-zurueck { display: inline-flex; }
+  .wpp-es-kopf { padding-inline: .5rem; }
+  .wpp-es-rumpf { padding-inline: .75rem; }
+}
+
+/* ---------- Unterblätter (aus den Einstellungen: Tresor & Ablage, Pro-Apps, Wo liegt was?, Bibliothek sichern, Sprache der App …) ----------
+   Dieselben Regeln wie die Einstellungen: Kopfzeile ‹ · Titel · ×, Knöpfe 28 px, Hauptknopf 32 px, Felder 28 px, Chips 24 px,
+   keine Kästen im Kasten, lange Erklärsätze hinter ⓘ; am Handy Vollbild-Blatt. */
+.wpp-ub { --es-rot: #b3261e; --es-gruen: #15803d; --es-linie: var(--linie, #dfe2e8); --es-leise: var(--ink2, #555b66); }
+dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem; }
+.dlg.wpp-ub { padding: 0 .875rem .875rem; }
+.wpp-ub-kopf { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .375rem; margin: 0 -.875rem .5rem; padding: .375rem .5rem .375rem .875rem;
+  border-bottom: 1px solid var(--es-linie); background: var(--flaeche, #fff); }
+.wpp-ub-titel { flex: 1 1 auto; min-width: 0; }
+.wpp-ub-kopf h2, dialog.native-vault-dialog.wpp-ub .wpp-ub-kopf h2 { margin: 0; font-size: 1.0625rem; line-height: 1.75rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpp-ub-kopf h2 svg { width: 1.125rem; height: 1.125rem; vertical-align: -.1875rem; }
+.wpp-ub-zurueck { display: none; }
+[dir="rtl"] .wpp-ub-zurueck svg { transform: scaleX(-1); }
+.wpp-ub .wpp-ub-kopf .pro-info { width: 1.75rem; height: 1.75rem; padding: .3125rem; margin: 0; }
+.wpp-ub .wpp-ub-kopf button { margin: 0; }
+.wpp-ub p, .wpp-ub .hinweis { font-size: .8125rem; line-height: 1.35; }
+.wpp-ub h3, .wpp-ub h4, .wpp-ub .pro-kasten-kopf > h3 { margin: .5rem 0 .25rem; font-size: .875rem; font-weight: 600; }
+/* keine Kästen im Kasten: Teile nur durch eine Linie getrennt */
+.wpp-ub .pro-kasten { border: 0; border-radius: 0; padding: .5rem 0 0; margin: .25rem 0 0; background: none; border-top: 1px solid var(--es-linie); }
+/* Felder 28 px */
+.wpp-ub input[type=text], .wpp-ub input[type=password], .wpp-ub input[type=search], .wpp-ub input[type=number], .wpp-ub select {
+  height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
+.wpp-ub label { margin: .375rem 0 .125rem; font-size: .8125rem; }
+.wpp-ub input[type=file] { font-size: .8125rem; max-width: 100%; }
+/* Knöpfe 28 px, Hauptknopf 32 px, so breit wie ihr Inhalt */
+.wpp-ub :is(.knopf, .pro-knopf), .wpp-ub button:where(:not(.pro-info):not(.wpp-es-rund):not(.wahl)) {
+  height: auto; min-height: 1.75rem; padding: .25rem .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .8125rem; font-weight: 600;
+  line-height: 1.2; white-space: normal; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: .375rem; box-sizing: border-box; max-width: 100%; }
+.wpp-ub :is(.knopf, .pro-knopf) svg { width: 1rem; height: 1rem; flex: none; }
+.wpp-ub .knopf.rot, .wpp-ub .pro-knopf[data-pro-haupt] { min-height: 2rem; }
+.wpp-ub .pro-knoepfe, .wpp-ub .zeile { display: flex; flex-wrap: wrap; gap: .375rem; margin: .375rem 0 0; }
+/* Sprache der App: Sprachen als Chips 24 px */
+.wpp-ub .sprach-liste { display: flex !important; flex-wrap: wrap; gap: .375rem; margin: .375rem 0; }
+.wpp-ub .sprach-liste .wahl { width: auto; display: inline-flex; align-items: center; height: 1.5rem; min-height: 0; padding: 0 .625rem; margin: 0; border: 1px solid var(--es-linie); border-radius: 999px; background: #fff; font-size: .75rem; box-sizing: border-box; }
+.wpp-ub .sprach-liste .wahl b { font-weight: 600; font-size: .75rem; }
+.wpp-ub .sprach-liste .wahl.on { border-color: var(--rot, #E0231B); background: var(--rot-h, #fdecea); color: var(--rot-d, #b71a13); box-shadow: none; outline: 0; }
+/* Der Kern-Dialog „Bibliothek sichern“: „Schließen“ unten entfällt (× oben); „Sprache der App“: „Fertig“ ebenso */
+.dlg.wpp-ub[data-wpp-ub="sicherung"] > .zeile:last-child:has(> [data-x]:only-child), .dlg.wpp-ub[data-wpp-ub="sprache"] > .zeile:has(> [data-x]:only-child) { display: none; }
+@media (max-width: 600px) {
+  .wpp-ub-grund { padding: 0; align-items: stretch; }
+  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
+    padding-top: env(safe-area-inset-top, 0px); }
+  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .wpp-ub-zurueck { display: inline-flex; }
+}
+.wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }   /* aus den Einstellungen: ‹ auch am breiten Schirm, denn × schließt alles */
+/* Dateiwahl: Knopf „Datei wählen …“ + Name, das Feld des Browsers verborgen; „Schließen“ in Tresor & Ablage entfällt (× oben) */
+.wpp-ub .wpp-ub-datei-feld { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wpp-ub-datei { display: flex; align-items: center; gap: .5rem; min-width: 0; margin: .125rem 0; }
+.wpp-ub-datei-name { flex: 1 1 auto; min-width: 0; font-size: .8125rem; color: var(--es-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }
+

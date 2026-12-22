@@ -76,11 +76,12 @@ function bildXml(
   breite: number,
   hoehe: number,
   hinten: boolean,
+  lauf = '',
 ): string {
   const cx = Math.round(breite * EMU);
   const cy = Math.round(hoehe * EMU);
   return (
-    `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${hinten ? 1 : 100 + nr}" behindDoc="${hinten ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1">` +
+    `<w:r>${lauf ? `<w:rPr>${lauf}</w:rPr>` : ''}<w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${hinten ? 1 : 100 + nr}" behindDoc="${hinten ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1">` +
     `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${Math.round(x * EMU)}</wp:posOffset></wp:positionH>` +
     `<wp:positionV relativeFrom="page"><wp:posOffset>${Math.round(oben * EMU)}</wp:posOffset></wp:positionV>` +
     `<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
@@ -106,14 +107,38 @@ export function bildDateien(seiten: Seite[]): Map<string, Uint8Array> {
   return dateien;
 }
 
-/** Seitenbild und Bilder einer Seite als Zeichnungen. */
-function zeichnungen(seite: Seite, nummer: number): string {
-  let xml = seite.bild ? bildXml(nummer * 100 + 1, `Seite${nummer + 1}`, 0, 0, seite.breite, seite.hoehe, true) : '';
+/**
+ * Seitenbild und Bilder einer Seite als Zeichnungen. Sie hängen am ersten Textrahmen; `eigenschaften` = dessen Schrift,
+ * sonst schriebe, wer am Anfang dieser Zeile tippt, in der Grundschrift des Dokuments weiter.
+ */
+function zeichnungen(seite: Seite, nummer: number, eigenschaften: string): string {
+  let xml = seite.bild
+    ? bildXml(nummer * 100 + 1, `Seite${nummer + 1}`, 0, 0, seite.breite, seite.hoehe, true, eigenschaften)
+    : '';
   seite.bilder?.forEach((b, i) => {
     if (b.daten)
-      xml += bildXml(nummer * 100 + 2 + i, `Bild${nummer + 1}x${i + 1}`, b.x, b.oben, b.breite, b.hoehe, false);
+      xml += bildXml(
+        nummer * 100 + 2 + i,
+        `Bild${nummer + 1}x${i + 1}`,
+        b.x,
+        b.oben,
+        b.breite,
+        b.hoehe,
+        false,
+        eigenschaften,
+      );
   });
   return xml;
+}
+
+/**
+ * Breite eines Textrahmens: mindestens 15 % Luft (die Ersatzschrift läuft selten genau so breit wie das Original), sonst
+ * bis zur nächsten Spalte oder zum Seitenrand. So bricht eine Zeile nicht gleich in die nächste um, wenn eine Korrektur
+ * sie länger macht.
+ */
+export function rahmenBreite(teil: Teil, naechster: Teil | undefined, seitenbreite: number): number {
+  const platz = (naechster ? naechster.x - 4 : seitenbreite - 12) - teil.x;
+  return Math.min(seitenbreite - teil.x, Math.max(teil.breite * 1.15 + 10, platz));
 }
 
 const WINZIG =
@@ -125,16 +150,17 @@ function koerperSeitengetreu(seiten: Seite[]): string {
     if (nummer > 0) teile.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     // Das Seitenbild hängt am ersten Textrahmen der Seite: ein eigener Absatz dafür am
     // Seitenanfang wird von einem Rahmen dicht darunter verdrängt, und das Bild fehlt.
-    let bild = zeichnungen(seite, nummer);
+    const erste = seite.zeilen[0];
+    let bild = zeichnungen(seite, nummer, erste ? lauf(erste.schrift, erste.groesse) : '');
     if (bild && seite.zeilen.length === 0) teile.push(`<w:p>${WINZIG}${bild}</w:p>`);
     for (const z of seite.zeilen) {
       // Spalten und Tabellenzellen einer Zeile werden eigene Rahmen.
-      for (const teil of z.teile ?? [z]) {
-        // Etwas Luft in der Breite: die Ersatzschrift läuft selten genau so breit wie das Original.
-        const breite = twips(Math.min(seite.breite - teil.x, teil.breite * 1.15 + 10));
+      const zeilenTeile: Teil[] = z.teile ?? [z];
+      for (const [i, teil] of zeilenTeile.entries()) {
+        const breite = twips(rahmenBreite(teil, zeilenTeile[i + 1], seite.breite));
         const rahmen = `<w:framePr w:w="${breite}" w:hRule="auto" w:hAnchor="page" w:vAnchor="page" w:x="${twips(teil.x)}" w:y="${twips(z.oben)}" w:wrap="around"/>`;
         teile.push(
-          `<w:p><w:pPr>${rahmen}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${bild}${teilLaeufe(teil, z.schrift, z.groesse)}</w:p>`,
+          `<w:p><w:pPr>${rahmen}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr>${lauf(z.schrift, z.groesse)}</w:rPr></w:pPr>${bild}${teilLaeufe(teil, z.schrift, z.groesse)}</w:p>`,
         );
         bild = '';
       }

@@ -45,9 +45,17 @@ describe('Bausteine aus Workflow PDF Pro', () => {
 
   it('jeder gemerkte Schlüssel bekommt das Präfix des Familienbüros', () => {
     const namen = SKRIPTE.flatMap((n: string) =>
-      [...lies(`${ZIEL}/${n}`).matchAll(/(?:KEY|SCHLUESSEL|MERK) = '([^']+)'/g)].map((m) => m[1]),
+      [...lies(`${ZIEL}/${n}`).matchAll(/(?:KEY|SCHLUESSEL|MERK|SCHRIFT) = '([^']+)'/g)].map((m) => m[1]),
     );
-    expect(namen).toEqual(expect.arrayContaining(['wpp_ocr_v1', 'wpp_werkzeugleiste_v1', 'wpp_zusammen_v1']));
+    expect(namen).toEqual(
+      expect.arrayContaining([
+        'wpp_ocr_v1',
+        'wpp_werkzeugleiste_v1',
+        'wpp_zusammen_v1',
+        'pro_schrift_v1',
+        'wpp_einst_offen_v1',
+      ]),
+    );
     const praefixe = [...lies('familienbuero/wfpdf/fb-wfpdf-bruecke.js').matchAll(/KEY_ALT\d? = '([^']+)'/g)].map(
       (m) => m[1],
     );
@@ -65,5 +73,6 @@ describe('Bausteine aus Workflow PDF Pro', () => {
     expect(bau).toContain('node bin/wpp-nachziehen.mjs --pruefen');
     expect(bau).toContain('cp -r "familienbuero/wpp" "$DIST_DIR/workflow-pdf/native"');
     expect(bau).toContain('fb-wpp-anschluss.js');
+    expect(bau).toContain('fb-wpp-einstellungen.js');
   });
 });

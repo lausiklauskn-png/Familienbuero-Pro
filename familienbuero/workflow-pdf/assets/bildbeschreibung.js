@@ -69,9 +69,8 @@
     const d = A.S.docs.find(x => x.id === id); if (!d) return;
     const t = String(text || '').slice(0, EIGEN_MAX);
     if (eigen(d) === t.trim() && d.bild) return;
-    d.bild = Object.assign({}, d.bild || {}, { eigen: t, eigenZeit: new Date().toISOString() });
-    d.updatedAt = new Date().toISOString();
-    await A.DB.put('docs', d);
+    const zeit = new Date().toISOString();
+    await WFP.dokSetzen(A.S, A.DB, id, x => { x.bild = Object.assign({}, x.bild || {}, { eigen: t, eigenZeit: zeit }); x.updatedAt = zeit; });
     // Karten und Editor zeigen den neuen Stand; die laufende Eingabe bleibt stehen
     document.querySelectorAll(`.bild-feld[data-bild-id="${id}"]`).forEach(f => feldFuellen(f, d, true));
     if (A.S.suche && A.neu) A.neu();
@@ -294,9 +293,12 @@
       if (B.hg) B.hg.stand(T('Foto ' + i + ' von ' + offen.length), i - 1, offen.length);
       const t = await beschreiben(d);
       if (B._lauf !== lauf) return;
-      d.bild = Object.assign({}, d.bild || {}, { modell: t, modellZeit: new Date().toISOString(), sig: sig(d) });
-      await A.DB.put('docs', d); B.fertig++;
-      document.querySelectorAll(`.bild-feld[data-bild-id="${d.id}"]`).forEach(f => feldFuellen(f, d, true));
+      // Nur die Worte des Modells setzen: das Beschreiben dauert Sekunden, inzwischen kann am Dokument gearbeitet worden sein
+      const neu = { modell: t, modellZeit: new Date().toISOString(), sig: sig(d) };
+      const jetzt = await WFP.dokSetzen(A.S, A.DB, d.id, x => { x.bild = Object.assign({}, x.bild || {}, neu); });
+      if (!jetzt) continue;   // inzwischen gelöscht
+      B.fertig++;
+      document.querySelectorAll(`.bild-feld[data-bild-id="${d.id}"]`).forEach(f => feldFuellen(f, jetzt, true));
       await new Promise(r => setTimeout(r, 30));
     }
   }

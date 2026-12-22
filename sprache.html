@@ -8,7 +8,7 @@
     <link rel="manifest" href="./manifest.json" />
     <title>Familienbüro Pro – Einstellungen</title>
     <!-- Familienbüro Pro: Einstellungen der Spracheingabe (Nachtsitzung 01.12.2026). Erreicht über das Zahnrad der
-         Startseite. Inhalt baut lib/sprache/einstellungen-seite.ts; die Karte „Arbeitsplatz und Backup“ (Ein Arbeitsplatz,
+         Startseite. Inhalt baut lib/sprache/einstellungen-seite.ts; die Zeile „Arbeitsplatz und Backup“ (Ein Arbeitsplatz,
          03.12.2026) lib/arbeitsplatz/seite.ts. -->
     <style>
       :root {
@@ -71,16 +71,104 @@
         padding: 14px 16px;
         box-shadow: 0 6px 24px rgba(11, 49, 84, 0.08);
       }
-      #arbeitsplatz {
-        margin-bottom: 16px;
+      /* Eine Liste mit Zustand (lib/einstellungen-liste.ts): Zeile 36 px, ein Abschnitt offen, keine Kästen im Kasten. */
+      .liste {
+        padding: 4px 0;
+        overflow: hidden;
       }
-      .karte h2 {
+      .es {
+        border-bottom: 1px solid var(--rand);
+      }
+      #seite .es:last-child {
+        border-bottom: 0;
+      }
+      .es-zeile {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        padding-right: 8px;
+      }
+      .es[data-offen] > .es-zeile {
+        background: #eaf1f9;
+      }
+      .es-tipp {
+        flex: 1 1 auto;
+        min-width: 0;
         display: flex;
         align-items: center;
         gap: 8px;
-        margin: 0 0 10px;
-        font-size: 17px;
+        height: 36px;
+        padding: 0 4px 0 16px;
+        border: 0;
+        background: none;
         color: var(--navy);
+        text-align: left;
+        cursor: pointer;
+      }
+      .es-tipp:focus-visible {
+        outline: 2px solid var(--akzent);
+        outline-offset: -2px;
+      }
+      .es-titel {
+        flex: 1 0 auto;
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .es-zustand {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .es-zustand[data-zustand='offen'] {
+        color: #b3261e;
+      }
+      .es-zustand[data-zustand='gut'] {
+        color: #0f6a3a;
+      }
+      .es-pfeil {
+        flex: none;
+        width: 16px;
+        font-size: 18px;
+        line-height: 1;
+        text-align: center;
+        color: var(--muted);
+      }
+      .es[data-offen] .es-pfeil {
+        transform: rotate(90deg);
+      }
+      .es-info {
+        flex: none;
+        display: inline-flex;
+        justify-content: center;
+        width: 28px;
+      }
+      @media (max-width: 420px) {
+        .es-tipp {
+          gap: 6px;
+          padding-left: 12px;
+        }
+        .es-titel {
+          font-size: 14px;
+        }
+        .es-zustand {
+          font-size: 12px;
+        }
+      }
+      .es-rumpf {
+        padding: 10px 16px 14px;
+      }
+      .es-rumpf[hidden] {
+        display: none;
+      }
+      .es-rumpf > .zeile:first-child {
+        border-top: 0;
+        padding-top: 0;
       }
       .info-knopf {
         display: inline-flex;
@@ -147,17 +235,18 @@
       }
       .knopf {
         white-space: nowrap;
-        min-height: 34px;
-        padding: 0 14px;
+        min-height: 32px;
+        padding: 0 12px;
         border: 0;
         border-radius: 999px;
         background: linear-gradient(180deg, #2f7fd0, #1a5aa8);
         color: #fff;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         cursor: pointer;
       }
       .knopf.hell {
+        min-height: 28px;
         background: #e6eef8;
         color: #0b3154;
       }
@@ -166,8 +255,8 @@
         cursor: default;
       }
       .rund {
-        width: 34px;
-        height: 34px;
+        width: 28px;
+        height: 28px;
         border: 0;
         border-radius: 50%;
         background: #f6e3e1;
@@ -182,8 +271,8 @@
       }
       .chip {
         white-space: nowrap;
-        min-height: 32px;
-        padding: 0 14px;
+        min-height: 28px;
+        padding: 0 12px;
         border: 1px solid #b8c8da;
         border-radius: 999px;
         background: #fff;
@@ -212,7 +301,7 @@
         font-weight: 600;
       }
       select {
-        min-height: 34px;
+        min-height: 28px;
         max-width: 100%;
         border: 1px solid #b8c8da;
         border-radius: 8px;
@@ -292,8 +381,10 @@
       <b id="titel">Einstellungen</b>
     </div>
     <main>
-      <section class="karte" id="arbeitsplatz" hidden></section>
-      <div id="seite"></div>
+      <div class="karte liste">
+        <div id="arbeitsplatz" hidden></div>
+        <div id="seite"></div>
+      </div>
     </main>
     <div class="meldung" id="meldung" role="status" hidden></div>
     <script type="module" src="./lib/sprache/einstellungen-seite.ts"></script>

@@ -2344,6 +2344,24 @@
       };
     });
   }
+  /* Was die Erkennung an einem Dokument gefunden hat, in einen anderen Stand DESSELBEN Dokuments eintragen (1.2.6): die Erkennung dauert,
+     inzwischen kann es geschlossen, neu geöffnet oder geändert worden sein. vorher = { fields, pages } beim Start, d = das bearbeitete Objekt.
+     Übernommen werden neue Vorschläge, neu gelesene Inhalte leerer Felder und Seitentext; alte, weiter ungeprüfte Vorschläge fallen weg.
+     Alles andere bleibt, wie es im anderen Stand steht. */
+  const vermerkeEintragen = (x, liste) => { for (const v of (liste || []).slice()) WFP.Reinigung.vermerken(x, [v], v.weg, v.zeit); };
+  function erkanntesEintragen(vorher, d) {
+    const alt = new Map(vorher.fields.map(f => [f.id, f])), stand = new Map(d.fields.map(f => [f.id, f])), zeit = d.updatedAt;
+    const leer = f => f.value == null || f.value === '' || f.value === false;
+    return x => {
+      x.fields = x.fields.filter(f => f.geprueft || !alt.has(f.id) || stand.has(f.id));
+      for (const f of x.fields) { const n = stand.get(f.id), a = alt.get(f.id); if (n && a && leer(f) && leer(a) && !leer(n)) { f.value = n.value; if (n.decken) f.decken = n.decken; if (n.mehrzeilig) f.mehrzeilig = true; } }
+      const da = new Set(x.fields.map(f => f.id));
+      for (const f of d.fields) if (!alt.has(f.id) && !da.has(f.id)) x.fields.push(Object.assign({}, f));
+      (x.pages || []).forEach((p, i) => { const t = (d.pages[i] || {}).text; if (t && t !== (vorher.pages[i] || {}).text) p.text = t; });
+      vermerkeEintragen(x, d.kiEntfernt);
+      if ((x.updatedAt || '') < zeit) x.updatedAt = zeit;
+    };
+  }
   async function erkenneViele(ids, mitKi) {
     const fb = fortschritt(mitKi ? 'KI erkennt Felder …' : 'Felder werden erkannt …');
     let gesamt = 0; const fehler = [];
@@ -2352,9 +2370,10 @@
       const offen = S.doc && S.doc.id === ids[k];
       try {
         const d = offen ? S.doc : await DB.get('docs', ids[k]); const b = offen ? S.bytes : await DB.getFile(ids[k]);
+        const vorher = structuredClone({ fields: d.fields, pages: d.pages });
         const r = await erkenneDok(d, b, mitKi && rein.st.ok, (a, t, b) => fb.setze((k + a) / ids.length, (ids.length > 1 ? `Dokument ${k + 1}/${ids.length} · ` : '') + t, b == null ? undefined : (k + b) / ids.length), rein);
         gesamt += r.neu; if (r.fehler) fehler.push(d.name + ': ' + r.fehler);
-        if (!offen) await DB.put('docs', d);
+        if (S.doc !== d) await WFP.dokSetzen(S, DB, ids[k], erkanntesEintragen(vorher, d));   // nicht (mehr) im Editor
       } catch (e) { fehler.push(String(e.message || e)); }
     }
     /* Erst zeichnen (Vorschlags-Band), DANN den Balken schließen, dann speichern: sonst stand nach dem Balken einen Augenblick
@@ -2686,7 +2705,7 @@
   function abkoemmling(x, o) { let n = 0; while (x && x.quelle && n++ < 10) { if (x.quelle === o.id) return true; x = S.ordner.find(y => y.id === x.quelle); } return false; }
   async function ergebnisOrdner(d, schluessel, zusatz) {
     let q = stammOrdner(S.ordner.find(x => x.id === d.folderId));
-    if (!q) { q = { id: uid(), name: d.name, bereich: 'uebersetzung', createdAt: jetzt() }; d.folderId = q.id; await DB.put('docs', d); await DB.put('folders', q); S.ordner.push(q); }
+    if (!q) { q = { id: uid(), name: d.name, bereich: 'uebersetzung', createdAt: jetzt() }; d.folderId = q.id; await WFP.dokSetzen(S, DB, d.id, x => { x.folderId = q.id; }); await DB.put('folders', q); S.ordner.push(q); }
     q.ziele = q.ziele || {};
     let o = S.ordner.find(x => x.id === q.ziele[schluessel]);
     if (!o) {
@@ -3203,7 +3222,7 @@
           speichere: st => DB.put('files', { id: jid, job: st }),
           melde: (i, n, info) => { stand = (k + i / n) / ids.length; standText = info.text ? vor + info.text : `${vor}Seite ${i} von ${n}${info.neu ? ' · ' + (info.ms / info.neu / 1000).toFixed(1) + ' s je Seite' : ''}`; fb.setze(stand, standText); } });
         if (rein && rein.st.n > vorN) {
-          await DB.put('docs', d);
+          await WFP.dokSetzen(S, DB, d.id, x => vermerkeEintragen(x, d.kiEntfernt));
           zeile.hinweise.push((rein.st.n - vorN) + ' Stück(e) versteckter Text wurden nicht mitgeschickt — sie stehen im Prüfbericht des Dokuments.');
         }
         zeile.ocr = r.ocrSeiten;

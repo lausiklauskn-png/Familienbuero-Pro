@@ -320,13 +320,14 @@ export function weitenSetzen(zeilen: Zeile[]): void {
 /**
  * Wo auf der Seite Bilder liegen: die Zeichenbefehle der Seite durchgehen und für jedes Bild
  * den Kasten aus der gerade geltenden Umformung berechnen. Nur gerade liegende Bilder von
- * brauchbarer Größe; ein Bild über (fast) die ganze Seite bleibt Hintergrund.
+ * brauchbarer Größe; ein Bild über (fast) die ganze Seite bleibt Hintergrund (`auchGanze` nimmt es mit, für `scanBild`).
  */
 export function bildKaesten(
   befehle: number[],
   angaben: unknown[],
   ops: { save: number; restore: number; transform: number; formAnfang: number; formEnde: number; bilder: number[] },
   seite: { breite: number; hoehe: number },
+  auchGanze = false,
 ): Bild[] {
   type M = [number, number, number, number, number, number];
   const mal = (m: M, n: M): M => [
@@ -356,6 +357,10 @@ export function bildKaesten(
       const x = Math.min(m[4], m[4] + m[0]);
       const unten = Math.min(m[5], m[5] + m[3]);
       const kasten = { x, oben: seite.hoehe - unten - hoehe, breite, hoehe };
+      if (auchGanze) {
+        kaesten.push(kasten);
+        return;
+      }
       if (kasten.x < -1 || kasten.oben < -1) return;
       if (kasten.x + breite > seite.breite + 1 || kasten.oben + hoehe > seite.hoehe + 1) return;
       if (breite * hoehe > 0.85 * seite.breite * seite.hoehe) return;
@@ -363,6 +368,61 @@ export function bildKaesten(
     }
   });
   return kaesten.slice(0, 24);
+}
+
+/** So viel der Seite muss ein Bild einnehmen, damit es als Scan gilt. */
+const SCAN_ANTEIL = 0.5;
+/** Bis zu so vielen Zeichen gilt echter Text auf einem Scan als Beiwerk (Eingangsstempel, Faxzeile). */
+const BEIWERK = 200;
+
+/** Das Bild, das die Seite als Scan ausweist: mindestens die halbe Seite groß. */
+export function scanBild(bilder: Bild[], seite: { breite: number; hoehe: number }): Bild | undefined {
+  const flaeche = (b: Bild): number =>
+    Math.max(0, Math.min(seite.breite, b.x + b.breite) - Math.max(0, b.x)) *
+    Math.max(0, Math.min(seite.hoehe, b.oben + b.hoehe) - Math.max(0, b.oben));
+  const groesstes = bilder.reduce<Bild | undefined>((a, b) => (!a || flaeche(b) > flaeche(a) ? b : a), undefined);
+  return groesstes && flaeche(groesstes) >= SCAN_ANTEIL * seite.breite * seite.hoehe ? groesstes : undefined;
+}
+
+/** Ein Scan, auf dem nur wenig echter Text steht: die Texterkennung soll ihn trotzdem lesen. */
+export function nurBeiwerk(stuecke: readonly Stueck[]): boolean {
+  return stuecke.reduce((n, s) => n + s.text.trim().length, 0) < BEIWERK;
+}
+
+const mitteIn = (s: Stueck, b: { x: number; oben: number; breite: number; hoehe: number }): boolean => {
+  const x = s.x + s.breite / 2;
+  const y = s.oben + s.groesse / 2;
+  return x >= b.x && x <= b.x + b.breite && y >= b.oben && y <= b.oben + b.hoehe;
+};
+
+/** Scan mit (unsichtbarer) Textschicht: fast aller Text der Seite liegt auf dem Bild. */
+export function textAufBild(stuecke: readonly Stueck[], bild: Bild): boolean {
+  let alle = 0;
+  let darauf = 0;
+  for (const s of stuecke) {
+    const n = s.text.trim().length;
+    alle += n;
+    if (mitteIn(s, bild)) darauf += n;
+  }
+  return alle > 0 && darauf >= alle * 0.8;
+}
+
+/** Erkannte Stücke ohne die, an deren Stelle schon echter Text steht (sonst stünde er doppelt da). */
+export function ohneDoppelte(neu: Stueck[], vorhanden: readonly Stueck[]): Stueck[] {
+  return neu.filter(
+    (n) => !vorhanden.some((v) => mitteIn(v, { ...n, hoehe: n.groesse }) || mitteIn(n, { ...v, hoehe: v.groesse })),
+  );
+}
+
+/** Lage der Stücke nach dem Geradeziehen der Seite um `winkel` Grad (Drehpunkt Seitenmitte). */
+export function stueckeDrehen(stuecke: Stueck[], winkel: number, seite: { breite: number; hoehe: number }): void {
+  const a = (-winkel * Math.PI) / 180;
+  for (const s of stuecke) {
+    const dx = s.x + s.breite / 2 - seite.breite / 2;
+    const dy = s.oben + s.groesse / 2 - seite.hoehe / 2;
+    s.x = seite.breite / 2 + dx * Math.cos(a) - dy * Math.sin(a) - s.breite / 2;
+    s.oben = seite.hoehe / 2 + dx * Math.sin(a) + dy * Math.cos(a) - s.groesse / 2;
+  }
 }
 
 /** Die häufigste Schriftgröße eines Dokuments, nach Zeichen gewichtet: der Fließtext. */
