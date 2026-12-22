@@ -133,6 +133,31 @@ try {
   await p.click('[data-cform="profil"] button[type="submit"]');
   await p.waitForSelector('[data-profil]');
   await p.click('[data-tafel="profil"] [data-c="tafel-zu"]');
+  // Handy quer (zwischen Statusleiste und Tasten), auch mit offener Tastatur: Eingabe und Senden bleiben im Fenster.
+  const eingabeSichtbar = () =>
+    p.evaluate(() => {
+      const f = document.querySelector('#cp').getBoundingClientRect();
+      return ['#cp-feld', '#cp-senden'].every((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return r.height > 30 && r.top >= f.top && r.bottom <= f.bottom && f.bottom <= innerHeight && f.top >= 0;
+      });
+    });
+  for (const [w, h] of [
+    [360, 668],
+    [692, 336],
+    [692, 312],
+    [692, 170],
+  ]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(300);
+    soll(await eingabeSichtbar(), `${w}×${h}: Eingabe und Senden im Fenster sichtbar`);
+  }
+  await p.setViewportSize({ width: 692, height: 336 });
+  await p.addStyleTag({
+    content: '@media(max-height:480px){.cp{height:66svh!important}.cp-wege{display:flex!important}}',
+  });
+  soll(!(await eingabeSichtbar()), 'Gegenprobe quer ohne die Regel: die Eingabe läge unter dem Rand');
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p.fill('#cp-feld', 'Worum geht es?');
   await p.click('#cp-senden');
   await p.waitForSelector('.cp-antw:not(.fehler), [data-meldung]', { timeout: 60000 });

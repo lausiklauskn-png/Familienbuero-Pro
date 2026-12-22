@@ -460,6 +460,69 @@ async function einstellungen() {
   await c.close();
 }
 
+// Android mit Drei-Tasten-Leiste (hoch unten, quer rechts, je 48 px). Nachgestellt wird Capacitors Regel (SystemBars, 8.5.3): mit
+// „viewport-fit=cover“ reicht die Seite unter die Tasten, ohne wird sie um die Leisten kleiner. Gezählt: Knöpfe, deren Mitte darunter liegt.
+async function tasten() {
+  const unterDenTasten = async (w, h, app) => {
+    const rand = w < h ? { top: 24, bottom: 48, right: 0 } : { top: 24, bottom: 0, right: 48 };
+    const { c, pg } = await seite({ w, h });
+    const cdp = await c.newCDPSession(pg);
+    if (app) {
+      await pg.addInitScript(() => (window.Capacitor = { isNativePlatform: () => true, Plugins: {} }));
+      await pg.reload();
+      await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    }
+    const randlos = await pg.evaluate(() => document.querySelector('meta[name=viewport]').content.includes('cover'));
+    if (randlos) await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { ...rand, left: 0 } });
+    else await pg.setViewportSize({ width: w - rand.right, height: h - rand.top - rand.bottom });
+    const id = await anlegen(pg, 'Erfundener Bescheid', 3);
+    await oeffnen(pg, id);
+    const drunter = new Set();
+    for (const n of ['', 'Markieren', 'Ausfüllen', 'Seiten', 'Ausgabe']) {
+      if (n)
+        await pg.evaluate(
+          (n) => [...document.querySelectorAll('.wpp-wzleiste button')].find((x) => x.textContent.includes(n)).click(),
+          n,
+        );
+      await pg.waitForTimeout(500);
+      const l = await pg.evaluate(
+        ({ unten, rechts }) =>
+          [...document.querySelectorAll('button, input, select')]
+            .filter((e) => {
+              const r = e.getBoundingClientRect(),
+                x = r.x + r.width / 2,
+                y = r.y + r.height / 2,
+                da = r.width && x > 0 && y > 0 && document.elementFromPoint(x, y);
+              return da && e.contains(da) && (y > unten || x > rechts);
+            })
+            .map((e) => (e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 24)),
+        // Ohne randlose Darstellung endet die Seite selbst vor den Tasten.
+        randlos
+          ? { unten: h - rand.bottom, rechts: w - rand.right }
+          : { unten: h - rand.top - rand.bottom, rechts: w - rand.right },
+      );
+      l.forEach((x) => drunter.add(x));
+      if (app && n === 'Markieren') await foto(pg, `tasten-${w}x${h}`);
+    }
+    await c.close();
+    return { randlos, drunter: [...drunter] };
+  };
+  for (const [w, h] of [
+    [360, 740],
+    [740, 360],
+  ]) {
+    const [app, web] = await Promise.all([unterDenTasten(w, h, true), unterDenTasten(w, h, false)]);
+    soll(
+      !app.randlos && !app.drunter.length,
+      `${w}×${h} Android-App: kein Knopf unter den Tasten ${app.drunter.join(', ')}`,
+    );
+    soll(
+      web.randlos && web.drunter.length > 0,
+      `${w}×${h} Gegenprobe randlos: ${web.drunter.length} Knöpfe lägen darunter`,
+    );
+  }
+}
+
 // Die Teile hängen nicht voneinander ab (je eigener Browser-Speicher) und laufen gleichzeitig.
 const teile = {
   a360: () => ansicht(360, 740),
@@ -470,6 +533,7 @@ const teile = {
   genau,
   ausgabe,
   einstellungen,
+  tasten,
 };
 const nur = process.env.NUR_TEIL?.split(',');
 await Promise.all(

@@ -153,6 +153,14 @@ bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen�
 aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
 einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
 
+## Handy-Ränder: Android-Tasten und quer (22.12.2026, für 0.1.17)
+
+- **Capacitor (SystemBars, 8.5.3) hält jede Seite ohne `viewport-fit=cover` selbst frei** (Statusleiste, Tasten, Aussparung, Tastatur): Startseite, Editor mit Co-Pilot und ✦,
+  Verlauf, Einstellungen. Dort keine Abstände von Hand. Der PDF-Klon trägt `cover` und lag mit Drei-Tasten-Leiste unter den Tasten (hoch 9, quer 3 Knöpfe). Die Brücke nimmt
+  die Angabe in der Android-App weg, bevor die Seite malt; im Browser bleibt sie. `env()` ist dann 0, nichts wird doppelt abgezogen.
+- **Co-Pilot am Handy quer:** das Eingabefeld lag unter dem Fensterrand. Bis 480 px Höhe nutzt das Fenster die ganze Höhe ohne Vorschlagszeile, bis 270 px (Tastatur) nur Kopf und Eingabe.
+- Proben `wpp-dokument-probe.mjs` 65 (Teil `tasten`, Regel von Capacitor nachgestellt, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Nicht am Gerät: Drei-Tasten-Leiste, Gesten, Tastatur, Klapphandy.
+
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
 Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Textschicht, ganze Seite mit Textschicht, mit Stempel):
