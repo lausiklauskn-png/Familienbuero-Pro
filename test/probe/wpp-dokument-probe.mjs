@@ -268,6 +268,17 @@ async function weitertippen(ohneSchutz, drehen = false) {
   await pg.waitForSelector('#seiten.ausfuellen .feld input');
   await pg.waitForTimeout(400);
   await pg.click('#seiten .feld input');
+  // Ein langsames Gerät, mit und ohne Schutz gleich: zwischen neuem Feld und Ende des Öffnens vergehen 300 ms. Ohne das ist die Lücke auf einem
+  // schnellen Rechner kürzer als der Abstand zweier Tasten, und die Gegenprobe zeigt nichts.
+  await pg.evaluate(() => {
+    const w = window.__wfpdf,
+      kern = w.oeffneDok;
+    w.oeffneDok = async function (...a) {
+      const r = await kern.apply(this, a);
+      await new Promise((g) => setTimeout(g, 300));
+      return r;
+    };
+  });
   // Während getippt wird, entstehen die Seiten mehrmals neu: Seiten ordnen und zurück, oder das Gerät wird gedreht bzw. der
   // Bildschirm geteilt (Befund aus der Familienakte: „Mara Te“ statt „Mara Testfeld“).
   const drehenLassen = async () => {
