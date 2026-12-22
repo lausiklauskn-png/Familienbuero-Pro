@@ -5,6 +5,7 @@
 // gespeicherten Datei, Seiten ordnen, Zusammenführen, Hybrid „Schnell → Genau“, kein Verlust beim Weitertippen und beim
 // Wechsel. Je Teil eine Gegenprobe. FOTOS=<Ordner> legt Bilder ab. Alle Dokumente sind erfunden.
 import { chromium } from '@playwright/test';
+import { ohneRandlos } from '../../handy/ohne-randlos.mjs';
 
 const URL_ = process.env.PROBE_URL || 'http://localhost:4173/workflow-pdf/index.html';
 let gruen = 0;
@@ -445,8 +446,8 @@ async function einstellungen() {
   await c.close();
 }
 
-// Android mit Drei-Tasten-Leiste (hoch unten, quer rechts, je 48 px). Nachgestellt wird Capacitors Regel (SystemBars, 8.5.3): mit
-// „viewport-fit=cover“ reicht die Seite unter die Tasten, ohne wird sie um die Leisten kleiner. Gezählt: Knöpfe, deren Mitte darunter liegt.
+// Android mit Drei-Tasten-Leiste (hoch unten, quer rechts, je 48 px). In der App hält FensterRaender den
+// Inhalt frei: die Seite ist um die Leisten kleiner und verlangt kein „viewport-fit=cover“. Gegenprobe: dieselbe Seite randlos. Gezählt: Knöpfe, deren Mitte darunter liegt.
 async function tasten() {
   const unterDenTasten = async (w, h, app) => {
     const rand = w < h ? { top: 24, bottom: 48, right: 0 } : { top: 24, bottom: 0, right: 48 };
@@ -454,6 +455,11 @@ async function tasten() {
     const cdp = await c.newCDPSession(pg);
     if (app) {
       await pg.addInitScript(() => (window.Capacitor = { isNativePlatform: () => true, Plugins: {} }));
+      // Wie im Android-Paket: derselbe Schritt, der dort über den gebauten Stand läuft.
+      await pg.route(/workflow-pdf\/index\.html/, async (r) => {
+        const a = await r.fetch();
+        await r.fulfill({ response: a, body: ohneRandlos(await a.text()) });
+      });
       await pg.reload();
       await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
     }

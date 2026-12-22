@@ -57,7 +57,10 @@ jobs:
 
       # Die Hülle sendet keine eigenen Kopfzeilen: Umwandler entpacken, Seiten der Vorlage entfernen.
       - name: Für die Hülle vorbereiten
-        run: node bin/einfacher-server.mjs dist
+        run: |
+          node bin/einfacher-server.mjs dist
+          # Familienbüro Pro: den Abstand zu den Handy-Tasten setzt FensterRaender, keine Seite zeichnet randlos.
+          node handy/ohne-randlos.mjs dist
 
       - name: Java 21 einrichten
         uses: actions/setup-java@v5
@@ -100,7 +103,7 @@ jobs:
 
       - name: APK bauen
         working-directory: handy/android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       - name: Unsignierte Release-APK bauen
         if: inputs.veroeffentlichen == 'ja' || inputs.signieren == 'ja'

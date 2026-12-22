@@ -25,26 +25,6 @@
   var KEY_NEU = 'fb_';
   var VORRAT = 'fb-wfpdf-';
 
-  // 0. Android-App: nicht randlos zeichnen. Mit „viewport-fit=cover“ reicht die Seite unter die Android-Tasten, und die unteren und
-  //    rechten Leisten lägen darunter (Drei-Tasten-Leiste, 22.12.2026). Ohne die Angabe hält Capacitor (SystemBars) die Seite frei
-  //    wie Startseite und Editor. Dieses Skript läuft vor der Angabe im Kopf: sie wird geändert, sobald sie da ist, vor dem Malen.
-  //    Bewusst nicht andersherum (überall „cover“ und eigene Abstände): der Editor läuft im Rahmen des ONLYOFFICE-Kerns, der nicht
-  //    geändert wird. So gilt für alle Seiten eine Regel, und nichts wird doppelt abgezogen (env() ist dann 0).
-  if (W.Capacitor && W.Capacitor.isNativePlatform && W.Capacitor.isNativePlatform() && W.MutationObserver) {
-    var ohneRand = function () {
-      var m = document.querySelector('meta[name="viewport"]');
-      if (!m) return false;
-      m.content = m.content.replace(/,?\s*viewport-fit=cover/, '');
-      return true;
-    };
-    if (!ohneRand()) {
-      var warte = new W.MutationObserver(function () {
-        if (ohneRand()) warte.disconnect();
-      });
-      warte.observe(document.documentElement, { childList: true, subtree: true });
-    }
-  }
-
   // 1a. Einstellungen: wfpdf_x → fb_wfpdf_x
   try {
     var SP = W.Storage && W.Storage.prototype;

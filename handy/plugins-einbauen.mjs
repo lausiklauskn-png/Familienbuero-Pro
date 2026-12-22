@@ -16,6 +16,8 @@
 //      benutzt); dazu das Tresor-Paket de.familyprojekt.tresor byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/tresor/, Pin HERKUNFT.json)
 //      für Hauptordner.suchen. Zweite benannte Abweichung an der Modellablage: sie gibt ihre alte Freigabe nur zurück, wenn
 //      Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67: sonst verlöre der Arbeitsplatz oder das Backup den Zugriff).
+//   6. Handy-Ränder (22.12.2026): FensterRaender byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/fenster/, Pin HERKUNFT.json) samt Einzeltest;
+//      eine Zeile nach super.onCreate. Capacitors eigener Abstand ist dafür aus (SystemBars.insetsHandling in capacitor.config.json).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
 // Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
@@ -138,6 +140,18 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       lies(join(HIER, 'vorlagen', 'tresor', d)),
     ]),
   );
+  const fensterOrt = (art, d) => join(projekt, 'app', 'src', art, 'java', 'de', 'familyprojekt', 'fenster', d);
+  const fenster = Object.fromEntries(
+    Object.keys(JSON.parse(lies(join(HIER, 'vorlagen', 'fenster', 'HERKUNFT.json'))).dateien).map((d) => [
+      fensterOrt(d.endsWith('Test.java') ? 'test' : 'main', d),
+      lies(join(HIER, 'vorlagen', 'fenster', d)),
+    ]),
+  );
+  // Zwei Abstände zugleich wären doppelt, keiner ließe die App unter die Tasten: beides gehört zusammen.
+  if (JSON.parse(lies(join(HIER, 'capacitor.config.json'))).plugins?.SystemBars?.insetsHandling !== 'disable')
+    throw new Error(
+      'capacitor.config.json: SystemBars.insetsHandling muss „disable“ sein, sonst setzen zwei den Abstand.',
+    );
   const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const diktat = lies(join(HIER, 'vorlagen', 'AndroidDiktatPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const main = `package ${appId};
@@ -154,6 +168,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ArbeitsplatzPlugin.class);
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
+        de.familyprojekt.fenster.FensterRaender.anInhalt(this);
     }
 }
 `;
@@ -170,6 +185,7 @@ public class MainActivity extends BridgeActivity {
       [pfadePfad]: pfade,
       ...update,
       ...tresor,
+      ...fenster,
     },
   };
 }
@@ -184,6 +200,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(p, inhalt);
   }
   console.log(
-    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Mikrofon · androidx.webkit`,
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Fensterränder · Mikrofon · androidx.webkit`,
   );
 }

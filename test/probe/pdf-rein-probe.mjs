@@ -3,17 +3,17 @@
 // Drei erfundene PDFs (ohne Link, mit internem Link, mit Formularfeld auf zwei Seiten); Seite 2 trägt ein erfundenes Wort und ein
 // Bild und wird auf jedem Weg weggelassen. Gesucht wird in den Bytes samt entpackten Strömen. Gegenprobe: ohne den Baustein
 // pro-pdf-rein.js muss dieselbe Suche das Wort finden. Dazu: ausradierte Notiz, schon betroffene Datei, gescheitertes Aufräumen.
-// „ressource“: beide Seiten teilen sich ein Verzeichnis der Bilder. Dieses Bild trennt erst Fassung 3 des Bausteins aus Workflow
-// PDF Pro; bis dahin steht der Fall in GRENZEN (gemessen, nicht abgeschaltet). Mit Fassung 3: GRENZEN leeren.
+// „ressource“: beide Seiten teilen sich ein Verzeichnis der Bilder. Ein Bild darin, das keine behaltene Seite benutzt, lässt der Baustein
+// bewusst liegen (im Zweifel nichts wegnehmen) und SAGT es: das Wort muss weg sein, und der Grund „gemeinsam“ muss am Ergebnis stehen.
+// Dazu Pflicht aus der Freigabe von Fassung 7: unveränderte Originale bleiben Byte für Byte gleich (mit Gegenprobe), unterschriebene und
+// verschlüsselte Dateien werden nie umgeschrieben, und was zurückbleibt, wird vor dem Weitergeben gefragt.
 import zlib from 'node:zlib';
 import { chromium } from '@playwright/test';
 
 const URL_ = process.env.PROBE_URL || 'http://localhost:4173/workflow-pdf/index.html';
-const GRENZEN = ['ressource'];
 const ARTEN = ['ohne', 'link', 'feld', 'ressource'];
 let gruen = 0,
-  rot = 0,
-  grenze = 0;
+  rot = 0;
 const soll = (ok, name) => {
   if (ok) gruen++;
   else rot++;
@@ -166,15 +166,20 @@ async function lauf(art, ohneBaustein = false) {
           [])[1];
       return { b64: btoa(s), blatt };
     }, id);
-  const zeig = (was, r) => {
+  const grundVon = (id) => pg.evaluate((id) => window.WPPPdfRein?.restVon(id) || '', id);
+  const zeig = (was, r, grund) => {
     const e = suchen(r.b64, bild);
     if (was.startsWith('Original'))
       return soll(e.wort && e.bild, `${vor}: Kontrolle, die Suche findet Wort und Bild im Original`);
     if (e.wort || e.bild) funde++;
-    const sauber = !e.wort && !e.bild && e.seitenObjekte === r.blatt.length && !r.blatt.includes('2');
-    if (!ohneBaustein && GRENZEN.includes(art)) {
-      grenze++;
-      console.log(`△ bekannte Grenze · ${vor} · ${was}: ${sauber ? 'sauber' : 'Seite 2 noch auslesbar'}`);
+    if (!ohneBaustein && art === 'ressource') {
+      soll(
+        !e.wort &&
+          e.seitenObjekte === r.blatt.length &&
+          !r.blatt.includes('2') &&
+          (!e.bild || grund === undefined || grund === 'gemeinsam'),
+        `${vor} · ${was}: Text weg${e.bild ? `, Bild bleibt mit Hinweis (${grund ?? 'aus dem Dokument darüber'})` : ', Bild weg'}`,
+      );
     } else if (!ohneBaustein)
       soll(
         !e.wort && !e.bild && e.seitenObjekte === r.blatt.length && !r.blatt.includes('2'),
@@ -201,16 +206,16 @@ async function lauf(art, ohneBaustein = false) {
         })
       ).map((x) => x.id);
     }, id);
-    zeig('In Teile aufteilen, Teil 1', await holen(ids[0]));
+    zeig('In Teile aufteilen, Teil 1', await holen(ids[0]), await grundVon(ids[0]));
   });
   await teil('Stapel', async () => {
     const r = await pg.evaluate(async (id) => {
       const u = await window.__zerlegen(await window.WFP.DB.getFile(id), [0], {});
       let s = '';
       for (const c of u) s += String.fromCharCode(c);
-      return { b64: btoa(s), blatt: '1' };
+      return { b64: btoa(s), blatt: '1', grund: window.WFPPdfRein?.grundVon(u) };
     }, id);
-    zeig('Stapel prüfen, Brief 1', r);
+    zeig('Stapel prüfen, Brief 1', r, r.grund || '');
   });
   await pg.evaluate((id) => void window.__wfpdf.oeffneDok(id), id);
   await pg.waitForFunction(
@@ -232,7 +237,8 @@ async function lauf(art, ohneBaustein = false) {
     });
     await pg.click('#wppSeiten [data-seiten-neu]');
     await pg.waitForFunction(() => window.__wppZusammenStand, null, { timeout: 20000 });
-    zeig('Seiten › Als neues PDF', await holen(await pg.evaluate(() => window.__wppZusammenStand.id)));
+    const nid = await pg.evaluate(() => window.__wppZusammenStand.id);
+    zeig('Seiten › Als neues PDF', await holen(nid), await grundVon(nid));
     await pg.waitForFunction(() => !document.querySelector('#wppSeiten'));
   });
   await teil('Container', async () => {
@@ -256,7 +262,8 @@ async function lauf(art, ohneBaustein = false) {
       [...document.querySelectorAll('#wppZusammen button')].find((x) => x.textContent.startsWith('Zusammenf')).click(),
     );
     await pg.waitForFunction(() => window.__wppZusammenStand, null, { timeout: 20000 });
-    zeig('Zusammenführen, Seite 2 entfernt', await holen(await pg.evaluate(() => window.__wppZusammenStand.id)));
+    const nid = await pg.evaluate(() => window.__wppZusammenStand.id);
+    zeig('Zusammenführen, Seite 2 entfernt', await holen(nid), await grundVon(nid));
     await pg.evaluate(() => window.WPPDokument.zusammenUmschalten?.(false));
   });
   await teil('Löschen', async () => {
@@ -267,7 +274,7 @@ async function lauf(art, ohneBaustein = false) {
       timeout: 20000,
     });
     await pg.waitForTimeout(500);
-    zeig('Seiten › Löschen › Fertig', await holen(id));
+    zeig('Seiten › Löschen › Fertig', await holen(id), await grundVon(id));
     const r = await pg.evaluate(async (id) => {
       const d = window.__wfpdf.S.doc,
         e = await window.WFP.Export.exportieren(d, await window.WFP.DB.getFile(id), 'fest', {});
@@ -335,15 +342,15 @@ async function weitere(ohneBaustein) {
     r.notizVorher = notiz(mit.bytes);
     r.notizNachher = notiz((await window.WFPMarkieren.entfernen(mit.bytes, d.pages, mit.id)).bytes);
     // 2 Datei, die ein früherer Stand schon mit Rest abgelegt hat: beim Lesen sauber, danach auch in der Ablage
-    window.__reinAlt = { aus: true };
+    const frueher = (d, o) =>
+      (PDFLib.PDFDocument.prototype.save.__kern || PDFLib.PDFDocument.prototype.save).call(d, o);
     const alt = await datei('Alt');
     const ab = await PDFLib.PDFDocument.load(await DB.getFile(alt));
     ab.removePage(1);
-    await DB.putFile(alt, await ab.save({ useObjectStreams: false }));
+    await DB.put('files', { id: alt, bytes: await frueher(ab, { useObjectStreams: false }) });
     const da = await DB.get('docs', alt);
     da.pages.splice(1, 1);
     await DB.put('docs', da);
-    window.__reinAlt = {};
     const roh = async () => (await DB.get('files', alt)).bytes;
     r.altVorher = await seitenObjekte(await roh());
     // Die Sicherung liest über denselben Weg: sie ist hier der ERSTE Leser der betroffenen Datei
@@ -385,10 +392,14 @@ async function weitere(ohneBaustein) {
       r.wert[modus] = b64(x.bytes || x);
     }
     // 4 Aufräumen scheitert: gespeichert wird trotzdem, mit Warnung
-    window.__reinAlt = { wirft: true };
     const w = await PDFLib.PDFDocument.load(b);
+    if (window.WFPPdfRein)
+      w.flush = async function () {
+        delete w.flush; // nur das Aufräumen scheitert, das Speichern danach nicht
+        throw new Error('gestellt');
+      };
     const neu = await w.save();
-    await new Promise((g) => setTimeout(g, 100));
+    await new Promise((g) => setTimeout(g, 1500));
     r.trotzdem = (await PDFLib.PDFDocument.load(neu)).getPageCount();
     r.warnung = /nicht weitergeben/.test(document.getElementById('toast').textContent);
     return r;
@@ -414,14 +425,203 @@ async function weitere(ohneBaustein) {
       e.altSicherung === 2,
       `Sicherung nimmt den gereinigten Stand (${e.altVorher} → ${e.altSicherung} Seitenobjekte)`,
     );
-    soll(e.originalGleich, 'unverändertes Original bleibt Byte für Byte gleich');
     soll(e.trotzdem === 3 && e.warnung, 'Aufräumen scheitert: trotzdem gespeichert, mit Warnung');
   }
   await c.close();
 }
+/** Pflicht aus der Freigabe: was nie geändert wurde, unterschrieben oder verschlüsselt ist, bleibt Byte für Byte; Reste werden gesagt. */
+async function schutz(w = 1280, h = 800) {
+  const c = await br.newContext({ viewport: { width: w, height: h }, locale: 'de-DE' });
+  const pg = await c.newPage();
+  await pg.addInitScript(() => localStorage.setItem('fb_wpp_ocr_an', '0'));
+  await pg.goto(URL_);
+  await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPPdfRein?.restVon, null, {
+    timeout: 30000,
+  });
+  const e = await pg.evaluate(async () => {
+    const L = PDFLib,
+      N = L.PDFName.of,
+      DB = window.WFP.DB;
+    const frueher = (d) => L.PDFDocument.prototype.save.__kern.call(d, { useObjectStreams: false });
+    const blatt = async (seiten, tun) => {
+      const d = await L.PDFDocument.create(),
+        f = await d.embedFont(L.StandardFonts.Helvetica);
+      for (let n = 1; n <= seiten; n++)
+        d.addPage([595, 842]).drawText(`Erfundenes Blatt ${n}`, { x: 60, y: 700, size: 12, font: f });
+      tun?.(d);
+      return d;
+    };
+    const lesen = async (id) => (await DB.get('files', id)).bytes;
+    const gleich = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const import1 = async (bytes, name) =>
+      (
+        await window.__wfpdf.importDateien([new File([bytes], name, { type: 'application/pdf' })], null, {
+          still: true,
+        })
+      )[0].id;
+    /** Liest wie die App, wartet das Zurückschreiben ab und vergleicht mit dem, was hereinkam. */
+    const bleibt = async (id, soll) => {
+      const gelesen = new Uint8Array(await DB.getFile(id));
+      await new Promise((g) => setTimeout(g, 700));
+      return gleich(gelesen, soll) && gleich(new Uint8Array(await lesen(id)), soll);
+    };
+    const r = {};
+    // A fremde Datei
+    const fremd = await frueher(
+      await blatt(2, (d) => {
+        d.setProducer('Fremdes Programm');
+        d.setCreator('Fremd');
+        d.context.register(d.context.stream('lose, aber fremd'));
+      }),
+    );
+    fremd.set([226, 227, 207, 211], 10);
+    r.fremd = await bleibt(await import1(fremd, 'Fremd.pdf'), fremd);
+    // B von einer unserer Apps geschrieben, mit losem Objekt, seit dem Einlesen nie geändert
+    const eigen = await frueher(await blatt(2, (d) => d.context.register(d.context.stream('lose, harmlos'))));
+    const eid = await import1(eigen, 'Eigen.pdf');
+    r.eigen = await bleibt(eid, eigen);
+    // Gegenproben: ohne die Angabe „unberuehrt“ würde dieselbe Datei umgeschrieben, und nach einer Änderung wird sie es
+    r.eigenOhne = (await window.WFPPdfRein.bytes(eigen, L, { seiten: 2 })).geaendert;
+    const ed = await DB.get('docs', eid);
+    ed.updatedAt = new Date(Date.parse(ed.createdAt) + 60000).toISOString();
+    await DB.put('docs', ed);
+    const andere = await import1(
+      await frueher(await blatt(2, (d) => d.context.register(d.context.stream('lose, anders')))),
+      'G.pdf',
+    );
+    const ad = await DB.get('docs', andere);
+    ad.updatedAt = new Date(Date.parse(ad.createdAt) + 60000).toISOString();
+    await DB.put('docs', ad);
+    r.geaendertUmgeschrieben = !(await bleibt(andere, new Uint8Array(await lesen(andere))));
+    // C unterschrieben und verschlüsselt, je mit einer gelöschten Seite darin (Altfall)
+    const toasts = [];
+    const dlg = window.__wfpdf.dlg,
+      toast0 = dlg.toast;
+    dlg.toast = function (t) {
+      toasts.push(String(t));
+      return toast0.apply(this, arguments);
+    };
+    const altfall = async (name, tun) => {
+      const d = await L.PDFDocument.load(await frueher(await blatt(3)));
+      d.removePage(1);
+      tun(d);
+      const bytes = await frueher(d);
+      const id = await import1(await frueher(await blatt(2)), name);
+      const x = await DB.get('docs', id);
+      x.updatedAt = new Date(Date.parse(x.createdAt) + 60000).toISOString();
+      await DB.put('docs', x);
+      await DB.put('files', { id, bytes });
+      const gelassen = await bleibt(id, bytes);
+      await DB.getFile(id);
+      await new Promise((g) => setTimeout(g, 300));
+      return { id, gelassen, grund: window.WPPPdfRein.restVon(id) };
+    };
+    r.sig = await altfall('Unterschrieben.pdf', (d) => {
+      const X = d.context;
+      d.catalog.set(N('Perms'), X.register(X.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] })));
+    });
+    r.krypt = await altfall('Verschluesselt.pdf', (d) => {
+      d.context.trailerInfo.Encrypt = d.context.register(d.context.obj({ Filter: 'Standard', V: 1, R: 2, P: -4 }));
+    });
+    r.hinweise = toasts.filter((t) => t.includes('nicht weitergeben')).length;
+    // D angehängte Änderung eines fremden Programms: die frühere Fassung der Seite steckt noch darin
+    const teile = [];
+    let text = '%PDF-1.4\n';
+    const obj = (n, inhalt) => {
+      teile[n] = text.length;
+      text += `${n} 0 obj\n${inhalt}\nendobj\n`;
+    };
+    const strom = (t) => `<< /Length ${t.length} >>\nstream\n${t}\nendstream`;
+    const verzeichnis = (von, bis, extra) => {
+      const ort = text.length;
+      text += `xref\n${von} ${bis - von + 1}\n`;
+      for (let n = von; n <= bis; n++)
+        text += n ? `${String(teile[n]).padStart(10, '0')} 00000 n \n` : '0000000000 65535 f \n';
+      text += `trailer\n<< /Size 6 /Root 1 0 R ${extra}>>\nstartxref\n${ort}\n%%EOF\n`;
+      return ort;
+    };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(
+      3,
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+    );
+    obj(4, strom('BT /F 12 Tf 20 200 Td (ZEBRAKUCHEN) Tj ET'));
+    obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+    const eins = verzeichnis(0, 5, '');
+    obj(4, strom('BT /F 12 Tf 20 200 Td (Neu) Tj ET'));
+    verzeichnis(4, 4, `/Prev ${eins} `);
+    const ang = Uint8Array.from(text, (z) => z.charCodeAt(0));
+    const aid = await import1(ang, 'Angehaengt.pdf');
+    r.ang = { gelassen: await bleibt(aid, ang), grund: window.WPPPdfRein.restVon(aid), id: aid };
+    // E Syntaxfehler im Schriftverzeichnis: Schrift, Text und Bild der behaltenen Seite überleben Löschen und Aufräumen
+    const sd = await blatt(2, (d) => {
+      const X = d.context,
+        datei = X.register(X.stream('ZEBRASCHRIFTDATEI')),
+        beschr = X.register(X.obj({ Type: 'FontDescriptor', FontName: 'Zebra', Descent: -210, FontFile2: datei })),
+        schrift = X.register(X.obj({ Type: 'Font', Subtype: 'TrueType', BaseFont: 'Zebra', FontDescriptor: beschr }));
+      const res = d.getPage(0).node.Resources();
+      (res.lookup(N('Font')) ?? res.set(N('Font'), X.obj({}))).set(N('Zebra'), schrift);
+    });
+    const kaputt = Uint8Array.from(
+      Array.from(await frueher(sd), (z) => String.fromCharCode(z))
+        .join('')
+        .replace('/Descent -210', '/Descent --21'),
+      (z) => z.charCodeAt(0),
+    );
+    const kd = await L.PDFDocument.load(kaputt);
+    kd.removePage(1);
+    const nach = new TextDecoder('latin1').decode(await kd.save({ useObjectStreams: false }));
+    r.syntax = nach.includes('--21') && nach.includes('ZEBRASCHRIFTDATEI');
+    // F vor dem Weitergeben wird gefragt; „Abbrechen“ heißt nein
+    const frage = window.WPPPdfRein.fragen([r.sig.id]);
+    await new Promise((g) => setTimeout(g, 100));
+    r.frageText = document.querySelector('.wpp-rest-frage')?.textContent || '';
+    r.frage = () => frage;
+    window.__frage = frage;
+    delete r.frage;
+    return r;
+  });
+  soll(e.fremd, 'fremde Datei bleibt Byte für Byte gleich, gelesen und in der Ablage');
+  soll(e.eigen, 'seit dem Einlesen nie geänderte eigene Datei bleibt Byte für Byte gleich');
+  soll(e.eigenOhne, 'Gegenprobe: ohne die Angabe „unberührt“ würde sie umgeschrieben');
+  soll(e.geaendertUmgeschrieben, 'Gegenprobe: eine später geänderte Datei wird aufgeräumt');
+  soll(
+    e.sig.gelassen && e.sig.grund === 'unterschrieben',
+    `unterschriebene Datei mit Rest: unverändert, vermerkt (${e.sig.grund})`,
+  );
+  soll(
+    e.krypt.gelassen && e.krypt.grund === 'verschluesselt',
+    `verschlüsselte Datei mit Rest: unverändert, vermerkt (${e.krypt.grund})`,
+  );
+  soll(e.hinweise === 2, `Hinweis je Datei genau einmal, auch bei mehrmaligem Lesen (${e.hinweise} für 2 Dateien)`);
+  soll(
+    e.ang.gelassen && e.ang.grund === 'angehaengt',
+    `angehängte frühere Fassung: unverändert, vermerkt (${e.ang.grund})`,
+  );
+  soll(e.syntax, 'Syntaxfehler im Schriftverzeichnis: die Schriftdatei bleibt beim Löschen einer Seite');
+  soll(
+    /Wirklich weitergeben\?/.test(e.frageText) && e.frageText.includes('Trotzdem weitergeben'),
+    'vor dem Weitergeben wird gefragt',
+  );
+  const lage = await pg.evaluate(() => {
+    const r = document.querySelector('.wpp-rest-frage .dlg').getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+  });
+  soll(lage, `die Frage passt ganz ins Fenster (${w}×${h})`);
+  if (process.env.FOTOS) await pg.screenshot({ path: `${process.env.FOTOS}/rest-frage-${w}x${h}.png` });
+  await pg.click('.wpp-rest-frage [data-n]');
+  soll((await pg.evaluate(() => window.__frage)) === false, '„Abbrechen“ gibt nichts weiter');
+  await c.close();
+}
 const auf = (was, p) => p.catch((e) => soll(false, `${was}: ${String(e).split('\n')[0]}`));
-await Promise.all([...ARTEN.map((a) => auf(a, lauf(a))), auf('weitere', weitere(false))]);
+await Promise.all([
+  ...ARTEN.map((a) => auf(a, lauf(a))),
+  auf('weitere', weitere(false)),
+  auf('schutz', schutz()),
+  auf('schutz Handy', schutz(360, 740)),
+]);
 await Promise.all([...ARTEN.map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);
 await br.close();
-console.log(`\n${gruen} grün, ${rot} rot, ${grenze} bekannte Grenze`);
+console.log(`\n${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);

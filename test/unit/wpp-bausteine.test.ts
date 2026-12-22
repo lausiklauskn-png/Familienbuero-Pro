@@ -77,8 +77,12 @@ describe('Bausteine aus Workflow PDF Pro', () => {
     expect(index).toMatch(
       /native\/pro-pdf-rein\.js\?v=\w+"><\/script>\n<script defer src="native\/native-pdf-rein\.js/,
     );
-    // Fassung 1 aus Workflow PDF Pro; der Anschluss umhüllt PDFDocument.save und bereinigt schon abgelegte Dateien beim Lesen.
-    expect(lies(`${ZIEL}/native-pdf-rein.js`)).toContain('speichernUmhuellen(window.PDFLib)');
+    // Der Anschluss umhüllt PDFDocument.save und bereinigt schon abgelegte Dateien beim Lesen.
+    expect(lies(`${ZIEL}/native-pdf-rein.js`)).toContain('window.WFPPdfRein.speichernUmhuellen()');
+    // Freigegeben ist Fassung 7 (HS-WPP, 22.12.2026) mit genau diesen Prüfsummen; 1 bis 6 dürfen nicht hinaus.
+    const pins = JSON.parse(lies('familienbuero/wpp.herkunft.json')).dateien;
+    expect(pins['pro-pdf-rein.js']).toBe('e0e5edb6ad901759e575774cf828536c64844cb422e80cbc98b3ae779856fb59');
+    expect(pins['native-pdf-rein.js']).toBe('d86949ffed6d78cffa5ab1edaf489940ba1ad23040101d40d1837e8a6eb4f593');
   });
 
   it('kommen in den Bau', () => {

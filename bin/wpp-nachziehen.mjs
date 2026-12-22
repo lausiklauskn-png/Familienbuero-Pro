@@ -9,6 +9,8 @@
 // Der Bau legt sie nach dist/workflow-pdf/native/ (dort sucht native-dokument.js seine Schrift). Farben und Anschluss
 // gehören dem Familienbüro: familienbuero/wfpdf/. Nur in Workflow-PDF-Pro ändern, dann hier nachziehen – NIE von Hand.
 //   node bin/wpp-nachziehen.mjs [--quelle ../lausiklauskn-png/workflow-pdf-pro]   danach: node bin/wfpdf-nachziehen.mjs
+//   … --stand <Commit> --nur pro-pdf-rein.js,native-pdf-rein.js   nur diese Dateien von einem freigegebenen Zwischenstand; der Pin
+//     nennt ihn unter „einzeln“. Der nächste volle Nachzug von main räumt das wieder ab.
 //   node bin/wpp-nachziehen.mjs --pruefen
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -99,6 +101,22 @@ function nachziehen(quelle) {
   return pins;
 }
 
+function einzelnNachziehen(quelle, stand, namen) {
+  const fremd = namen.filter((n) => !DATEIEN.includes(n));
+  if (!/^[0-9a-f]{40}$/.test(stand) || !namen.length || fremd.length)
+    throw new Error(`--stand braucht den vollen Commit, --nur bekannte Dateien (${fremd.join(', ')})`);
+  const pins = pinsLesen(WURZEL);
+  pins.einzeln = { ...pins.einzeln };
+  for (const name of namen) {
+    const bytes = execFileSync('git', ['show', `${stand}:native/${name}`], { cwd: quelle, maxBuffer: 1 << 26 });
+    writeFileSync(join(WURZEL, ZIEL, name), bytes);
+    pins.dateien[name] = sha(bytes);
+    pins.einzeln[name] = stand;
+  }
+  writeFileSync(join(WURZEL, PINS), JSON.stringify(pins, null, 2) + '\n');
+  return pins;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--pruefen')) {
     const fehler = pruefen();
@@ -109,7 +127,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log('Bausteine aus Workflow PDF Pro: stimmen mit den Pins überein.');
   } else {
     const i = process.argv.indexOf('--quelle');
-    const p = nachziehen(resolve(WURZEL, i > 0 ? process.argv[i + 1] : '../lausiklauskn-png/workflow-pdf-pro'));
+    const quelle = resolve(WURZEL, i > 0 ? process.argv[i + 1] : '../lausiklauskn-png/workflow-pdf-pro');
+    const wert = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] || '' : null);
+    if (wert('--nur') !== null) {
+      const p = einzelnNachziehen(quelle, wert('--stand') || '', wert('--nur').split(',').filter(Boolean));
+      for (const [n, c] of Object.entries(p.einzeln)) console.log(`${n} @ ${c.slice(0, 7)} · ${p.dateien[n]}`);
+      console.log('Jetzt: node bin/wfpdf-nachziehen.mjs (setzt die Adressen in index.html neu).');
+      process.exit(0);
+    }
+    const p = nachziehen(quelle);
     console.log(`Workflow PDF Pro ${p.fassung} @ ${p.commit.slice(0, 7)}: ${DATEIEN.length} Dateien → ${ZIEL}/`);
     console.log('Jetzt: node bin/wfpdf-nachziehen.mjs (setzt die Adressen in index.html neu).');
   }

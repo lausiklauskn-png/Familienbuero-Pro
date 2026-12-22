@@ -160,25 +160,27 @@ einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: 
 
 ## PDFs ohne Reste (22.12.2026, Fassung 0.1.17, Datenschutz)
 
-In 0.1.15 (Android ausgegeben, Windows von HS5 angehalten) blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei. In 0.1.16 war „Löschen“ ausgeblendet. Seit 0.1.17 schreibt der
-Baustein `pro-pdf-rein.js` (Workflow PDF Pro @ `562b166`, Fassung 2, byte-gleich unter `familienbuero/wpp/`) um `PDFDocument.save` alles ohne Reste;
-`native-pdf-rein.js` schließt ihn an und bereinigt schon abgelegte Dateien beim ersten Lesen (Original und unterschriebene PDFs bleiben gleich; scheitert
-es, wird gespeichert und gewarnt). Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte Werte eingelesener Formulare; `app.js`/`stapel.js` im Klon
-unverändert. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
+In 0.1.15 blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei, in 0.1.16 war „Löschen“ ausgeblendet. Seit 0.1.17 schreibt der Baustein `pro-pdf-rein.js`
+**Fassung 7** (Workflow PDF Pro @ `3596e9a`, von HS5 freigegeben; Fassungen 1 bis 6 nicht) um `PDFDocument.save` alles ohne Reste; `native-pdf-rein.js` schließt ihn an und
+bereinigt schon abgelegte Dateien beim ersten Lesen, nach einer Gegenprüfung. Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte
+Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
 
-- ⚠ **Fassungen 1 bis 4 sind nicht freigegeben** (Abnahme HS-WPP 22.12.: Speichern verlor Schriften bei PDFs mit Syntaxfehler, Kürzen gemeinsamer
-  Ressourcen konnte sichtbare Bilder entfernen). 0.1.17 geht erst mit der von HS5 genannten Fassung (frühestens 5) hinaus; bis dahin nichts zusammenführen.
-  Tausch: `bin/wpp-nachziehen.mjs`, dann `bin/wfpdf-nachziehen.mjs`; bei `grund` (auch `gemeinsam`, `angehaengt`) muss ein kurzer Hinweis erscheinen.
-- Die Sicherung des PDF-Teils liest über `WFP.DB.getFile` und nimmt damit den gereinigten Stand (gemessen, auch als erster Leser).
-- Probe `test/probe/pdf-rein-probe.mjs` 44, dazu 6 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
+- **Nie umgeschrieben** werden Dateien, die seit dem Einlesen nie geändert wurden (`unberuehrt`), fremde, unterschriebene und verschlüsselte.
+- **Was zurückbleiben kann, wird gesagt:** ein Bild in einem gemeinsamen Verzeichnis (`gemeinsam`), eine frühere Fassung aus einem anderen Programm (`angehaengt`) und alles,
+  was sich nicht aufräumen ließ. Hinweis einmal je Dokument, Vermerk `d.pdfRest`, Frage „Wirklich weitergeben?“ vor dem Teilen.
+- Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
+- Probe `test/probe/pdf-rein-probe.mjs` 73, darin „Original byte-gleich“ mit Gegenprobe. **Zwei bleiben rot, bis `native-dokument.js` aus WPP 1.0.32 da ist:** „Als neues PDF“ und
+  „Zusammenführen“ setzen den Vermerk `gemeinsam` noch nicht. Mit der Datei von dort 73 grün (gemessen). Am Gerät ungeprüft.
 
-## Handy-Ränder: Android-Tasten und quer (22.12.2026, für 0.1.17)
+## Handy-Ränder: Android-Tasten, Fensterleiste und quer (22.12.2026, für 0.1.17)
 
-- **Capacitor (SystemBars, 8.5.3) hält jede Seite ohne `viewport-fit=cover` selbst frei** (Statusleiste, Tasten, Aussparung, Tastatur): Startseite, Editor mit Co-Pilot und ✦,
-  Verlauf, Einstellungen. Dort keine Abstände von Hand. Der PDF-Klon trägt `cover` und lag mit Drei-Tasten-Leiste unter den Tasten (hoch 9, quer 3 Knöpfe). Die Brücke nimmt
-  die Angabe in der Android-App weg, bevor die Seite malt; im Browser bleibt sie. `env()` ist dann 0, nichts wird doppelt abgezogen.
+- **`FensterRaender.java`** (gemeinsam für alle Pro-Apps, byte-gleich aus Workflow PDF Pro @ `69f31f3`, `handy/vorlagen/fenster/`) hält den Inhalt frei von Statusleiste, Tasten,
+  Aussparung, Fensterleiste und Tastatur. `plugins-einbauen.mjs` setzt sie samt Einzeltest und einer Zeile nach `super.onCreate` ein. Capacitors eigener Abstand ist aus
+  (`SystemBars.insetsHandling: disable`), sonst bricht der Einbau ab. In den Seiten keine Abstände von Hand: `env()` ist dort 0.
+- **Keine Seite im Android-Paket verlangt `viewport-fit=cover`** (`handy/ohne-randlos.mjs` im Ablauf). Web-App und Windows behalten die Angabe, der Kern bleibt unberührt.
 - **Co-Pilot am Handy quer:** das Eingabefeld lag unter dem Fensterrand. Bis 480 px Höhe nutzt das Fenster die ganze Höhe ohne Vorschlagszeile, bis 270 px (Tastatur) nur Kopf und Eingabe.
-- Proben `wpp-dokument-probe.mjs` 65 (Teil `tasten`, Regel von Capacitor nachgestellt, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Nicht am Gerät: Drei-Tasten-Leiste, Gesten, Tastatur, Klapphandy.
+- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 63 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Workflow PDF Pro hat am Emulator gemessen, das Familienbüro
+  selbst nicht; am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 

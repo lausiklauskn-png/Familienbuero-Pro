@@ -1,0 +1,9 @@
+{
+  "hinweis": "FensterRaender byte-gleich aus Workflow-PDF-Pro (gemeinsam für alle Pro-Apps); nie von Hand ändern, nur neu kopieren und die Prüfsummen ersetzen. Eingesetzt von handy/plugins-einbauen.mjs, dazu SystemBars.insetsHandling = disable in handy/capacitor.config.json.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro android/app/src/{main,test}/java/de/familyprojekt/fenster/",
+  "commit": "69f31f32317cd6046664672cc60131d62bdf9f96",
+  "dateien": {
+    "FensterRaender.java": "64dca4481cfa50cc65c6c484a08bfc61fd1197e6ef81e9fcee22977ae511b2e7",
+    "FensterRaenderTest.java": "853bf8214e784cb55d95dfdf0bdeed8ca901df81a3fe70d499fee26e8ed9c2dc"
+  }
+}

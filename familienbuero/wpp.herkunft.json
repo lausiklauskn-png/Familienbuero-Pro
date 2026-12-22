@@ -16,11 +16,15 @@
     "pro-markieren.js": "8458fb01252015f4c293db1279f7125bd368f1eb5356c175c56000d9ad530235",
     "pro-ziehen.js": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
     "pro-zusammen.js": "82cce920bc260f0be661542092f09771c2804626a65ca84f786c5b0f6587534f",
-    "pro-pdf-rein.js": "b1038c3e159abb3f27b17c2abd2dbeae4b6523c53281c6b130ce71431731507f",
-    "native-pdf-rein.js": "0d3910e839e5ea6f291e90d4820cd6968f1cf58c5476ae570d8ce0a16ada8eab",
+    "pro-pdf-rein.js": "e0e5edb6ad901759e575774cf828536c64844cb422e80cbc98b3ae779856fb59",
+    "native-pdf-rein.js": "d86949ffed6d78cffa5ab1edaf489940ba1ad23040101d40d1837e8a6eb4f593",
     "native-dokument.js": "fa3aa0a06e51f582c5f72d982594fbd9f3feff648c278f8e565aa588f2ebb8a2",
     "native-einstellungen.js": "146dfccf640843b3c16efd38387a1ed91cd4b724041f1f65d4711f0fe4e1732a",
     "schriften/NotoSansArabic-Regular.ttf": "252629ca0e87b6233851249b8cbf7b43445211a8caf199f1b306a19202251508",
     "schriften/OFL-NotoSansArabic.txt": "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96"
+  },
+  "einzeln": {
+    "pro-pdf-rein.js": "3596e9a2dd11df4b44f3021fe9b6191a0c90f00d",
+    "native-pdf-rein.js": "3596e9a2dd11df4b44f3021fe9b6191a0c90f00d"
   }
 }
