@@ -128,6 +128,7 @@ export function baueAusfuehrer(o: AusfuehrerLage): Ausfuehrer {
         art: 'fundstelle',
         titel: s.ort,
         text: s.ausschnitt,
+        ...(s.schnitt ? { schnitt: s.schnitt } : {}),
       }));
       if (f.gesamt > f.stellen.length)
         stuecke[stuecke.length - 1].hinweis = `${f.stellen.length} von ${f.gesamt} Fundstellen gezeigt`;

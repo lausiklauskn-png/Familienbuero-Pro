@@ -5,3 +5,5 @@ export function dateiNamen(t: string, merke: Merke): string;
 export function geklebteNamen(t: string, namen: string[], merke: Merke): string;
 export function nummernFinden(t: string, merke: Merke): string;
 export function werteVerdecken(t: string, werte: Array<{ wert: string; art: string }>, merke: Merke): string;
+export function istFirma(name: string, personen?: string[]): boolean;
+export function nachSchnitt(text: string, o?: { max?: number; vorne?: boolean; hinten?: boolean }): string;

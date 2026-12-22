@@ -53,6 +53,8 @@ async function welt(
     folge?: Folge;
     urteil?: (v: Vorschlag) => VorschlagUrteil;
     lesen?: () => void;
+    /** Eine Tabelle: Zeilen aus Zellen, ab A1. */
+    tabelle?: string[][];
     maske?: MaskeTeile;
     pruefer?: (t: string) => boolean;
   } = {},
@@ -89,10 +91,11 @@ async function welt(
       istMarkiert: () => true,
       dokumentTeile: () => {
         o.lesen?.();
+        if (o.tabelle) return { programm: 'tabelle', teile: zellen(o.tabelle) };
         return { programm: 'text', teile: zeilen.map((text, i) => ({ ort: `Absatz ${i + 1}`, text })) };
       },
       markierung: () => ({ programm: 'text', teile: [{ ort: 'Markierung', text: zeilen.join('\n') }] }),
-      bereich: () => ({ teile: [] }),
+      bereich: (wo: string) => ({ teile: zellen(o.tabelle ?? []).filter((t) => t.ort === wo) }),
       vorschlagPruefen: o.urteil ?? (() => ({ ok: true })),
       anwenden: async () => 'Eingefügt.',
     },
@@ -102,6 +105,10 @@ async function welt(
   b.einst.schreiben({ euOk: true });
   return { b, g: b.gespraech(), roh };
 }
+const zellen = (t: string[][]) =>
+  t
+    .flatMap((z, r) => z.map((text, c) => ({ ort: `${String.fromCharCode(65 + c)}${r + 1}`, text })))
+    .filter((x) => x.text);
 const ohneGeheim = (text: string) => {
   expect(text.length).toBeGreaterThan(0);
   for (const g of GEHEIM) expect(text).not.toMatch(g);
@@ -166,17 +173,18 @@ describe('B · die vier weiteren Wege', () => {
     expect(w.roh[3]).toMatch(/kommt im Dokument nicht vor/);
   });
 
-  it('2b eine Fehlermeldung beim Lesen geht nur verdeckt hinaus', async () => {
+  it('2b eine Fehlermeldung beim Lesen geht nicht hinaus, auch kein Pfad daraus', async () => {
     let zahl = 0;
     const w = await welt({
       folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
       lesen: () => {
-        if (zahl++) throw new Error('Absatz „Mara Testfeld“ ist kaputt');
+        if (zahl++) throw new Error('/data/user/0/Dokumente/Testfeld_Scheidung.docx ist kaputt');
       },
     });
     await w.g.fragen('Worum geht es?');
     ohneGeheim(w.roh.join('\n'));
-    expect(w.roh[1]).toContain('Das ging nicht:');
+    expect(w.roh[1]).toContain('Das ging nicht: Die App konnte das nicht lesen.');
+    expect(w.roh[1]).not.toMatch(/Scheidung|data\/user/);
   });
 
   it('3 erst offen, dann Maske: der Klartext von vorher geht nicht noch einmal hinaus', async () => {
@@ -271,7 +279,7 @@ describe('C · Funde der dritten Abnahme in Workflow PDF Pro, hier nachgestellt'
     ohneGeheim(await lesen('Leer', 'Brief_Frau_Mara_Testfeld.docx'));
     ohneGeheim(await lesen('An Mara Testfeld, Lindenweg 12', 'KuendigungMaraTestfeld.docx'));
   });
-  it('eigene Angabe in anderer Schreibweise; so geschrieben wie eingetragen bleibt ihr fester Platzhalter', async () => {
+  it('eigene Angabe in jeder Schreibweise: verdeckt, mit eigenem Platzhalter statt dem des Namens', async () => {
     const w = await welt({
       zeilen: ['Geboren am 3. Mai 1980, Telefon 0151/23 45 678', 'Tel. 0151 2345678'],
       folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
@@ -279,7 +287,8 @@ describe('C · Funde der dritten Abnahme in Workflow PDF Pro, hier nachgestellt'
     await w.b.profil.anlegen('ich', 'Erik Beispielmann', ['03.05.1980', '0151 2345678']);
     await w.g.fragen('Worum geht es?');
     expect(w.roh[1]).not.toMatch(/Mai 1980|23 45|2345678/);
-    expect(w.roh[1]).toContain('Tel. ⟦ICH-1⟧');
+    expect(w.roh[1]).toContain('Tel. ⟦TELEFON-2⟧');
+    expect(w.roh[1]).not.toContain('⟦ICH-1⟧');
   });
   it('eigener Name in vielen Formen und Schreibweisen: kein Namensteil bleibt lesbar, der Rückweg stimmt', async () => {
     const formen: Array<(n: string) => string> = [
@@ -301,7 +310,7 @@ describe('C · Funde der dritten Abnahme in Workflow PDF Pro, hier nachgestellt'
           expect(v.leck, text).toBeNull();
           for (const teil of name.split(/[ -]/).filter((x) => x.length >= 4))
             expect(v.text.normalize('NFC'), text).not.toContain(teil);
-          expect(tor.zurueck(v.text, v.map).text).toBe(text.normalize('NFC').replace(/\u00a0/g, ' '));
+          expect(tor.zurueck(v.text, v.map).text).toBe(text.normalize('NFC'));
         }
       }
   });
@@ -368,5 +377,229 @@ describe('Zweite Sicherung', () => {
     expect(offen.verdecken(zeilen, {}).text).toContain('Testfeld');
     const v = dicht(offen, (t) => t).verdecken(zeilen, {});
     expect(v).toEqual({ text: '', map: {}, leck: 'Ein Teil des Textes' });
+  });
+});
+
+describe('D · Durchsicht vom 22.12.2026', () => {
+  const NAME = 'Mara Müller-Lüdtke',
+    WEITERE = ['0171 2345678', IBAN, '03.05.1980', 'Lindenweg 12', 'mara.ml@example.org'];
+  const torMit = async (name = NAME, weitere = WEITERE, frei: string[] = []) =>
+    echt.tor(echt.profil.maske(echt.profil.anlegen(await echt.profil.neu(), 'ich', name, weitere)), frei);
+  const hinUndZurueck = (tor: Awaited<ReturnType<typeof torMit>>, text: string) => {
+    const v = tor.verdecken(text, {});
+    expect(v.leck, text).toBeNull();
+    return { ...v, zurueck: tor.zurueck(v.text, v.map).text };
+  };
+
+  it('H1 jede weitere Angabe kommt als sie selbst zurück, nie als der Name – direkt und auf dem Kopierweg', async () => {
+    const zeilen = [
+      `Tel. 0171 2345678, Konto ${IBAN}`,
+      'geboren am 03.05.1980 oder 3. Mai 1980, wohnt Lindenweg 12, Post an mara.ml@example.org',
+      'MARA MÜLLER-LÜDTKE, Frau Müller-Lüdtke und mara müller-lüdtke, Müller-Lüdtkes Brief',
+    ];
+    const text = zeilen.join('\n'),
+      r = hinUndZurueck(await torMit(), text);
+    expect(r.text).not.toMatch(/0171|DE89|1980|Lindenweg|example|mara|müller|lüdtke/i);
+    expect(r.zurueck).toBe(text);
+    const w = await welt({ zeilen });
+    await w.b.profil.anlegen('ich', NAME, WEITERE);
+    const k = await w.b.kopie.auftrag('Bitte prüfen', true);
+    if (!k.ok) throw new Error(k.grund);
+    expect(k.text).not.toMatch(/0171|DE89|1980/);
+    expect((await w.b.kopie.zurueck(k.text)).text).toContain(text);
+    // Die Gegenprobe zeigt den Fehler: der Anschluss der Familienakte allein setzt überall den Namen ein.
+    const allein = claudeTor(
+      p,
+      echt.profil.maske(echt.profil.anlegen(await echt.profil.neu(), 'ich', NAME, WEITERE)) as never,
+      [],
+    );
+    const a = allein.verdecken('Tel. 0171 2345678', {});
+    expect(allein.zurueck(a.text, a.map).text).toBe(`Tel. ${NAME}`);
+  });
+
+  it('H1 im Vorschlag steht die Telefonnummer, nicht der Name', async () => {
+    const w = await welt({
+      zeilen: ['Tel. 0171 2345678'],
+      folge: [
+        ruft('dokument_lesen', {}),
+        (roh) =>
+          ruft('text_vorschlagen', {
+            stelle: 'ans_ende',
+            text: `Rufen Sie an: ${/Tel\. (⟦[A-Z]+-\d+⟧)/.exec(roh)![1]}`,
+          }),
+        sagt('Gut.'),
+      ],
+    });
+    await w.b.profil.anlegen('ich', NAME, WEITERE);
+    const r = await w.g.fragen('Schreib einen Schluss');
+    expect(r.karten[0].zeilen[1][1]).toBe('Rufen Sie an: 0171 2345678');
+  });
+
+  it('H2 Doppelname: der Vorname bleibt nie stehen, auch nicht allein', async () => {
+    const tor = await torMit();
+    for (const text of [
+      `${NAME} kommt`,
+      `Heute kommt ${NAME}.`,
+      'Mara kommt',
+      'Frau Lüdtke kommt',
+      'Müller-Lüdtke, Mara',
+    ]) {
+      const r = hinUndZurueck(tor, text);
+      expect(r.text, text).not.toMatch(/Mara|Müller|Lüdtke/);
+      expect(r.zurueck).toBe(text);
+    }
+    expect(tor.verdecken(`${NAME} kommt`, {}).text).toBe('⟦ICH-1⟧ kommt');
+    // Ein Nachname, der auch ein Wort ist, nimmt das kleingeschriebene Wort nicht mit.
+    const klein = await torMit('Mara Klein', []);
+    expect(hinUndZurueck(klein, 'Ein kleines Haus, Frau Klein').text).toContain('Ein kleines Haus');
+  });
+
+  it('Freigegebenes bleibt lesbar und unverändert, der Rest verdeckt', async () => {
+    const r = hinUndZurueck(await torMit(NAME, WEITERE, [NAME]), `Frau Müller-Lüdtke, Tel. 0171 2345678`);
+    expect(r.text).toMatch(/^Frau Müller-Lüdtke, Tel\. ⟦TELEFON-1⟧$/);
+  });
+
+  it('M1 nach dem Umschalten auf „offen“ werden Platzhalter von vorher zurückgeführt, fremde bleiben fremd', async () => {
+    const w = await welt({
+      zeilen: [...BRIEF, 'Vorlage ⟦NAME-1⟧'],
+      folge: [
+        sagt('Es geht um ⟦NAME-1⟧.'),
+        ruft('dokument_lesen', {}),
+        ruft('text_vorschlagen', { stelle: 'ans_ende', text: 'Gruß an ⟦NAME-1⟧ aus ‹NAME-1›' }),
+        sagt('Für ⟦NAME-1⟧.'),
+      ],
+    });
+    await w.g.fragen('Was will Frau Testfeld?');
+    const name = w.g.hinter('⟦NAME-1⟧');
+    expect(name).toMatch(/Testfeld/);
+    w.b.modus.schreiben('offen');
+    const r = await w.g.fragen('Schreib einen Gruß');
+    expect(r.karten[0].zeilen[1][1]).toBe(`Gruß an ${name} aus ⟦NAME-1⟧`);
+    expect(r.antwort).toBe(`Für ${name}.`);
+    expect(w.roh[2]).toContain('Vorlage ‹NAME-1›');
+  });
+
+  it('M2 nennt erst die neue Frage den Namen, geht der alte Verlauf nicht mit', async () => {
+    const w = await welt({ zeilen: ['Leer'] });
+    await w.g.fragen('Was weißt du über Kira Sandmoor');
+    const r = await w.g.fragen('Gemeint ist Frau Kira Sandmoor.');
+    expect(w.roh[1]).not.toMatch(/Kira|Sandmoor/);
+    expect(r.hinweise[0]).toContain('Die Maske verdeckt jetzt mehr');
+  });
+
+  it('M3 Tabelle ohne Profil: Kopfzeile oder Beschriftung links verdeckt die Werte, Beträge bleiben', async () => {
+    const kopfzeile = [
+      ['Name', 'Vorname', 'Geburtsdatum', 'Beitrag'],
+      ['Testfeld', 'Mara', '03.05.1980', '612,40 €'],
+      ['Sandmoor', 'Ole', '7.11.79', '20,00 €'],
+    ];
+    const links = [
+      ['Name', 'Mara Testfeld'],
+      ['Telefon', '0171/23 45 678'],
+      ['Miete', '850,00 €'],
+    ];
+    for (const tabelle of [kopfzeile, links]) {
+      const w = await welt({
+        tabelle,
+        folge: [ruft('dokument_lesen', {}), ruft('bereich_lesen', { bereich: 'B2' }), sagt('Gut.')],
+      });
+      await w.g.fragen('Was steht bei Testfeld?');
+      expect(w.roh).toHaveLength(3);
+      expect(w.roh.join('\n')).not.toMatch(/Testfeld|Mara|Sandmoor|\bOle\b|1980|7\.11|23 45/);
+      expect(w.roh[1]).toMatch(/612,40 €|850,00 €/);
+      expect(w.roh[1]).toMatch(/Beitrag|Miete/);
+    }
+    // Gegenprobe: ohne die Beschriftung verrät nichts, dass „Testfeld“ ein Name ist (benannte Grenze).
+    const ohne = await welt({ tabelle: [['Testfeld', '612,40 €']], folge: [ruft('dokument_lesen', {}), sagt('Gut.')] });
+    await ohne.g.fragen('Worum geht es?');
+    expect(ohne.roh[1]).toContain('Testfeld');
+  });
+
+  it('M4 besondere Striche, Leerzeichen und Zeilentrenner: verdeckt, und zurück kommt die Schreibweise des Dokuments', async () => {
+    const tor = echt.tor(echt.profil.maske(null), []),
+      eigen = await torMit(NAME, []);
+    for (const s of ['\u2010', '\u2011', '\u2013', '\u2212']) {
+      const wo = s.codePointAt(0)!.toString(16);
+      const text = `Konto ${IBAN.replace(/ /g, s)}, Telefon 0171${s}2345678, geb. 03.05.1980 – offen 10${s}12 Uhr.`;
+      const r = hinUndZurueck(tor, text);
+      expect(r.text, wo).not.toMatch(/3704|2345678|1980/);
+      expect(r.text, wo).toContain(`– offen 10${s}12 Uhr.`);
+      expect(r.zurueck, wo).toBe(text);
+      const d = `Mara Müller${s}Lüdtke kommt.`;
+      expect(eigen.verdecken(d, {}).text, wo).toBe('⟦ICH-1⟧ kommt.');
+      expect(hinUndZurueck(eigen, d).zurueck, wo).toBe(d);
+    }
+    for (const leer of ['\u00a0', '\u3000']) {
+      const text = `Konto ${IBAN.replace(/ /g, leer)} gilt.`,
+        r = hinUndZurueck(tor, text);
+      expect(r.text).toBe('Konto ⟦IBAN-1⟧ gilt.');
+      expect(r.zurueck).toBe(text);
+    }
+    const nfd = hinUndZurueck(eigen, `${NAME} und Frau Jörgensen`.normalize('NFD'));
+    expect(nfd.text).toMatch(/^⟦ICH-1⟧ und Frau ⟦NAME-1⟧$/);
+    for (const trenner of ['\u2028', '\u2029'])
+      expect(tor.verdecken(['Guten Tag', 'An Mara Testfeld, Lindenweg 12'].join(trenner), {}).text).not.toMatch(
+        /Mara|Lindenweg/,
+      );
+  });
+
+  it('M4 der Rückweg ergibt Byte für Byte den Ausgangstext, auch wenn dieselbe Angabe verschieden geschrieben dasteht', async () => {
+    const tor = await torMit(NAME, WEITERE);
+    const text = [
+      `${NAME}, Mara Müller\u2011Lüdtke und Mara\u00a0Müller\u2013Lüdtke`,
+      `Konto ${IBAN}, ${IBAN.replace(/ /g, '\u00a0')}, ${IBAN.replace(/ /g, '')} und ${IBAN.replace(/ /g, '\u2212')}`,
+      'Tel. 0171 2345678, 0171\u20132345678, 0171-2345678; 03.05.1980 – Frau Test\u2011Feld, Herr Test-Feld',
+      'Mo\u2013Fr 8\u201312 Uhr, 3\u00a0% Rabatt, Diagnose: I10.9, danach 5\u201310\u00a0€, ⟦NAME-1⟧',
+    ].join('\n');
+    const eins = tor.verdecken(text, {});
+    expect(eins.leck).toBeNull();
+    expect(eins.text).not.toMatch(/Mara|Müller|3704|2345678|1980|Feld/);
+    // Ohne die Ergänzung der Maske („[Kreislauf]“ nach dem Diagnose-Code) gleicht der Rückweg dem Original.
+    expect(tor.zurueck(eins.text.replace(' [Kreislauf]', ''), eins.map).text).toBe(text);
+    // Ein zweites Stück mit derselben Zuordnung: die alten Platzhalter behalten ihren Wert.
+    const zwei = tor.verdecken(`Konto ${IBAN.replace(/ /g, '\u2212')}, Mara Müller\u2010Lüdtke`, eins.map);
+    expect(tor.zurueck(zwei.text, zwei.map).text).toBe(
+      `Konto ${IBAN.replace(/ /g, '\u2212')}, Mara Müller\u2010Lüdtke`,
+    );
+    for (const [k, w] of Object.entries(eins.map)) expect(zwei.map[k]).toBe(w);
+  });
+
+  it('L1 leicht veränderte Platzhalter führt die App zurück, unbekannte nimmt sie nicht an und meldet sie', async () => {
+    const tor = echt.tor(echt.profil.maske(null), []),
+      v = tor.verdecken('Frau Testfeld', {});
+    for (const t of ['⟦name-1⟧', '⟦NAME_1⟧', '[NAME-1]', '⟦ NAME-1 ⟧', '⟦NAME\u20111⟧', '⟦NAME 1⟧'])
+      expect(tor.zurueck(`Frau ${t}`, v.map), t).toEqual({ text: 'Frau Testfeld', offen: [] });
+    for (const t of ['⟦m1⟧', '⟦name-9⟧', '⟦Vorname⟧']) {
+      expect(tor.zurueck(`Frau ${t}`, v.map).offen, t).toEqual([t]);
+      expect(tor.pruefen(`Frau ${t}`, `Frau ${t}`, v.map, v.text).join(), t).toContain(t);
+    }
+    // Gewöhnliche Klammern bleiben.
+    expect(tor.zurueck('siehe [1] und [B-7]', v.map)).toEqual({ text: 'siehe [1] und [B-7]', offen: [] });
+    const w = await welt({
+      folge: [ruft('text_vorschlagen', { stelle: 'ans_ende', text: 'Gruß ⟦m1⟧' }), sagt('Gut.')],
+    });
+    const r = await w.g.fragen('Schreib einen Gruß');
+    expect(r.karten).toEqual([]);
+    expect(w.roh[1]).toContain('Diese Platzhalter kennt die App nicht');
+  });
+
+  it('L2 Suche in einer langen Zeile und Zählen: nie ein Stück einer Nummer, die Fundstelle bleibt', async () => {
+    const fuell = 'wort '.repeat(300);
+    for (const abstand of [3, 60, 88, 100, 640, 655]) {
+      const w = await welt({
+        zeilen: [`${fuell}Konto ${IBAN} ${'x'.repeat(abstand)} Treffer ${'y'.repeat(abstand)} Konto ${IBAN} ${fuell}`],
+        folge: [
+          ruft('suchen', { suche: 'Treffer', art: 'wort' }),
+          ruft('zaehlen', { suche: 'DE', art: 'wortanfang' }),
+          sagt('Gut.'),
+        ],
+      });
+      await w.g.fragen('Wo steht das?');
+      expect(w.roh[1], String(abstand)).toContain('Treffer');
+      for (const [i, x] of w.roh.entries()) {
+        const stelle = /.{0,60}(?:DE89|3704|0532|0130).{0,40}/.exec(x)?.[0];
+        expect(stelle, `${abstand}, Anfrage ${i + 1}`).toBeUndefined();
+      }
+    }
   });
 });

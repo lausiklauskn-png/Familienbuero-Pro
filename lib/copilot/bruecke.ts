@@ -34,6 +34,7 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
+import { angabenAusTabelle } from './tabellen-angaben';
 import { glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
@@ -407,7 +408,9 @@ export function bruecke(u: Umgebung) {
   function namenImDokument(tor: Tor): string[] {
     try {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
-      const zeilen = new Set(u.dokument.dokumentTeile().teile.map((t) => t.text));
+      const { teile } = u.dokument.dokumentTeile(),
+        angaben = angabenAusTabelle(teile),
+        zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
       const rechnen = () => {
@@ -419,9 +422,10 @@ export function bruecke(u: Umgebung) {
         stueck += `${z}\n`;
       }
       rechnen();
-      return Object.entries(map)
+      const namen = Object.entries(map)
         .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
         .map(([, wert]) => wert);
+      return [...namen, ...angaben];
     } catch {
       return [];
     }
@@ -438,13 +442,13 @@ export function bruecke(u: Umgebung) {
     const protokoll: GesehenEintrag[] = [];
     /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
      *  verraten)? Dann ginge es mit jeder Frage noch einmal hinaus. */
-    const verlaufVerraet = (sicht: MaskeProfilSicht) => {
+    const verlaufVerraet = (sicht: MaskeProfilSicht, bekannt: Record<string, string>) => {
       const frei = freiLesen(),
         lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
           glaetten(x).toLocaleLowerCase('de'),
         );
       const alt = glaetten(JSON.stringify(verlauf)).toLocaleLowerCase('de');
-      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(map)];
+      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
       return geheim.some((w) => {
         const k = glaetten(w).trim().toLocaleLowerCase('de');
         if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
@@ -489,12 +493,6 @@ export function bruecke(u: Umgebung) {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile, sicht } = t;
-          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
-          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht));
-          if (neuAnfang) {
-            verlauf = [];
-            verlaufOffen = false;
-          }
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -506,7 +504,15 @@ export function bruecke(u: Umgebung) {
                 nameHinaus = v.text;
                 map = v.map;
               }
-            } else nameHinaus = name;
+            } else nameHinaus = Object.keys(map).length && tor.klartext ? tor.klartext(name) : name;
+          }
+          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
+          // Was erst diese Frage als Name verrät, zählt schon mit: sonst ginge der alte Verlauf noch einmal lesbar mit.
+          const bekannt = modus === 'maske' ? tor.verdecken(frage, map).map : map;
+          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht, bekannt));
+          if (neuAnfang) {
+            verlauf = [];
+            verlaufOffen = false;
           }
           const aus = WERKZEUG_TAFEL.filter((x) => !werkzeugAn(x.name, e.werkzeuge)).map((x) => x.name);
           const lage = [

@@ -1,0 +1,76 @@
+// Familienbüro Pro: persönliche Angaben, die nur die Beschriftung verrät (lib/copilot/tabellen-angaben.ts). Alles erfunden.
+import { describe, expect, it } from 'vitest';
+import { angabenAusTabelle } from '../../lib/copilot/tabellen-angaben';
+
+const zellen = (t: string[][]) =>
+  t
+    .flatMap((z, r) => z.map((text, c) => ({ ort: `${String.fromCharCode(65 + c)}${r + 1}`, text })))
+    .filter((x) => x.text);
+const absaetze = (t: string[]) => t.map((text, i) => ({ ort: `Absatz ${i + 1}`, text }));
+
+describe('Angaben aus Tabellen', () => {
+  it('Kopfzeile über den Spalten', () => {
+    const l = angabenAusTabelle(
+      zellen([
+        ['Mitgliederliste'],
+        ['Nachname', 'Vorname', 'geb. am', 'Tel.', 'Beitrag', 'Straße, Nr.'],
+        ['Testfeld', 'Mara', '3.5.1980', '0171 2345678', '20,00 €', 'Am Alten Markt 7'],
+        ['', '', '', '', '', ''],
+        ['Sandmoor', 'Ole', '07.11.1979', '', '20,00 €', ''],
+      ]),
+    );
+    expect(l.sort()).toEqual(
+      ['Testfeld', 'Sandmoor', 'Mara', 'Ole', '3.5.1980', '07.11.1979', '0171 2345678', 'Am Alten Markt 7'].sort(),
+    );
+  });
+  it('Beschriftung links, auch mit Lücke und Doppelpunkt; andere Zeilen bleiben lesbar', () => {
+    expect(
+      angabenAusTabelle(
+        zellen([
+          ['Name:', '', 'Mara Testfeld'],
+          ['Geburtsdatum:', '', '03.05.1980'],
+          ['Miete', '', '850,00 €'],
+          ['Vermieter', '', 'Hausverwaltung Pustelblume GmbH'],
+        ]),
+      ),
+    ).toEqual(['Mara Testfeld', '03.05.1980']);
+  });
+  it('Gegenproben: eine Warenliste, eine Haushaltsliste und Beträge sind keine Personen', () => {
+    expect(
+      angabenAusTabelle(
+        zellen([
+          ['Name', 'Menge', 'Preis'],
+          ['Apfel', '3', '1,20 €'],
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      angabenAusTabelle(
+        zellen([
+          ['Monat', 'Betrag'],
+          ['Januar', '850,00 €'],
+        ]),
+      ),
+    ).toEqual([]);
+    expect(angabenAusTabelle(absaetze(['Sehr geehrte Damen und Herren,', 'die Miete steigt.']))).toEqual([]);
+  });
+  it('Schreibprogramm: Tabellenzellen als Absätze', () => {
+    expect(
+      angabenAusTabelle(
+        absaetze([
+          'Teilnehmer:innen',
+          'Name',
+          'Vorname',
+          'Beitrag',
+          'Testfeld',
+          'Mara',
+          '20 €',
+          'Sandmoor',
+          'Ole',
+          '20 €',
+        ]),
+      ),
+    ).toEqual(['Testfeld', 'Mara', 'Sandmoor', 'Ole']);
+    expect(angabenAusTabelle(absaetze(['Name', 'Mara Testfeld', 'Wir danken Ihnen.']))).toEqual(['Mara Testfeld']);
+  });
+});

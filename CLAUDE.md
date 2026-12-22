@@ -147,7 +147,7 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
 
 ## Fassung 0.1.16 nur für Android (22.12.2026, Entscheidung HS5)
 
-Maske im Co-Piloten, Android ohne Neustart, CI-Job „PDF-Proben“. **Windows überspringt 0.1.16** (steht auf 0.1.14 und geht direkt auf 0.1.17). Grund: seit 0.1.15
+Maske im Co-Piloten, Android ohne Neustart (Testbau ohne Veröffentlichung grün, Lauf 51066419070), CI-Job „PDF-Proben“. **Windows überspringt 0.1.16** (steht auf 0.1.14 und geht direkt auf 0.1.17). Grund: seit 0.1.15
 bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen“ ist darum bis 0.1.17 ausgeblendet (`fb-wfpdf-thema.css`, letzter Block; Probe
 `wpp-dokument-probe.mjs`). Der Baustein dagegen und die verlorenen Striche beim Markieren liegen im Zweig `claude/pdf-ohne-reste` (PR #62) und warten auf die Freigabe
 aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
@@ -364,10 +364,20 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu.
   **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
   Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
-  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche (`glaetten`). Verrät der alte Verlauf etwas, das jetzt
+  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
   verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
   wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
-  Proben `copilot-dicht.test.ts` 22 (die sechs neuen Arten am Stand davor rot), `copilot-bau-probe.mjs` 23.
+  Proben `copilot-dicht.test.ts` 33, `tabellen-angaben.test.ts` 4, `copilot-bau-probe.mjs` 26.
+- **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
+  (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
+  für den Namen. Ganze Namen vor Nachnamen vor Namensteilen, sonst bleibt der Vorname stehen. Verglichen wird geglättet (Striche, Leerzeichen, Zeilentrenner), hinaus und
+  zurück geht die Schreibweise des Dokuments (`schreibweisen`); nur unsichtbare Zeichen und zerlegte Umlaute werden bereinigt. Nach „offen“ führt der Lauf Platzhalter von vorher
+  zurück; ein Name, den erst die Frage verrät, lässt den Verlauf neu beginnen. Leicht veränderte Platzhalter werden erkannt, unbekannte gemeldet. Tabellen: `tabellen-angaben.ts`
+  liest Kopfzeile und Beschriftung links. Lange Zeilen: erst verdecken, dann schneiden (`Schnitt`). Fehlertexte beim Lesen gehen nie hinaus.
+- **Assistent der Vorlage gesperrt (22.12.2026):** er sendet ohne Maske. `bin/einfacher-server.mjs` setzt in der veröffentlichten App die Marke `fb-assistent`; damit gibt es ihn in
+  keiner Sprache und nicht eingebettet. Der Bau ohne dieses Skript und die Tests der Vorlage bleiben unverändert.
+- Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
+  Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
   steht auf eigener Zeile (`teileText`), eine Fundstelle beginnt an der Zeile (`ausschnittGrenzen`). Sonst verliert die Regel für die
   Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.
