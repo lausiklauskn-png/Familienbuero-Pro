@@ -161,16 +161,18 @@ einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: 
 ## PDFs ohne Reste (22.12.2026, Fassung 0.1.17, Datenschutz)
 
 In 0.1.15 blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei, in 0.1.16 war „Löschen“ ausgeblendet. Seit 0.1.17 schreibt der Baustein `pro-pdf-rein.js`
-**Fassung 7** (Workflow PDF Pro @ `3596e9a`, von HS5 freigegeben; Fassungen 1 bis 6 nicht) um `PDFDocument.save` alles ohne Reste; `native-pdf-rein.js` schließt ihn an und
+**Fassung 7** (Workflow PDF Pro 1.0.32, von HS5 freigegeben; Fassungen 1 bis 6 nicht) um `PDFDocument.save` alles ohne Reste; `native-pdf-rein.js` schließt ihn an und
 bereinigt schon abgelegte Dateien beim ersten Lesen, nach einer Gegenprüfung. Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte
 Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
 
 - **Nie umgeschrieben** werden Dateien, die seit dem Einlesen nie geändert wurden (`unberuehrt`), fremde, unterschriebene und verschlüsselte.
 - **Was zurückbleiben kann, wird gesagt:** ein Bild in einem gemeinsamen Verzeichnis (`gemeinsam`), eine frühere Fassung aus einem anderen Programm (`angehaengt`) und alles,
   was sich nicht aufräumen ließ. Hinweis einmal je Dokument, Vermerk `d.pdfRest`, Frage „Wirklich weitergeben?“ vor dem Teilen.
+- Bausteine aus Workflow PDF Pro **1.0.32 @ `6f9e518`** (main), voller Nachzug. **Markieren:** kein Strich geht beim schnellen Weiterarbeiten, Dokumentwechsel oder Beenden verloren
+  (vorher 0 von 8 nach einem Wechsel). Noch nicht gespeicherte Striche liegen in `WPPStricheNotstand1`; die Brücke macht daraus `FamilienbueroWPPStriche1`. **Jede neue Datenbank eines
+  Bausteins gehört in `DBS`** (Probe `wpp-bausteine.test.ts`).
 - Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
-- Probe `test/probe/pdf-rein-probe.mjs` 73, darin „Original byte-gleich“ mit Gegenprobe. **Zwei bleiben rot, bis `native-dokument.js` aus WPP 1.0.32 da ist:** „Als neues PDF“ und
-  „Zusammenführen“ setzen den Vermerk `gemeinsam` noch nicht. Mit der Datei von dort 73 grün (gemessen). Am Gerät ungeprüft.
+- Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
 
 ## Windows: Startskript gegen alte Offline-Worker (22.12.2026, für 0.1.17)
 
@@ -190,7 +192,7 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   `cssTarget` in `vite.config.ts` hält die alte Schreibweise, `bin/einfacher-server.mjs` bricht sonst ab. Offen: der Co-Pilot nutzt `svh`, das WebViews vor Fassung 108 nicht kennen.
 - **Emulator:** `android.yml` mit `emulator=ja` (nie zusammen mit Signieren oder Veröffentlichen) misst `handy/raender-emulator.mjs` an Android 12 und 15: hochkant, quer, freies
   Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
-- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 63 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
+- Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 

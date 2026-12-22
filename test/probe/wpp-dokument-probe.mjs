@@ -314,6 +314,116 @@ async function verlust() {
   soll(b === '12345', '„Rückgängig“ von A lässt das inzwischen geöffnete B in Ruhe');
 }
 
+// ---------- 3b. Markieren: kein Strich geht verloren, auch nicht beim Wechseln oder Beenden (WPP 1.0.32) ----------
+async function striche() {
+  const ziehen = async (pg, anzahl) => {
+    await pg.click('#wppWzLeiste [data-gruppe="markieren"]');
+    const k = await pg.evaluate(() => {
+      const r = document.querySelector('#seiten > .seite canvas').getBoundingClientRect();
+      return { l: r.left, t: r.top, w: r.width, h: r.height };
+    });
+    for (let i = 0; i < anzahl; i++) {
+      const y = k.t + ((842 - (704 - i * 30)) / 842) * k.h;
+      await pg.mouse.move(k.l + k.w * 0.11, y);
+      await pg.mouse.down();
+      await pg.mouse.move(k.l + k.w * 0.4, y, { steps: 2 });
+      await pg.mouse.up();
+    }
+  };
+  const marken = (pg, id) =>
+    pg.evaluate(async (id) => {
+      const d = await window.pdfjsLib.getDocument({ data: (await window.WFP.DB.getFile(id)).slice(0) }).promise;
+      return (await (await d.getPage(1)).getAnnotations()).filter((a) => a.subtype === 'Highlight').length;
+    }, id);
+  /** Wartet, bis die Datei so viele Markierungen trägt; `waitForFunction` wartete hier nicht (async). */
+  const bis = async (pg, id, soll) => {
+    let n = 0;
+    for (let i = 0; i < 40 && (n = await marken(pg, id)) < soll; i++) await pg.waitForTimeout(400);
+    return n;
+  };
+  const ANZAHL = 8;
+  const lauf = async (art) => {
+    const { c, pg } = await seite({ h: 1000, speicher: { fb_wpp_ocr_an: '0' } });
+    const id = await anlegen(pg, 'Strich', 1);
+    const zwei = await anlegen(pg, 'Anderes', 1);
+    await oeffnen(pg, id);
+    // Die Textlage der Seite kommt spät, oder ihr Lesen scheitert einmal.
+    await pg.evaluate((art) => {
+      if (art === 'schnell') return;
+      const pdf = window.__wfpdf.S.pdf;
+      const g = pdf.getPage.bind(pdf);
+      let n = 0;
+      pdf.getPage = async (i) => {
+        if (art === 'fehler' && n++ < 1) throw new Error('Lesen gescheitert');
+        if (art === 'wechsel') await new Promise((r) => setTimeout(r, 2500));
+        return g(i);
+      };
+      const DB = window.WFP.DB;
+      const get = DB.get;
+      DB.get = async function (s, k) {
+        const r = await get.call(DB, s, k);
+        return s === 'texte' && r ? { ...r, seiten: [] } : r;
+      };
+    }, art);
+    await ziehen(pg, ANZAHL);
+    if (art === 'wechsel') await pg.evaluate((n) => void window.__wfpdf.oeffneDok(n), zwei);
+    const n = await bis(pg, id, ANZAHL);
+    await c.close();
+    return n;
+  };
+  const [schnell, wechselt, gescheitert] = await Promise.all(['schnell', 'wechsel', 'fehler'].map(lauf));
+  soll(schnell === ANZAHL, `schnell hintereinander markiert: ${schnell} von ${ANZAHL} Strichen in der Datei`);
+  soll(wechselt === ANZAHL, `gleich ins andere Dokument gewechselt: ${wechselt} von ${ANZAHL}`);
+  soll(gescheitert === ANZAHL, `Lesen der Seite scheitert einmal: ${gescheitert} von ${ANZAHL}`);
+
+  /** Die App wird mitten im Markieren beendet und neu gestartet. */
+  const beenden = async (ohneNotstand) => {
+    const { c, pg } = await seite({ h: 1000, speicher: { fb_wpp_ocr_an: '0' } });
+    if (ohneNotstand) {
+      await c.addInitScript(() => {
+        const auf = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (n, ...r) {
+          if (/Striche/.test(n)) throw new Error('gestellt');
+          return auf.call(this, n, ...r);
+        };
+      });
+      await pg.reload();
+      await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    }
+    const id = await anlegen(pg, 'Abbruch', 1);
+    await oeffnen(pg, id);
+    // Das Speichern der Datei bleibt hängen, die Striche sind also nur angenommen.
+    await pg.evaluate(() => {
+      const DB = window.WFP.DB;
+      window.WPPDateiMitText = DB.putFile = () => new Promise(() => {});
+    });
+    await ziehen(pg, 3);
+    await pg.waitForTimeout(1200);
+    const vorher = await marken(pg, id);
+    const namen = await c.newPage();
+    await namen.goto(new URL('../was-kann.html', URL_).href);
+    const dbs = await namen.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    await namen.close();
+    await pg.close();
+    const neu = await c.newPage();
+    await neu.goto(URL_);
+    await neu.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib);
+    const nachher = ohneNotstand ? (await neu.waitForTimeout(5000), await marken(neu, id)) : await bis(neu, id, 3);
+    await c.close();
+    return { vorher, nachher, dbs };
+  };
+  const [mit, ohne] = await Promise.all([beenden(false), beenden(true)]);
+  soll(
+    mit.vorher === 0 && mit.nachher === 3,
+    `beendet vor dem Speichern: nach dem Neustart nachgetragen (${mit.vorher} → ${mit.nachher} von 3)`,
+  );
+  soll(ohne.nachher === 0, `Gegenprobe ohne den Merker: die Striche wären weg (${ohne.nachher})`);
+  soll(
+    mit.dbs.includes('FamilienbueroWPPStriche1') && !mit.dbs.includes('WPPStricheNotstand1'),
+    `der Merker liegt in der eigenen Datenbank (${mit.dbs.filter((n) => /trich/.test(n))})`,
+  );
+}
+
 // ---------- 4. Hybrid: eine schlecht gelesene Seite liest „Genau“ nach ----------
 async function hybrid(leer) {
   const { c, pg } = await seite({ leer });
@@ -521,6 +631,7 @@ const teile = {
   farben,
   bearbeiten,
   verlust,
+  striche,
   genau,
   ausgabe,
   einstellungen,

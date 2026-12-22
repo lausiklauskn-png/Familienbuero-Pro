@@ -64,8 +64,21 @@ describe('Bausteine aus Workflow PDF Pro', () => {
         praefixe.some((p) => name.startsWith(p)),
         name,
       ).toBe(true);
-    // Eigene Datenbanken legen die Bausteine nicht an (sie müssten sonst in die Tabelle der Brücke).
-    for (const n of SKRIPTE) expect(lies(`${ZIEL}/${n}`), n).not.toContain('indexedDB');
+    // Jede Datenbank, die ein Baustein anlegt, steht in der Tabelle der Brücke; sonst teilte er sie mit Workflow PDF Pro am selben Ursprung.
+    const tabelle = lies('familienbuero/wfpdf/fb-wfpdf-bruecke.js').match(/var DBS = \{([^}]*)\}/)![1];
+    const datenbanken: string[] = [];
+    for (const n of SKRIPTE) {
+      const text = lies(`${ZIEL}/${n}`);
+      for (const m of text.matchAll(/indexedDB\s*\.\s*open\(\s*([^,)]+)/g)) {
+        const wert = /^'[^']+'$/.test(m[1])
+          ? m[1].slice(1, -1)
+          : text.match(new RegExp(`\\b${m[1].trim()} = '([^']+)'`))?.[1];
+        expect(wert, `${n}: Name der Datenbank nicht gefunden (${m[1]})`).toBeTruthy();
+        datenbanken.push(wert!);
+      }
+    }
+    expect(datenbanken).toEqual(['WPPStricheNotstand1']);
+    for (const name of datenbanken) expect(tabelle, name).toContain(name + ':');
   });
 
   it('jede Stelle, die pdf-lib lädt, trägt auch den Baustein „PDFs ohne Reste“', () => {

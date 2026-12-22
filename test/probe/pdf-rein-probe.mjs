@@ -341,6 +341,10 @@ async function weitere(ohneBaustein) {
     });
     r.notizVorher = notiz(mit.bytes);
     r.notizNachher = notiz((await window.WFPMarkieren.entfernen(mit.bytes, d.pages, mit.id)).bytes);
+    // Seit WPP 1.0.32 löscht das Radieren die Notiz selbst. Hier nur vom Blatt genommen, wie es andere Stellen tun: das räumt nur der Baustein auf.
+    const vomBlatt = await PDFLib.PDFDocument.load(mit.bytes);
+    vomBlatt.getPages().forEach((s) => s.node.delete(PDFLib.PDFName.of('Annots')));
+    r.notizLose = notiz(await vomBlatt.save({ useObjectStreams: false }));
     // 2 Datei, die ein früherer Stand schon mit Rest abgelegt hat: beim Lesen sauber, danach auch in der Ablage
     const frueher = (d, o) =>
       (PDFLib.PDFDocument.prototype.save.__kern || PDFLib.PDFDocument.prototype.save).call(d, o);
@@ -408,7 +412,7 @@ async function weitere(ohneBaustein) {
   soll(e.felder === 1 && wert('original'), `${vor}Kontrolle: der erfundene Feldwert steht im eingelesenen Formular`);
   if (ohneBaustein) {
     soll(['vorlage', 'fest', 'ausfuellbar'].some(wert), `${vor}alter Feldwert steht noch in der Ausgabe`);
-    soll(e.notizVorher && e.notizNachher, `${vor}ausradierte Notiz steht noch in der Datei`);
+    soll(e.notizVorher && e.notizLose, `${vor}vom Blatt genommene Notiz steht noch in der Datei`);
     soll(e.altSicherung === 3, `${vor}Sicherung trägt den Rest weiter`);
     soll(
       e.altVorher === 3 && e.altGelesen === 3,
@@ -416,6 +420,7 @@ async function weitere(ohneBaustein) {
     );
   } else {
     soll(e.notizVorher && !e.notizNachher, 'ausradierte Notiz ist aus der Datei weg');
+    soll(!e.notizLose, 'vom Blatt genommene Notiz ist aus der Datei weg');
     soll(
       e.altVorher === 3 && e.altGelesen === 2 && e.altAblage === 2,
       `schon betroffene Datei: beim Lesen und danach in der Ablage sauber (${e.altVorher} → ${e.altGelesen}/${e.altAblage})`,

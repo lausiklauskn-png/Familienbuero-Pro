@@ -17,7 +17,12 @@
   var DB_NEU = 'FamilienbueroWFPDF1';
   // Alt → neu. Jede Datenbank, die Workflow PDF anlegt, gehört hierher – sonst teilt der Klon sie mit der
   // Web-App Workflow PDF am selben Ursprung (test/unit/workflow-pdf.test.ts sucht neue Namen im Klon).
-  var DBS = { WorkflohPDF1: DB_NEU, WorkflohPDFStapel1: 'FamilienbueroWFPDFStapel1' };
+  // „WPPStricheNotstand1“ kommt aus den Bausteinen (native-dokument.js, WPP 1.0.32): noch nicht gespeicherte Markierungen.
+  var DBS = {
+    WorkflohPDF1: DB_NEU,
+    WorkflohPDFStapel1: 'FamilienbueroWFPDFStapel1',
+    WPPStricheNotstand1: 'FamilienbueroWPPStriche1',
+  };
   var KEY_ALT = 'wfpdf_';
   var KEY_ALT2 = 'wfp_';
   var KEY_ALT3 = 'wpp_';
