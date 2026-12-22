@@ -160,7 +160,11 @@ async function anhangProbe(opt) {
     await bis(() => erreicht);
     const bOffen = await offen(b);
     los();
-    await new Promise((x) => setTimeout(x, 2000));
+    // Fertig ist es, wenn sich A ODER B geändert hat; auf einem langsamen Rechner dauert das länger als zwei Sekunden. Der Weg des Kerns
+    // ändert bei einem Wechsel nichts: dort wird die ganze Zeit gewartet.
+    for (let i = 0; i < 40 && (await bytes(a)) === vorher.a && (await bytes(b)) === vorher.b; i++)
+      await new Promise((x) => setTimeout(x, 250));
+    await new Promise((x) => setTimeout(x, 1500));
     return { erreicht, bOffen, aGleich: (await bytes(a)) === vorher.a, bGleich: (await bytes(b)) === vorher.b };
   });
   await c.close();

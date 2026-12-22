@@ -19,7 +19,9 @@ const soll = (ok, name) => {
   else rot++;
   console.log(`${ok ? '✓' : '✗ ROT'} ${name}`);
 };
-const br = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+const br = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
+});
 const WORT = 'ZEBRAKUCHEN';
 function suchen(b64, bild, wort = WORT) {
   // pdf-lib schreibt Helvetica-Text und Feldwerte als Hex, Feldwerte auch in UTF-16
