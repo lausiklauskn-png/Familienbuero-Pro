@@ -160,6 +160,15 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
 unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 58, je mit Gegenprobe.
 
+## Veröffentlichung 0.1.15 – nur Android (22.12.2026)
+
+**Android veröffentlicht** (ausgelöst von HS5, Stand main `186e0c3` = #59, dazu #57 und #60): `android-v0.1.15` (Lauf 51041381096, APK
+254 178 462 B, SHA-256 `dbb6be63…3441`, versionCode 115, Zertifikat `f3c5b518…ff0c`; im selben Lauf auf den Update-Server gelegt und
+von außen geprüft). Web-App über Pages vom selben Stand (Lauf 51041268748). Laut Hauptsitzung anonym geladen und gegen die `.sha256`-Datei
+geprüft. **Windows 0.1.15 wird nicht veröffentlicht:** den Lauf 51041385729 hat die Hauptsitzung wegen eines Datenschutz-Funds abgebrochen
+(gelöschte PDF-Seiten bleiben in der Datei). Die Behebung kommt mit **0.1.16** – 0.1.15 nicht erneut ausgeben. Marktplatz Spezial spiegelt
+selbst: Android 0.1.15, Windows bleibt 0.1.14.
+
 ## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
 
 Klon nachgezogen auf Workflow-PDF main @ `82efe68` (PR #151, darin 1.2.3 #149): „Seite anhängen“ bleibt beim Dokument, das beim Start
