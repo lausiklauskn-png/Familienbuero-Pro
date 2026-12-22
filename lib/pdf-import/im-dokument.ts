@@ -83,20 +83,6 @@ export function hatUngelesene(docx: Uint8Array): boolean {
   }
 }
 
-/** Folien mit einem Bild als Hintergrund und ohne ein Wort: ein Scan, den niemand gelesen hat. */
-export function folienOhneText(pptx: Uint8Array): boolean {
-  try {
-    return Object.entries(zipLesen(pptx)).some(([name, inhalt]) => {
-      if (!/^ppt\/slides\/slide\d+\.xml$/.test(name)) return false;
-      const folie = lesen(inhalt);
-      const grund = folie.getElementsByTagNameNS('*', 'bg')[0];
-      return !!grund && alle(grund, A, 'blip').length > 0 && !alle(folie, A, 't').some((t) => t.textContent?.trim());
-    });
-  } catch {
-    return false;
-  }
-}
-
 export interface NachgelesenesDokument {
   /** Seiten mit Seitenbild, die noch keinen Text hatten. */
   offen: number;

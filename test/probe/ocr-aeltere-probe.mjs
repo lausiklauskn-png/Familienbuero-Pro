@@ -122,6 +122,7 @@ async function lesenLassen(p, f, frist = 200000) {
   if (p.viewportSize().width < 600) await f.tap('#fb-ocr-knopf');
   else await f.click('#fb-ocr-knopf');
   let frage = false,
+    meldung = '',
     zeile = '';
   const bis = Date.now() + frist;
   while (Date.now() < bis) {
@@ -135,12 +136,12 @@ async function lesenLassen(p, f, frist = 200000) {
     const g = p.frames().find((x) => x.name() === 'frameEditor');
     zeile ||= await g?.evaluate(() => document.getElementById('fb-ocr-zeile')?.textContent || '').catch(() => '');
     if (s?.frage) frage = true;
-    if (s?.meldung) console.log('  Meldung:', s.meldung);
-    if (s && !s.alt) return { f: await editor(p), frage, zeile };
+    if (s?.meldung) meldung = s.meldung;
+    if (s && !s.alt) return { f: await editor(p), frage, zeile, meldung };
     if (frage) break;
     await p.waitForTimeout(150);
   }
-  return { f: null, frage, zeile };
+  return { f: null, frage, zeile, meldung };
 }
 const ALLES = ['Stadtwerke', '64,00', 'Abschlag'];
 try {
@@ -236,13 +237,19 @@ try {
   }
   await drei.c.close();
 
-  // 4 Gewöhnlicher Brief
+  // 4 Gewöhnlicher Brief: neu und leer sagt nichts, aus einer Datei geöffnet ein kurzer Satz (HS-WPP: nicht still)
   const vier = await kontext();
   await vier.p.goto(`${BASIS}/editor.html?locale=de&new=docx`);
   f = await editor(vier.p);
   await tippen(f, 'Ein gewöhnlicher Brief');
   const r4 = await lesenLassen(vier.p, f, 8000);
   soll(!r4.f && !r4.frage && !r4.zeile, '4: Gegenprobe – ein gewöhnlicher Brief wird nicht angerührt');
+  soll(!r4.meldung, '4: in einem neuen Dokument auch keine Meldung');
+  const brief = await speichern(vier.p, f);
+  await vier.p.evaluate(() => localStorage.setItem('fb-ocr', 'aus'));
+  f = await oeffnen(vier.p, brief, 'Brief.docx');
+  const r5 = await lesenLassen(vier.p, f, 8000);
+  soll(!r5.f && !r5.frage && /neu importieren/.test(r5.meldung), `4: geöffneter Brief ohne Scan: „${r5.meldung}“`);
   await vier.c.close();
 } finally {
   await browser.close();

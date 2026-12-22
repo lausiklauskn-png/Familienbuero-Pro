@@ -202,13 +202,22 @@ Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan
 2. **Sonst aus dem Seitenbild im Dokument** (`im-dokument.ts`): der seitengetreue Import legt hinter jede Seite ein Bild „Seite1“, „Seite2“ …; Name und Lage überstehen das Speichern. Ergänzt werden
    nur ungelesene Seiten, alles andere bleibt, auch noch nicht gespeicherte Änderungen (`requestSaveDocument`). Kein Original nötig, keine Rückfrage. **Nur das Bild umhängen, nie seinen ganzen
    Lauf:** der Editor schreibt dort Getipptes in denselben Lauf.
-3. **Fließtext und Folien** haben kein solches Bild: das Original mit demselben Namen, nach einer Rückfrage. Fehlt es bei Folien, sagt die App, dass die PDF neu importiert werden muss.
+3. **Fließtext und Folien** haben kein solches Bild: das Original mit demselben Namen, nach einer Rückfrage. Findet sich nichts zu lesen, sagt die App das und
+   rät zum neuen Import (nur bei geöffneten Dateien, ein neues leeres Dokument bleibt still).
 
 - „Geändert“ heißt: seit dem Öffnen je geändert, auch wenn inzwischen gespeichert. Danach gilt das Dokument als ungespeichert (`fb-ocr-ungespeichert`).
 - `zip.ts` entpackt selbst, weil `deflate-raw` in WebViews vor 103 fehlt; jede Datei wird gegen ihre Prüfsumme geprüft.
-- Grenzen: ein geänderter Fließtext ohne gemerktes Original wird nicht erkannt, es passiert dann nichts. Ein Scan mit einem Stempel ab 20 Zeichen gilt im Dokument als gelesen.
-- Proben: `im-dokument.test.ts` 8, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 18 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
+- Grenze: Ein Scan mit einem Stempel ab 20 Zeichen gilt im Dokument als gelesen.
+- Proben: `im-dokument.test.ts` 7, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 20 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
   `ocr-korrektur-probe.mjs` 46. Am Gerät und an echten Scans ungeprüft.
+
+## Maske: „Beschriftung: Wert“ und fremde Sprachen (Messung 22.12.2026, für 0.1.19)
+
+- „Name: Jorin Mooskamp“ als einfache Zeile blieb bis 0.1.18 lesbar, Beschriftungen galten nur in Tabellen. `ausBeschriftung` in `tabellen-angaben.ts` liest sie jetzt auch dort, mehrere
+  hintereinander und englisch („Address: …“); der Wert endet am Satzende. Eine Tabellenzeile zählt höchstens 300 Zellen (20 000 hielten die App über eine Minute an).
+- **Offen, wartet auf FA und WPP 1.0.33:** Ohne Profil blieben in 0.1.18 lesbar: russisch 9 von 11 Angaben (Namen, Anschrift, Geburtsdatum, Pass, Telefon mit 8, ИНН), englisch 6 von 12
+  (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
+- Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 

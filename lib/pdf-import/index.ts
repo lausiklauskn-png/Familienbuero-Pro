@@ -345,13 +345,9 @@ export async function nachtraeglichLesen(
       }
     }
     if (!fund) {
-      if (/\.pptx$/i.test(offen.name) && offen.datei) {
-        const { folienOhneText } = await import('./im-dokument');
-        if (folienOhneText(new Uint8Array(await offen.datei.arrayBuffer()))) {
-          melden('Gescannte Folien lassen sich nur aus der PDF lesen – bitte die PDF neu importieren.');
-          return 'fehler';
-        }
-      }
+      // Ein neues, leeres Dokument hat keine Datei: dort ist nichts zu sagen.
+      if (!offen.datei) return 'nichts';
+      melden('Hier ist kein ungelesenes Seitenbild. Fehlt Text, bitte die PDF neu importieren.');
       return 'nichts';
     }
     if (!(await offen.fragen(fund.q.pdfName))) return 'nichts';

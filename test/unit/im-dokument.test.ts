@@ -2,9 +2,8 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { docxAus } from '../../lib/pdf-import/docx';
-import { dokumentNachlesen, folienOhneText, hatUngelesene } from '../../lib/pdf-import/im-dokument';
+import { dokumentNachlesen, hatUngelesene } from '../../lib/pdf-import/im-dokument';
 import type { Seite, Zeile } from '../../lib/pdf-import/modell';
-import { pptxAus } from '../../lib/pdf-import/pptx';
 import { entpacken, zipLesen, zipSpeichern } from '../../lib/pdf-import/zip';
 
 const zeile = (text: string, oben = 80): Zeile => ({ text, x: 60, oben, breite: 120, groesse: 14, schrift: 'sans' });
@@ -109,11 +108,6 @@ describe('Scan-Seiten im Dokument nachlesen', () => {
     }
     expect(hatUngelesene(new Uint8Array([1, 2, 3]))).toBe(false);
     expect(gelesen).not.toHaveBeenCalled();
-  });
-
-  it('erkennt gescannte Folien ohne Text', () => {
-    expect(folienOhneText(pptxAus([seite(1), seite(2, zeile('Text'))]))).toBe(true);
-    expect(folienOhneText(pptxAus([seite(1, zeile('Text'))]))).toBe(false);
   });
 });
 

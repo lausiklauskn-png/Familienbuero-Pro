@@ -860,3 +860,17 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     expect(meldungen.join('\n')).not.toMatch(/Testfeld|regular/);
   });
 });
+
+describe('„Beschriftung: Wert“ als gewöhnliche Zeile (Messung 22.12.2026)', () => {
+  it('der Name ist weder im Dokument noch in der Frage lesbar, auch nicht an anderer Stelle ohne Beschriftung', async () => {
+    const zeilen = ['Name: Jorin Mooskamp', 'Address: 12 Example Street, London', 'Gestern kam Jorin Mooskamp vorbei.'];
+    const w = await welt({ zeilen, name: 'x.docx', folge: [ruft('dokument_lesen', {}), sagt('Gut.')] });
+    expect((await w.g.fragen('Was hat Mooskamp gestern gemacht?')).ende).toBe('fertig');
+    const f = await welt({ zeilen: ['Leer'], name: 'x.docx' });
+    expect((await f.g.fragen(zeilen.join('\n'))).ende).toBe('fertig');
+    for (const roh of [w.roh, f.roh]) {
+      expect(roh.join('\n')).toContain('gestern'.slice(1));
+      expect(roh.join('\n')).not.toMatch(/Jorin|Mooskamp|Example Street/);
+    }
+  });
+});

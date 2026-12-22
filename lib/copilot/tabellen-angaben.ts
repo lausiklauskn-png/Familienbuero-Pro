@@ -109,6 +109,8 @@ function ausAbsaetzen(teile: Teil[]): string[] {
 }
 
 export const ANGABEN_MAX = 2000;
+/** So viele Zellen einer Zeile zählen: jede wird mit jeder verglichen, 20 000 in einer Zeile hielten die App über eine Minute an. */
+const ZELLEN_MAX = 300;
 /** Werte aus Tabellen, die ihre Beschriftung als persönlich ausweist. Sie gelten danach überall: auch in der Frage und einzeln gelesen. */
 export function angabenAusTabelle(teile: Teil[]): string[] {
   const zellen = teile.flatMap((t): Zelle[] => {
@@ -135,6 +137,39 @@ const TRENNER: Array<{ da: RegExp; teilen: (zeile: string, spalten: number) => s
     },
   },
 ];
+/**
+ * „Name: Mara Testfeld“ als gewöhnliche Zeile, auch mehrere hintereinander („Name: …, Telefon: …“). Eine Beschriftung reicht vom letzten
+ * Trennzeichen bis zum Doppelpunkt, ihr Wert bis zur nächsten Beschriftung. Kein Suchmuster über die ganze Zeile: die Zeit wächst nur mit ihrer Länge.
+ */
+function ausBeschriftung(zeile: string): string[] {
+  const aus: string[] = [];
+  for (const stueck of zeile.split(/[;|\t]/)) {
+    const teile = stueck.split(':');
+    for (let i = 0; i + 1 < teile.length; i++) {
+      const vorn = teile[i].slice(-80),
+        sorte = sorteVon(vorn.slice(vorn.lastIndexOf(',') + 1).replace(/^[\s"'*_•·–-]+|[\s"'*_]+$/g, ''));
+      if (!sorte) continue;
+      let wert = teile[i + 1].slice(0, 200);
+      // Dahinter folgt noch eine Beschriftung: ihr Wort gehört nicht mehr zum Wert.
+      if (i + 2 < teile.length && wert.includes(',')) wert = wert.slice(0, wert.lastIndexOf(','));
+      // Am Satzende ist Schluss („Kornmarkt 7. Frist bis …“), nicht an Abkürzungen („St. James“) oder einem Tag („Straße des 17. Juni“).
+      wert = wert.split(
+        /(?<=\d\p{L}?|\p{L}{4})\.\s+(?!(?:Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez))(?=\p{Lu})/u,
+      )[0];
+      wert = putzen(wert).replace(/^[\s"'*_]+|[\s"'*_.]+$/g, '');
+      if (passt(sorte, wert)) aus.push(wert);
+      else if (sorte === 'name') {
+        // „Name: Mara Testfeld wohnt in …“: die großgeschriebenen Wörter am Anfang.
+        const name = /^\p{Lu}[\p{L}'’-]{1,30}(?: \p{Lu}[\p{L}'’-]{1,30}){1,3}(?![\p{L}])/u.exec(wert)?.[0];
+        if (name && passt(sorte, name)) aus.push(name);
+      }
+      // „Mara Testfeld, Musterstadt“: jeder Teil für sich, sonst bliebe der Name allein an anderer Stelle lesbar.
+      if (wert.includes(',')) for (const w of wert.split(',')) if (passt(sorte, w)) aus.push(putzen(w));
+    }
+  }
+  return aus;
+}
+
 /** Dasselbe für Tabellen, die als Text dastehen: Semikolon, Tab, senkrechte Striche (auch Markdown), Komma, mehrere Leerzeichen. */
 export function angabenAusText(text: string): string[] {
   const aus = new Set<string>(),
@@ -143,6 +178,7 @@ export function angabenAusText(text: string): string[] {
       .replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ')
       .split(/\r?\n/)
       .filter((z) => !/^\[[^\]|;\t]{1,40}\]$/.test(z));
+  for (const z of zeilen) for (const w of ausBeschriftung(z)) aus.add(w);
   for (const { da, teilen, streng } of TRENNER) {
     let block: Zelle[] = [],
       spalten = 0,
@@ -157,12 +193,14 @@ export function angabenAusText(text: string): string[] {
       // Trennzeile einer Markdown-Tabelle oder eine Leerzeile mitten darin.
       if (/^[\s|:+=-]*$/.test(zeile)) return;
       const zellen = da.test(zeile)
-        ? teilen(zeile, spalten).map((x) =>
-            x
-              .trim()
-              .replace(/^(["'*_]+)([\s\S]*)\1$/, '$2')
-              .trim(),
-          )
+        ? teilen(zeile, spalten)
+            .slice(0, ZELLEN_MAX)
+            .map((x) =>
+              x
+                .trim()
+                .replace(/^(["'*_]+)([\s\S]*)\1$/, '$2')
+                .trim(),
+            )
         : [];
       if (zellen.length < 2) return schluss();
       if (streng && zellen.filter(istKopf).length >= 2 && zellen.some(sorteVon)) schluss();
