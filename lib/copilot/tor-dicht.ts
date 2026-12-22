@@ -47,7 +47,7 @@ export type Begriff = {
   wert: string;
   art: string;
   token?: string;
-  /** Teil eines Namens: wird nicht noch einmal zusammengeschrieben gesucht. */
+  /** Teil eines Namens: wird nicht noch einmal zusammengeschrieben gesucht (`false`: ein Nachname, der schon). */
   teil?: boolean;
 };
 const ziffern = (w: string) => (w.match(/\d/g) || []).length;
@@ -73,7 +73,7 @@ export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
   };
   const nachname = (w: string) => {
     const l = w.trim().split(/\s+/).at(-1)!;
-    if (/\s/.test(w.trim()) && l.length >= 4) dazu({ wert: l, art: 'NAME' });
+    if (/\s/.test(w.trim()) && l.length >= 4) dazu({ wert: l, art: 'NAME', teil: false });
   };
   const teile = (name: string) => {
     for (const n of [name, name.replace(/-/g, ' ')])
@@ -120,6 +120,9 @@ const oder = (l: Begriff[]) =>
     .join('|');
 
 const IBAN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ -]?\d{4}){4}(?:[ -]?\d{1,2})?(?![\p{L}\p{N}])/gu;
+/** „Stellplatz 20,00 EUR“, „Catering 12.10.2026“: Wörter mit der Endung einer Straße, dahinter Betrag oder Datum statt Hausnummer. */
+const KEINE_HAUSNUMMER =
+  /(?<=\p{L}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s?)(?:\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d)|\d{1,2}\. ?\d{1,2}\. ?\d{2,4}(?!\d)|\d{1,4} ?(?:€|EUR\b|Euro\b|%))/gu;
 /** Ersetzt, was bekannt ist und was die gepinnte Maske nicht erkennt, schon vorher durch Platzhalter. Im Text stehen dafür nur Zeichen
  *  ⟦m1⟧: an drei fertigen Platzhaltern hielte die Maske ihn für „schon verdeckt“. */
 function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begriff[]) {
@@ -133,8 +136,10 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
     eigene.push(token);
     return `⟦m${eigene.length}⟧`;
   };
+  /** Ein Zeichen, hinter dem kein Platzhalter steht, sondern der Text selbst: die Maske soll ihn nicht deuten. */
+  const stehenLassen = (wert: string) => `⟦m${eigene.push(wert)}⟧`;
   // Kontonummern zuerst und ganz: sonst nähme ihnen eine früher gemerkte kürzere Zahl ein Stück weg, und der Rest bliebe lesbar.
-  const ganz = text.replace(IBAN, (m) => merke(m, 'IBAN'));
+  const ganz = text.replace(IBAN, (m) => merke(m, 'IBAN')).replace(KEINE_HAUSNUMMER, stehenLassen);
   const nurZeichen = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, '').toLocaleLowerCase('de'),
     alleZeichen = nurZeichen(ganz);
   // Ein Datum steht auch als „3. Mai 1980“ da: dann verrät es nur das Jahr.
@@ -195,22 +200,25 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   return { text: t, map, zurueck };
 }
 
-/** Eine leicht veränderte Form eines Platzhalters. In unseren Klammern ⟦…⟧ gilt jede Schreibweise (fremde gehen als ‹…› hinaus), in
- *  gewöhnlichen eckigen nur [NAME-1]: „[Name 1]“ ist ein übliches Feld in einem Musterbrief. */
+/** Eine leicht veränderte Form eines Platzhalters. In unseren Klammern ⟦…⟧ gilt jede Schreibweise (fremde gehen als ‹…› hinaus).
+ *  Sonst nur in Großbuchstaben mit Strich: [NAME-1], \[NAME-1\], ⟦NAME-1 ohne Ende, NAME-1 ohne Klammern. „[Name 1]“ ist ein
+ *  übliches Feld in einem Musterbrief und bleibt immer stehen. */
 const VERAENDERT =
-  /⟦\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*⟧|\[{1,2}([A-Z][A-Z0-9_]*)[\u2010-\u2014\u2212-](\d+)\]{1,2}/g;
-/** Jedes Feld in eckigen Klammern, das wie ein Platzhalter aussehen könnte. */
-const FELD = /\[{1,2}\s*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)\s*\]{1,2}/g;
+  /⟦[\s*_]*([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)[\s*_]*⟧|(?<![\p{L}\p{N}_⟦‹-])(?:⟦|\\?\[{1,2})?([A-Z][A-Z0-9_]*)[\u2010-\u2014\u2212-](\d+)(?![\p{L}\p{N}_›-])(?:⟧|\\?\]{1,2})?/gu;
+/** Alles im gesendeten Text, was außerhalb unserer Klammern wie ein Platzhalter aussehen könnte. */
+const FELD = /([A-Za-z][A-Za-z0-9_]*?)[\s_\u2010-\u2014\u2212-]*(\d+)/g;
 const alsToken = (art: string, n: string) => `⟦${art.toUpperCase()}-${Number(n)}⟧`;
-/** Bringt sie wieder in ihre Form. Nur bekannte, und keine eckige, die schon im gesendeten Text stand: die gehört zum Dokument. */
+/** Bringt sie wieder in ihre Form. Nur bekannte, und keine ohne unsere Klammern, die schon im gesendeten Text stand: die gehört
+ *  zum Dokument. */
 function geradebiegen(text: string, map: Record<string, string>, gesendet = '') {
-  const fremd = new Set([...gesendet.matchAll(FELD)].map((m) => alsToken(m[1], m[2])));
+  const fremd = new Set([...gesendet.replace(/⟦[^⟦⟧\n]*⟧/g, ' ').matchAll(FELD)].map((m) => alsToken(m[1], m[2])));
   return text.replace(VERAENDERT, (m, a: string, n: string, a2: string, n2: string) => {
     const token = a ? alsToken(a, n) : alsToken(a2, n2);
     return token in map && (a || !fremd.has(token)) ? token : m;
   });
 }
-const REST = /⟦[^⟦⟧\n]{0,60}⟧/g;
+/** Was nach dem Zurückführen noch von einem Platzhalter übrig ist, auch ein halber. */
+const REST = /⟦[^⟦⟧\n]{0,60}⟧|⟦[^\s⟦⟧]{0,40}|⟧/g;
 
 /** Erkannt wird am geglätteten Text `glattText`, gelten soll die Schreibweise des Dokuments `echt` (Zeichen für Zeichen gleich lang, nur
  *  Striche und Leerzeichen sind anders). Der verdeckte Text wird Stück für Stück daran entlanggeführt: was lesbar bleibt, geht

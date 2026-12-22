@@ -674,4 +674,80 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     await f.g.fragen(md);
     expect(f.roh[0]).not.toMatch(offen);
   });
+
+  it('dritte Prüfung: der Verlauf nennt nur einen Teil des Namens, die neue Frage den ganzen', async () => {
+    for (const alt of ['Was will Sandmoor?', 'Was will Kira?']) {
+      const w = await welt({ zeilen: ['Leer'] });
+      await w.g.fragen(alt);
+      expect(w.roh[0]).toContain(alt);
+      const r = await w.g.fragen('Gemeint ist Frau Kira Sandmoor.');
+      expect(w.roh[1], alt).not.toMatch(/Sandmoor|Kira/);
+      expect(r.hinweise[0], alt).toContain('Die Maske verdeckt jetzt mehr');
+    }
+  });
+
+  it('B5 Betrag und Datum hinter „…platz“ und „…ring“ bleiben lesbar, eine Hausnummer nicht', () => {
+    const tor = echt.tor(echt.profil.maske(null), []);
+    const text = 'Stellplatz 20,00 EUR, Catering 12.10.2026, Stellplatz 35 €, wohnt Amselring 12 und Marktplatz 7';
+    const v = tor.verdecken(text, {});
+    expect(v.text).toMatch(
+      /^Stellplatz 20,00 EUR, Catering 12\.10\.2026, Stellplatz 35 €, wohnt ⟦ADRESSE-1⟧ und ⟦ADRESSE-2⟧$/,
+    );
+    expect(tor.zurueck(v.text, v.map).text).toBe(text);
+  });
+
+  it('B6 halbe, nackte und verzierte Platzhalter werden zurückgeführt, übrige Reste gemeldet', () => {
+    const tor = echt.tor(echt.profil.maske(null), []),
+      v = tor.verdecken('Frau Testfeld', {});
+    for (const t of ['⟦NAME-1', 'NAME-1⟧', 'NAME-1', '\\[NAME-1\\]', '⟦**NAME-1**⟧'])
+      expect(tor.zurueck(`Frau ${t} kommt`, v.map, v.text), t).toEqual({ text: 'Frau Testfeld kommt', offen: [] });
+    for (const t of ['⟦NAME-9', '⟦Vor']) expect(tor.zurueck(`Frau ${t} kommt`, v.map, v.text).offen, t).toEqual([t]);
+    // Stand „NAME-1“ schon im Dokument, gehört es dorthin; ein anderes Wort davor oder danach ist kein Platzhalter.
+    expect(tor.zurueck('Feld NAME-1', v.map, 'Feld NAME-1 für ⟦NAME-1⟧').text).toBe('Feld NAME-1');
+    expect(tor.zurueck('Datei VORNAME-1, NAME-1a', v.map, v.text).text).toBe('Datei VORNAME-1, NAME-1a');
+  });
+
+  it('Zufallsprobe: kein bekannter Wert geht hinaus, der Rückweg ist Zeichen für Zeichen gleich', async () => {
+    const tor = await torMit(NAME, WEITERE);
+    let x = 7;
+    const z = (n: number) => (x = (x * 1103515245 + 12345) % 2147483648) % n;
+    const stuecke = [
+      NAME,
+      'Mara',
+      'Frau Müller-Lüdtke',
+      'MARA MÜLLER-LÜDTKE',
+      '0171 2345678',
+      '0171/2345678',
+      IBAN,
+      IBAN.replace(/ /g, ''),
+      '03.05.1980',
+      '3. Mai 1980',
+      'Lindenweg 12',
+      'Stellplatz 20,00 EUR',
+      'Catering 12.10.2026',
+      'Herr Sandmoor',
+      '⟦NAME-1⟧',
+      '[Name 1]',
+      '[NAME-1]',
+      'NAME-1',
+      '612,40 €',
+      'Mo–Fr 8–12 Uhr',
+      'die Miete',
+      'Stadtwerke Beispielstadt GmbH',
+      'Seite 3',
+      'Brief_Mara_Müller-Lüdtke.pdf',
+    ];
+    const trenner = [' ', ', ', '\n', ' – ', '; ', ' (', ') ', '\t', '\u00a0', '. '],
+      striche = ['-', '\u2011', '\u2010', '\u2212'];
+    for (let i = 0; i < 1500; i++) {
+      let text = '';
+      for (let k = 1 + z(9); k; k--)
+        text +=
+          stuecke[z(stuecke.length)].replace(/-/g, (c) => (z(3) ? c : striche[z(4)])) + trenner[z(trenner.length)];
+      const v = tor.verdecken(text, {});
+      expect(v.leck, text).toBeNull();
+      expect(v.text, text).not.toMatch(/Müller|Lüdtke|2345678|3704|(?<!\p{L})Mara(?!\p{L})|1980|Lindenweg|Sandmoor/iu);
+      expect(tor.zurueck(v.text, v.map, v.text).text).toBe(text);
+    }
+  });
 });

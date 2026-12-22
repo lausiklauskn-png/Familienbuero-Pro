@@ -85,4 +85,45 @@ describe('Angaben aus Tabellen', () => {
     ])
       expect(angabenAusText(satz), satz).toEqual([]);
   });
+  it('als Text: fehlende Zelle, Leerzeile mittendrin, englische und weitere Köpfe', () => {
+    const l = angabenAusText(
+      'Name     Vorname   Geburtsdatum   Beitrag\nTestfeld            03.05.1980     20,00 €\n\nSandmoor   Ole   07.11.1979   20,00 €',
+    );
+    expect(l.sort()).toEqual(['Testfeld', '03.05.1980', 'Sandmoor', 'Ole', '07.11.1979'].sort());
+    expect(angabenAusText('First name;Last name;Date of birth\nMara;Testfeld;1980-05-03')).toEqual([
+      'Mara',
+      'Testfeld',
+      '1980-05-03',
+    ]);
+    for (const k of ['Notfallkontakt', 'Lehrkraft', 'Beschäftigte', 'Verantwortlich', 'Bearbeiter'])
+      expect(
+        angabenAusTabelle(
+          zellen([
+            [k, 'Datum'],
+            ['Mara Testfeld', '3.11.'],
+          ]),
+        ),
+        k,
+      ).toEqual(['Mara Testfeld']);
+  });
+  it('verdeckt nicht zu viel: Sätze unter „Kunde“ oder „Kinder“, ein Ort neben „Kontakt“, Geräte', () => {
+    expect(angabenAusTabelle(zellen([['Kunde'], ['Der Kunde wünscht einen Rückruf am Nachmittag.']]))).toEqual([]);
+    expect(angabenAusTabelle(zellen([['Kinder'], ['spielen gern im großen Garten']]))).toEqual([]);
+    expect(
+      angabenAusTabelle(
+        zellen([
+          ['Kontakt', 'Ort'],
+          ['Hausverwaltung Pustelblume GmbH', 'Kiel'],
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      angabenAusTabelle(
+        zellen([
+          ['Name', 'Gerät'],
+          ['Waschmaschine', 'A1'],
+        ]),
+      ),
+    ).toEqual([]);
+  });
 });
