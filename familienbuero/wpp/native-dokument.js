@@ -806,6 +806,7 @@
   async function standSichern() {
     var s = S(), d = s.doc, b = s.bytes, rec = null, k = function (x) { return x == null ? x : JSON.parse(JSON.stringify(x)); };
     var st = { id: d.id, bytes: b, pages: k(d.pages), fields: k(d.fields), thumb: d.thumb, wppOcr: k(d.wppOcr) };
+    if (d.wppOcr && d.wppOcr.vorOcr) try { var vo = await window.WFP.DB.get('files', d.id + '~vorOcr'); st.vorOcr = vo && vo.bytes; } catch (_) {}
     try { rec = await window.WFP.DB.get('texte', d.id); } catch (_) {} st.rec = k(rec); return st;
   }
   function standZurueck(st) {
@@ -813,7 +814,7 @@
     var beimTipp = {}; ((S().doc && S().doc.fields) || []).forEach(function (f) { beimTipp[f.id] = JSON.stringify(f.value); });
     return seitenSperre(st.id, async function (s, d) {
       var DB = window.WFP.DB, k = function (x) { return JSON.parse(JSON.stringify(x)); };
-      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr);
+      await window.WPPDateiMitText(DB, d.id, st.bytes, st.rec); letzterStand = null; if (st.wppOcr) d.wppOcr = k(st.wppOcr); if (st.vorOcr) await DB.put('files', { id: d.id + '~vorOcr', bytes: st.vorOcr });
       await seitenAblegen(s, d, k(st.pages), function (da) { return k(st.fields).map(function (n) { // dieselben Objekte behalten: die Eingabefelder schreiben in sie
         var f = da.find(function (y) { return y.id === n.id; }); if (!f) return n; var getippt = JSON.stringify(f.value) !== beimTipp[f.id] && !alt('rueckOhneGetipptes') ? { value: f.value } : null; Object.keys(f).forEach(function (q) { delete f[q]; }); return Object.assign(f, n, getippt); }); }, st.thumb);
     });
@@ -865,8 +866,11 @@
         fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(teile[q0.qKey], { ignoreEncryption: true, updateMetadata: false }), rec: { seiten: ts }, d: {} }); continue; }
       var fb = await DB.getFile(q0.qKey), frec = null; try { frec = await DB.get('texte', q0.qKey); } catch (_) {}
       fremd.set(q0.qKey, { pdf: await L.PDFDocument.load(fb, { ignoreEncryption: true, updateMetadata: false }), rec: frec, d: (s.docs || []).find(function (x) { return x.id === q0.qKey; }) || await DB.get('docs', q0.qKey) }); }
-    var kopien = [];
-    for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0]; kopien.push((await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
+    /* Eigene Seiten bleiben dieselben Objekte und werden nur neu eingehängt: Links, Lesezeichen und Formularfelder zeigen weiter richtig (copyPages legte
+       Doppel an, alle Verweise gingen dann ins Leere). Was eine Seite von ihrem Ast im Seitenbaum erbt, bekommt sie vorher selbst. */
+    var kopien = [], eigene = doc.getPages(), genommen = new Set();
+    eigene.forEach(function (p) { ['Resources', 'MediaBox', 'CropBox', 'Rotate'].forEach(function (k) { var n = L.PDFName.of(k), v = p.node.getInheritableAttribute(n); if (v && !p.node.get(n)) p.node.set(n, v); }); });
+    for (var c0 = 0; c0 < plan.length; c0++) { var pc = plan[c0], da0 = eigen(pc) && !genommen.has(pc.quelle); if (da0) genommen.add(pc.quelle); kopien.push(da0 ? eigene[pc.quelle] : (await doc.copyPages(eigen(pc) ? doc : fremd.get(pc.qKey).pdf, [pc.quelle]))[0]); }
     for (var k = doc.getPageCount() - 1; k >= 0; k--) doc.removePage(k);
     kopien.forEach(function (p, k) { if (plan[k].dreh) p.setRotation(L.degrees(((p.getRotation().angle + plan[k].dreh) % 360 + 360) % 360)); doc.addPage(p); });
     var bytes = await doc.save({ useObjectStreams: false });
@@ -883,6 +887,8 @@
     if (rec && Array.isArray(rec.seiten)) rec.seiten = plan.map(function (p) { var qs = eigen(p) ? rec.seiten : ((fremd.get(p.qKey).rec || {}).seiten || []); return (qs[p.quelle] || []).map(function (it) { if (!p.dreh) return it; var r = gedreht({ x: it[1], y: it[2], w: it[3], h: it[4] }, p.dreh); return [it[0], r.x, r.y, r.w, r.h].concat(it.slice(5)); }); });
     // Vermerk der Textschicht zieht mit: seine Seitennummern sagen, welche Seiten sie schon tragen
     if (d.wppOcr && Array.isArray(d.wppOcr.seiten) && !alt('ocrVermerkBleibt')) d.wppOcr = Object.assign({}, d.wppOcr, { seiten: plan.map(function (p, k) { return eigen(p) && d.wppOcr.seiten.indexOf(p.quelle) >= 0 ? k : -1; }).filter(function (k) { return k >= 0; }) });
+    // Die aufgehobene Fassung vor der Textschicht trüge gelöschte Seiten weiter (auch in die Sicherung)
+    if (d.wppOcr && d.wppOcr.vorOcr && d.pages.some(function (_, k) { return neuVon[k] === undefined; })) { d.wppOcr = Object.assign({}, d.wppOcr, { vorOcr: false }); try { await DB.del('files', d.id + '~vorOcr'); } catch (_) {} }
     // Vorschaubild der Bibliothek wie im Kern (260 px, JPEG 0,7)
     try { var p1 = await pdf.getPage(1), v1 = p1.getViewport({ scale: 1 }), vpt = p1.getViewport({ scale: 260 / v1.width }), c = document.createElement('canvas'); c.width = Math.round(vpt.width); c.height = Math.round(vpt.height); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p1.render({ canvasContext: x, viewport: vpt }).promise; thumb = c.toDataURL('image/jpeg', 0.7); } catch (_) {}
     try { pdf.destroy(); } catch (_) {}

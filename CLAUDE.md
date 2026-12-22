@@ -120,7 +120,7 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
 ## Dokumentansicht aus Workflow PDF Pro (22.12.2026, Fassung 0.1.15)
 
 Freigabe Klaus 22.12. über HS5; Liste in Workflow-PDF-Pro `docs/UEBERNAHME-ANDERE-APPS.md` (Bedienung übernehmen, Design bleibt eigen;
-kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `b492375` unter `familienbuero/wpp/`
+kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `562b166` unter `familienbuero/wpp/`
 (`familienbuero/wpp.herkunft.json`), **nur** über `node bin/wpp-nachziehen.mjs`, danach `node bin/wfpdf-nachziehen.mjs` (setzt die Adressen mit
 Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baustein seine Schrift). Der Kern beider Apps ist derselbe.
 
@@ -145,14 +145,14 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
 ## PDFs ohne Reste (22.12.2026, Fassung 0.1.16, Datenschutz)
 
 In 0.1.15 (Android ausgegeben, Windows von HS5 angehalten) blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei. Seit 0.1.16 schreibt der
-Baustein `pro-pdf-rein.js` (Workflow PDF Pro @ `b492375`, Fassung 1, byte-gleich unter `familienbuero/wpp/`) um `PDFDocument.save` alles ohne Reste;
+Baustein `pro-pdf-rein.js` (Workflow PDF Pro @ `562b166`, Fassung 2, byte-gleich unter `familienbuero/wpp/`) um `PDFDocument.save` alles ohne Reste;
 `native-pdf-rein.js` schließt ihn an und bereinigt schon abgelegte Dateien beim ersten Lesen (Original und unterschriebene PDFs bleiben gleich; scheitert
-es, wird gespeichert und gewarnt). Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel und radierte Notizen; `app.js`/`stapel.js` im Klon
+es, wird gespeichert und gewarnt). Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte Werte eingelesener Formulare; `app.js`/`stapel.js` im Klon
 unverändert. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
 
-- ⚠ **Bekannte Grenze der Fassung 1:** steht auf einer behaltenen Seite ein interner Link oder ein Formularfeld, das auch zur weggelassenen Seite gehört,
-  bleibt diese noch in der Datei. Kommt mit Fassung 2/3 aus Workflow PDF Pro (Schnittstelle gleich): nachziehen, dann `GRENZEN` in der Probe leeren.
-- Probe `test/probe/pdf-rein-probe.mjs` 21, dazu 12 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
+- ⚠ **Fassung 2 wird nicht veröffentlicht** (HS5 22.12.: kann bei toten Links die Vorlese-Struktur verlieren); 0.1.16 geht erst mit Fassung 3 hinaus.
+  Tausch: `bin/wpp-nachziehen.mjs`, dann `bin/wfpdf-nachziehen.mjs`, `GRENZEN` in der Probe leeren (gemeinsames Bild-Verzeichnis zweier Seiten).
+- Probe `test/probe/pdf-rein-probe.mjs` 42, dazu 6 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 

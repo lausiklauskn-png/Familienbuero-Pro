@@ -3,13 +3,14 @@
 // Drei erfundene PDFs (ohne Link, mit internem Link, mit Formularfeld auf zwei Seiten); Seite 2 trägt ein erfundenes Wort und ein
 // Bild und wird auf jedem Weg weggelassen. Gesucht wird in den Bytes samt entpackten Strömen. Gegenprobe: ohne den Baustein
 // pro-pdf-rein.js muss dieselbe Suche das Wort finden. Dazu: ausradierte Notiz, schon betroffene Datei, gescheitertes Aufräumen.
-// BEKANNTE GRENZE der Fassung 1 des Bausteins: „link“ und „feld“ (die weggelassene Seite ist dort noch verwiesen). Sie werden
-// gemessen und als Grenze ausgegeben. Mit Fassung 2/3 aus Workflow PDF Pro gilt für sie dasselbe Soll: GRENZEN leeren.
+// „ressource“: beide Seiten teilen sich ein Verzeichnis der Bilder. Dieses Bild trennt erst Fassung 3 des Bausteins aus Workflow
+// PDF Pro; bis dahin steht der Fall in GRENZEN (gemessen, nicht abgeschaltet). Mit Fassung 3: GRENZEN leeren.
 import zlib from 'node:zlib';
 import { chromium } from '@playwright/test';
 
 const URL_ = process.env.PROBE_URL || 'http://localhost:4173/workflow-pdf/index.html';
-const GRENZEN = ['link', 'feld'];
+const GRENZEN = ['ressource'];
+const ARTEN = ['ohne', 'link', 'feld', 'ressource'];
 let gruen = 0,
   rot = 0,
   grenze = 0;
@@ -19,9 +20,11 @@ const soll = (ok, name) => {
   console.log(`${ok ? '✓' : '✗ ROT'} ${name}`);
 };
 const br = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
-const WORT = 'ZEBRAKUCHEN',
-  HEX = Buffer.from(WORT).toString('hex');
-function suchen(b64, bild) {
+const WORT = 'ZEBRAKUCHEN';
+function suchen(b64, bild, wort = WORT) {
+  // pdf-lib schreibt Helvetica-Text und Feldwerte als Hex, Feldwerte auch in UTF-16
+  const hex = Buffer.from(wort).toString('hex');
+  const formen = [hex, hex.replace(/../g, '00$&')];
   const roh = Buffer.from(b64, 'base64');
   const teile = [roh];
   let i = 0;
@@ -42,7 +45,7 @@ function suchen(b64, bild) {
   const alle = teile.map((t) => t.toString('latin1'));
   const seiten = alle.join('\n').match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length || 0;
   return {
-    wort: alle.some((t) => t.includes(WORT) || t.toLowerCase().includes(HEX)),
+    wort: alle.some((t) => t.includes(wort) || formen.some((h) => t.toLowerCase().includes(h))),
     bild: roh.includes(Buffer.from(bild, 'base64')),
     seitenObjekte: seiten,
     bytes: roh.length,
@@ -129,6 +132,10 @@ async function lauf(art, ohneBaustein = false) {
           ),
         ]),
       );
+    if (art === 'ressource') {
+      const gemeinsam = p[1].node.Resources();
+      p[0].node.set(PDFName.of('Resources'), gemeinsam);
+    }
     if (art === 'feld') {
       const t = doc.getForm().createTextField('gemeinsam');
       t.addToPage(p[0], { x: 60, y: 100, width: 200, height: 20 });
@@ -347,6 +354,32 @@ async function weitere(ohneBaustein) {
     const a = (await DB.get('files', orig)).bytes;
     const b = await DB.getFile(orig);
     r.originalGleich = a.length === b.length && a.every((x, i) => x === b[i]);
+    // Alter Wert eines eingelesenen Formularfelds: in keiner Ausgabe mehr, auch nicht in der leeren Vorlage
+    const fdoc = await PDFLib.PDFDocument.create();
+    const ff = await fdoc.embedFont(PDFLib.StandardFonts.Helvetica);
+    const fp = fdoc.addPage([595, 842]);
+    for (let i = 0; i < 6; i++)
+      fp.drawText(`Erfundenes Formular Zeile ${i}`, { x: 60, y: 700 - i * 30, size: 12, font: ff });
+    const feld = fdoc.getForm().createTextField('name');
+    feld.setText('ZEBRAWERT');
+    feld.addToPage(fp, { x: 60, y: 200, width: 200, height: 20 });
+    const formular = (
+      await window.__wfpdf.importDateien(
+        [new File([await fdoc.save({ useObjectStreams: false })], 'Formular.pdf', { type: 'application/pdf' })],
+        null,
+        { still: true },
+      )
+    )[0].id;
+    const fd = JSON.parse(JSON.stringify(await DB.get('docs', formular)));
+    for (const x of fd.fields) x.value = '';
+    r.felder = fd.fields.length;
+    r.wert = {};
+    const b64 = (u) => btoa(Array.from(new Uint8Array(u), (z) => String.fromCharCode(z)).join(''));
+    r.wert.original = b64(await DB.getFile(formular));
+    for (const modus of ['vorlage', 'fest', 'ausfuellbar']) {
+      const x = await window.WFP.Export.exportieren(fd, await DB.getFile(formular), modus, {});
+      r.wert[modus] = b64(x.bytes || x);
+    }
     // 4 Aufräumen scheitert: gespeichert wird trotzdem, mit Warnung
     window.__reinAlt = { wirft: true };
     const w = await PDFLib.PDFDocument.load(b);
@@ -356,7 +389,10 @@ async function weitere(ohneBaustein) {
     r.warnung = /nicht weitergeben/.test(document.getElementById('toast').textContent);
     return r;
   });
+  const wert = (k) => suchen(e.wert[k], '', 'ZEBRAWERT').wort;
+  soll(e.felder === 1 && wert('original'), `${vor}Kontrolle: der erfundene Feldwert steht im eingelesenen Formular`);
   if (ohneBaustein) {
+    soll(['vorlage', 'fest', 'ausfuellbar'].some(wert), `${vor}alter Feldwert steht noch in der Ausgabe`);
     soll(e.notizVorher && e.notizNachher, `${vor}ausradierte Notiz steht noch in der Datei`);
     soll(
       e.altVorher === 3 && e.altGelesen === 3,
@@ -368,14 +404,15 @@ async function weitere(ohneBaustein) {
       e.altVorher === 3 && e.altGelesen === 2 && e.altAblage === 2,
       `schon betroffene Datei: beim Lesen und danach in der Ablage sauber (${e.altVorher} → ${e.altGelesen}/${e.altAblage})`,
     );
+    for (const k of ['vorlage', 'fest', 'ausfuellbar']) soll(!wert(k), `alter Feldwert ist weg: Ausgabe „${k}“`);
     soll(e.originalGleich, 'unverändertes Original bleibt Byte für Byte gleich');
     soll(e.trotzdem === 3 && e.warnung, 'Aufräumen scheitert: trotzdem gespeichert, mit Warnung');
   }
   await c.close();
 }
 const auf = (was, p) => p.catch((e) => soll(false, `${was}: ${String(e).split('\n')[0]}`));
-await Promise.all([...['ohne', 'link', 'feld'].map((a) => auf(a, lauf(a))), auf('weitere', weitere(false))]);
-await Promise.all([...['ohne', 'link', 'feld'].map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);
+await Promise.all([...ARTEN.map((a) => auf(a, lauf(a))), auf('weitere', weitere(false))]);
+await Promise.all([...ARTEN.map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);
 await br.close();
 console.log(`\n${gruen} grün, ${rot} rot, ${grenze} bekannte Grenze`);
 process.exit(rot ? 1 : 0);
