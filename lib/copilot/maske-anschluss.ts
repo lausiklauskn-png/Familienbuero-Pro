@@ -1,10 +1,10 @@
 // Familienbüro Pro: Co-Pilot · die EINE Stelle, an der die Maske der Familienakte eingesteckt wird.
 // Die Maske liegt byte-gleich unter familienbuero/maske/ (Pin familienbuero/maske.herkunft.json, nur über
 // `node bin/maske-nachziehen.mjs`), wird mit der App ausgeliefert und läuft ohne die Familienakte. Hier steht nur der Anschluss:
-// Modul 25 (Sage) laden, das Tor der Familienakte (`claudeTor`) bauen, Profile im Format der Familienakte, Gesundheitsprüfung.
+// Modul 25 (Sage) laden, das Tor der Familienakte (`claudeTor`, umhüllt von tor-dicht.ts) bauen, Profile im Format der Familienakte, Gesundheitsprüfung.
 // Lädt Modul 25 nicht, gibt es keine Maske – und die Brücke lässt dann nichts hinaus.
 import modul25Adresse from '../../familienbuero/maske/native/25_pseudonym.js?url';
-import { anweisungPruefer, claudeTor, type Pruefliste } from '../../familienbuero/maske/lib/claude-tor.ts';
+import { anweisungPruefer, type Pruefliste } from '../../familienbuero/maske/lib/claude-tor.ts';
 import { isSensitiveHealthText } from '../../familienbuero/maske/lib/family-privacy.ts';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import type { MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
@@ -19,6 +19,7 @@ import {
   type MaskeProfile,
 } from '../../familienbuero/maske/lib/maske-profil.ts';
 import type { MaskeTeile, ProfilWerk } from './bruecke';
+import { dichtesTor } from './tor-dicht';
 
 /** Name dieser App in fremden Profilen (`APP_NAMEN` der Familienakte kennt ihn). */
 export const SCHREIBER = 'familienbuero';
@@ -65,7 +66,7 @@ export async function maskeLaden(doc: Document = document): Promise<MaskeTeile |
   const p = await modul25(doc);
   if (!p) return null;
   return {
-    tor: (profil, frei) => claudeTor(p, profil as MaskeProfil, frei),
+    tor: (profil, frei) => dichtesTor(p, profil as MaskeProfil, frei),
     anweisung: (liste) => anweisungPruefer(liste as Pruefliste | null),
     gesundheit: (...texte) => isSensitiveHealthText(...texte),
     profil: profilWerk as ProfilWerk,

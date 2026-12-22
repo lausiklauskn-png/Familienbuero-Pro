@@ -68,8 +68,7 @@ export type Vorschlag =
   | { nr: string; art: 'kommentar'; text: string }
   | { nr: string; art: 'folientext'; folie: number; text: string };
 /** Die App prüft, ob der Vorschlag überhaupt geht (richtiges Programm, etwas markiert, Zelle vorhanden …). Sie ändert dabei
- *  nichts. `grund` ist ein fester Satz der App ohne Inhalt aus dem Dokument und geht so hinaus; was aus dem Dokument stammt,
- *  steht in `daten` und geht mit Maske nur verdeckt hinaus. */
+ *  nichts. `grund` ist ein Satz der App, `daten` das, was aus dem Dokument stammt; mit Maske geht beides nur verdeckt hinaus. */
 export type VorschlagUrteil =
   | { ok: true; /** Die App darf den Vorschlag ergänzen (zum Beispiel die Zahl der Stellen). */ vorschlag?: Vorschlag }
   | { ok: false; grund: string; daten?: string };
@@ -395,6 +394,16 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     ...(bilder.length ? { bilder: bilder.length } : {}),
   });
 
+  /** Ein Satz der App an die KI. Er kann zurückgeführte Angaben enthalten (Suchwort, Beschriftung): mit Maske wieder verdecken;
+   *  bleibt danach noch etwas im Klartext, geht nur der feste Ersatz hinaus. */
+  const satzHinaus = (satz: string, ersatz: string) => {
+    if (o.modus !== 'maske' || !satz) return satz;
+    const v = o.tor.verdecken(satz, map);
+    if (v.leck) return ersatz;
+    map = v.map;
+    return v.text;
+  };
+
   let frei = o.grenzeAuftragEur,
     tagFrei = o.tagRestEur;
   const fragen = async (grund: 'auftrag' | 'tag', eur: number) => {
@@ -521,18 +530,10 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
           urteil = { ok: false, grund: 'Die App konnte den Vorschlag nicht prüfen.' };
         }
         if (!urteil.ok) {
-          // Was aus dem Dokument stammt, geht mit Maske nur verdeckt hinaus – und gar nicht, wenn danach noch etwas im Klartext steht.
-          let mehr = urteil.daten || '';
-          if (mehr && o.modus === 'maske') {
-            const g = o.tor.verdecken(mehr, map);
-            if (g.leck) mehr = '';
-            else {
-              mehr = g.text;
-              map = g.map;
-            }
-          }
+          const grund = satzHinaus(urteil.grund, 'Die App nimmt diesen Vorschlag so nicht an.');
+          const mehr = satzHinaus(urteil.daten || '', '');
           melde(
-            `Nicht möglich: ${daten(urteil.grund).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ''}`,
+            `Nicht möglich: ${daten(grund).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ''}`,
             vorschlagKurz(v),
           );
           continue;
@@ -567,7 +568,8 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
           o.ausfuehrer[name] as (e: unknown, l: { modus: Modus; signal?: AbortSignal }) => Promise<WerkzeugErgebnis>
         )(eingabe, { modus: o.modus, signal: o.signal });
       } catch (e) {
-        fehler(`Das ging nicht: ${daten(e instanceof Error ? e.message : String(e)).slice(0, 300)}`);
+        const satz = satzHinaus(e instanceof Error ? e.message : String(e), '');
+        fehler(satz ? `Das ging nicht: ${daten(satz).slice(0, 300)}` : 'Das ging nicht.');
         schritt({ werkzeug: name, eingabe: eingabeText, gelesen: [], gesperrt: [], hinausZeichen: 0, hinaus: '' });
         continue;
       }
@@ -603,7 +605,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       }
       // Über Gesperrtes erfährt die KI nur Kennung und Grund, nie Titel oder Inhalt.
       for (const g of gesperrt) teile.push(`<gesperrt quelle="${attr(g.kennung)}">${daten(g.grund)}</gesperrt>`);
-      const hinaus = teile.join('\n') || r.leer || 'Nichts gefunden.';
+      const hinaus = teile.join('\n') || satzHinaus(r.leer || '', '') || 'Nichts gefunden.';
       ergebnisse.push({ type: 'tool_result', tool_use_id: ruf.id, content: hinaus });
       schritt({ werkzeug: name, eingabe: eingabeText, gelesen, gesperrt, hinausZeichen: hinaus.length, hinaus });
     }
