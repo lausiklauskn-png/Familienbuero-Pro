@@ -85,6 +85,18 @@ jobs:
           grep -n 'versionCode\|versionName' android/app/build.gradle
           npx capacitor-assets generate --android --iconBackgroundColor '#1f5fa6' --iconBackgroundColorDark '#0b3154'
           npx cap sync android
+          # Familienbüro Pro: Googles Spiegel vor Maven Central, das drosselt die CI (429).
+          node maven-spiegel.mjs android
+
+      # Geladene Bibliotheken bleiben für den nächsten Lauf. Eine neue Fassung ändert den Schlüssel; dann hilft der letzte Vorrat.
+      - name: Gradle-Zwischenspeicher
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('handy/package.json', 'handy/*.mjs') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: APK bauen
         working-directory: handy/android

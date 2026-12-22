@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -102,5 +102,44 @@ describe('Hüllen (Android, Windows)', () => {
     expect(JSON.parse(lies('windows/package.json')).version).toBe(fassung);
     expect(JSON.parse(lies('windows/src-tauri/tauri.conf.json')).version).toBe(fassung);
     expect(lies('windows/src-tauri/Cargo.toml')).toContain(`version = "${fassung}"`);
+  });
+
+  it('Android-Bau: Googles Spiegel vor Maven Central in Projekt und Modulen, Gradle-Vorrat in der CI', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'spiegel-'));
+    try {
+      const quellen = 'repositories {\n    google()\n    mavenCentral()\n}\n';
+      const projekt = join(tmp, 'android'),
+        modul = join(tmp, 'modul');
+      mkdirSync(projekt);
+      mkdirSync(modul);
+      writeFileSync(join(projekt, 'settings.gradle'), "include ':app'\n");
+      writeFileSync(
+        join(projekt, 'capacitor.settings.gradle'),
+        "project(':modul').projectDir = new File('../modul')\n",
+      );
+      writeFileSync(join(projekt, 'build.gradle'), `buildscript {\n${quellen}}\nallprojects {\n${quellen}}\n`);
+      writeFileSync(join(modul, 'build.gradle'), quellen);
+      const lauf = () =>
+        execFileSync(process.execPath, [resolve(wurzel, 'handy/maven-spiegel.mjs'), projekt], { stdio: 'pipe' });
+      lauf();
+      const einmal = readFileSync(join(projekt, 'build.gradle'), 'utf8');
+      const reihe = /google\(\)\s+maven \{ url = "https:\/\/maven-central\.storage[^\n]+\s+mavenCentral\(\)/g;
+      expect(einmal.match(reihe)).toHaveLength(2);
+      expect(readFileSync(join(modul, 'build.gradle'), 'utf8').match(reihe)).toHaveLength(1);
+      lauf();
+      expect(readFileSync(join(projekt, 'build.gradle'), 'utf8')).toBe(einmal);
+      // Gegenprobe: sieht die Vorlage anders aus, bricht der Schritt ab.
+      writeFileSync(join(projekt, 'build.gradle'), 'repositories { jcenter() }\n');
+      expect(lauf).toThrow();
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+    const ablauf = lies('.github/workflows/android.yml');
+    const stelle = (x: string) => {
+      expect(ablauf, x).toContain(x);
+      return ablauf.indexOf(x);
+    };
+    expect(stelle('node maven-spiegel.mjs android')).toBeGreaterThan(stelle('npx cap sync android'));
+    expect(stelle('~/.gradle/caches')).toBeLessThan(stelle('./gradlew'));
   });
 });
