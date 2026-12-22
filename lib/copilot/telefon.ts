@@ -1,0 +1,71 @@
+// Familienbüro Pro: Co-Pilot · Telefonnummern ohne „Tel.“ davor (Fund HS-WPP, 22.12.2026). Die gepinnte Maske kennt „0171 2345678“ und
+// „+49 171 2345678“; mit Klammern („+49 (0) 4321 987654“, „(04321) 987654“), mit „ / “ oder am Stück („01712345678“) blieben sie lesbar.
+// Erst eine einfache Reihe aus Ziffern und Trennern, dann wird sie Gruppe für Gruppe angesehen: kein verschachteltes Muster.
+const REIHE = /(?<![\p{L}\p{N}.,/+-]|[\p{N}] )(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
+const DATUM = /(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})(?!\d)/;
+/** Zwischen zwei Gruppen steht höchstens ein Zeichen mit einem Leerzeichen davor und dahinter. */
+const TRENNER = /^(?: ?[/.\u2013-] ?| | ?\(| ?\) ?[/-]? ?| \((?=0)|)$/;
+
+const ziffern = (t: string) => t.replace(/\D/g, '');
+
+function istTelefon(t: string): boolean {
+  const z = ziffern(t),
+    land = /^\(?(?:\+|00)/.test(t);
+  if (z.length < (land ? 9 : 8) || z.length > 15 || DATUM.test(t)) return false;
+  if ((t.match(/\//g) || []).length > 1 || (t.match(/\(/g) || []).length > 2) return false;
+  if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) return false;
+  if (land) return true;
+  if (/^\(0\d{1,5}(?: \d{1,3})?\)/.test(t)) return true; // „(04321) 987654“
+  if (/^0\d+$/.test(t)) return /^01[5-7]\d{8,9}$/.test(t); // am Stück nur Handynummern: sonst wäre es oft eine Kundennummer
+  // „04321 / 98 76 54“, „0 43 21 / 98 76 54“, „043 21-9 87 65“, „030.12345678“
+  if (t.startsWith('0 ')) return /[/(]/.test(t);
+  return /^0\d{1,5}(?: \d{1,3})? ?[/\u2013-] ?\d/.test(t) || /^0\d{2,5}\.\d{3,}/.test(t) || /^0\d{2,5} \d/.test(t);
+}
+
+/** Alle Telefonnummern mit ihrer Lage. */
+export function telefoneFinden(text: string): Array<{ ab: number; bis: number }> {
+  const aus: Array<{ ab: number; bis: number }> = [];
+  for (const m of text.matchAll(REIHE)) {
+    // In Gruppen zerlegen; wo ein Trenner nicht passt oder eine neue Nummer beginnt, endet die alte.
+    const gruppen = [...m[0].matchAll(/\+?\d+/g)].map((g) => ({ ab: g.index!, bis: g.index! + g[0].length, t: g[0] }));
+    let start = 0;
+    for (let i = 0; i < gruppen.length; i++) {
+      const naechste = gruppen[i + 1],
+        trenner = naechste ? m[0].slice(gruppen[i].bis, naechste.ab) : null,
+        von = gruppen[start].ab - (m[0][gruppen[start].ab - 1] === '(' ? 1 : 0),
+        bisher = ziffern(m[0].slice(von, gruppen[i].bis)).length;
+      const neu =
+        naechste !== undefined &&
+        bisher >= 8 &&
+        /^(?: |, ?| ?\()/.test(trenner!) &&
+        /^(?:\+|00|0\d{2,})/.test(naechste.t);
+      if (naechste && !neu && TRENNER.test(trenner!)) continue;
+      // Vom Ende her kürzen, bis es eine Nummer ist („… 987654 12.03.2026“).
+      for (let e = i; e >= start; e--) {
+        const bis = gruppen[e].bis;
+        let stueck = m[0].slice(von, bis),
+          ab = von;
+        // Die ganze Nummer steht in Klammern: „(+49 (0) 4321 987654)“. Die äußere gehört nicht dazu.
+        if (stueck[0] === '(' && stueck.split('(').length > stueck.split(')').length) stueck = m[0].slice(++ab, bis);
+        if (!istTelefon(stueck)) continue;
+        const nach = text.slice(m.index! + bis, m.index! + bis + 2);
+        // Mitten in einer längeren Zahl oder einem Betrag ist Schluss mit Raten.
+        if (e === i && /^(?:\p{L}|\p{N}|[.,]\d)/u.test(nach)) continue;
+        aus.push({ ab: m.index! + ab, bis: m.index! + bis });
+        break;
+      }
+      start = i + 1;
+    }
+  }
+  return aus;
+}
+
+export function telefoneVerdecken(text: string, merke: (wert: string) => string): string {
+  let aus = '',
+    ab = 0;
+  for (const f of telefoneFinden(text)) {
+    aus += text.slice(ab, f.ab) + merke(text.slice(f.ab, f.bis));
+    ab = f.bis;
+  }
+  return aus + text.slice(ab);
+}

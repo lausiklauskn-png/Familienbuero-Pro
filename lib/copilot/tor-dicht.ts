@@ -23,6 +23,7 @@ import {
 import type { Tor } from '../kikern/lauf';
 import { strassenVerdecken } from './strassen';
 import { angabenAusText } from './tabellen-angaben';
+import { telefoneVerdecken } from './telefon';
 
 const BESONDERES_LEER = /([\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000])/;
 /** Ohne unsichtbare Trenner, Umlaute zusammengesetzt, Zeilentrenner als Zeilenumbruch. Striche und besondere Leerzeichen bleiben. */
@@ -64,12 +65,23 @@ function artVon(wert: string, sonst: string) {
   if (/\p{L}{3}.*\d/u.test(w)) return 'ADRESSE';
   return 'NUMMER';
 }
+/** Länger als eine Anschrift samt Name; ab hier wird eine Angabe zerlegt. */
+const LANGE_ANGABE = 300;
 /** Alles, was aus Profil und Dokument bekannt ist, als einzelne Begriffe. Freigegebenes fehlt. */
 export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
   const satz = freigabeSatz(frei.map(glaetten).flatMap((f) => [f, f.replace(/-/g, ' ')])),
     nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((x) => x.trim().toLocaleLowerCase('de')));
   const aus = new Map<string, Begriff>();
   const dazu = (b: Begriff) => {
+    if (b.wert.length > LANGE_ANGABE) {
+      // Ein ganzer Absatz als Angabe: jede Zeile, jeder Satzteil für sich. Am Stück scheiterte das Suchmuster (ab etwa 10 000 Zeichen).
+      for (const teil of b.wert.split(/[\n,;]+/))
+        for (const wert of teil.match(
+          new RegExp(`\\S(?:[^]{0,${LANGE_ANGABE - 2}}\\S)?(?!\\S)|\\S{1,${LANGE_ANGABE}}`, 'g'),
+        ) || [])
+          if (wert.trim().length >= 4) dazu({ wert, art: artVon(wert, b.art), teil: b.teil });
+      return;
+    }
     const wert = glaetten(b.wert).trim(),
       k = wert.toLocaleLowerCase('de');
     if (wert.length >= 2 && !aus.has(k) && !nie.has(k) && !istFreigegeben(wert, satz)) aus.set(k, { ...b, wert });
@@ -122,11 +134,21 @@ const schluessel = (wert: string) =>
     .replace(/\s*-\s*/g, '-')
     .replace(/\s+/g, ' ')
     .toLocaleLowerCase('de');
-const oder = (l: Begriff[]) =>
-  [...l]
-    .sort((a, b) => b.wert.length - a.wert.length)
-    .map((b) => formel(b.wert))
-    .join('|');
+/** Die längsten zuerst, in Stücken: eine Mitgliederliste mit tausenden Namen sprengte sonst das Suchmuster. */
+function oder(l: Begriff[]): string[] {
+  const stuecke: string[][] = [[]];
+  let laenge = 0;
+  for (const b of [...l].sort((x, y) => y.wert.length - x.wert.length)) {
+    const f = formel(b.wert);
+    if (laenge + f.length > 4000) {
+      stuecke.push([]);
+      laenge = 0;
+    }
+    stuecke.at(-1)!.push(f);
+    laenge += f.length + 1;
+  }
+  return stuecke.map((x) => x.join('|')).filter(Boolean);
+}
 
 const IBAN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ -]?\d{4}){4}(?:[ -]?\d{1,2})?(?![\p{L}\p{N}])/gu;
 /** „Stellplatz 20,00 EUR“, „Catering 12.10.2026“: Wörter mit der Endung einer Straße, dahinter Betrag oder Datum statt Hausnummer. */
@@ -168,6 +190,7 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
       ? merke(m, 'GEBURTSDATUM')
       : stehenLassen(m),
   );
+  t = telefoneVerdecken(t, (m) => merke(m, 'TELEFON'));
   t = dateiNamen(nummernFinden(t, merke), merke);
   const je = new Map(begriffe.map((b) => [schluessel(b.wert), b]));
   /** Nur suchen, was überhaupt vorkommt: eine Mitgliederliste bringt schnell tausend Begriffe mit. */
@@ -177,19 +200,19 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   };
   const ersetzen = (x: string, alle: Begriff[], vorn: string, hinten: string, da = kommtVor(x)) => {
     const liste = alle.filter((b) => da(b.wert));
-    return liste.length
-      ? x.replace(
-          new RegExp(`${vorn}(${oder(liste)})((?:['’]?s|es|n)?)${hinten}(?![^⟦⟧]*⟧)`, 'giu'),
-          (m: string, wert: string, endung: string) => {
-            const b = je.get(schluessel(wert)),
-              klein = /^\p{Ll}/u.test(wert);
-            if (b && b.wert.length < 3 && wert !== b.wert) return m;
-            if (!b || (klein && (endung || AUCH_EIN_WORT.has(schluessel(wert)))) || (endung && !/\p{L}$/u.test(wert)))
-              return m;
-            return merke(m, b.art, b.token && !endung && wert === b.wert ? b.token : undefined);
-          },
-        )
-      : x;
+    for (const muster of oder(liste))
+      x = x.replace(
+        new RegExp(`${vorn}(${muster})((?:['’]?s|es|n)?)${hinten}(?![^⟦⟧]*⟧)`, 'giu'),
+        (m: string, wert: string, endung: string) => {
+          const b = je.get(schluessel(wert)),
+            klein = /^\p{Ll}/u.test(wert);
+          if (b && b.wert.length < 3 && wert !== b.wert) return m;
+          if (!b || (klein && (endung || AUCH_EIN_WORT.has(schluessel(wert)))) || (endung && !/\p{L}$/u.test(wert)))
+            return m;
+          return merke(m, b.art, b.token && !endung && wert === b.wert ? b.token : undefined);
+        },
+      );
+    return x;
   };
   // Reihenfolge: erst die ganzen Namen, frei stehend; dann zusammengeschrieben oder in Dateinamen; zuletzt Nachnamen und Teile
   // allein. Andersherum nähme der Nachname dem ganzen Namen das Ende weg, und der Vorname bliebe lesbar.
