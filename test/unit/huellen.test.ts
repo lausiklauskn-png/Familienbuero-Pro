@@ -171,6 +171,13 @@ describe('Hüllen (Android, Windows)', () => {
       rmSync(ordner, { recursive: true, force: true });
     }
     const ablauf = lies('.github/workflows/android.yml');
+    // Die Messfassung für den Emulator (mitlesbar) darf nie zusammen mit einer Ausgabe entstehen.
+    const sperre = ablauf.indexOf(
+      "if: inputs.emulator == 'ja' && (inputs.veroeffentlichen == 'ja' || inputs.signieren == 'ja')\n        run: |\n          echo \"::error::",
+    );
+    expect(sperre).toBeGreaterThan(0);
+    expect(sperre).toBeLessThan(ablauf.indexOf('webContentsDebuggingEnabled'));
+    expect(JSON.parse(lies('handy/capacitor.config.json')).android.webContentsDebuggingEnabled).toBe(false);
     const schritt = ablauf.indexOf('node handy/ohne-randlos.mjs dist');
     expect(schritt).toBeGreaterThan(ablauf.indexOf('node bin/einfacher-server.mjs dist'));
     expect(schritt).toBeLessThan(ablauf.indexOf('npx cap add android'));
