@@ -51,8 +51,8 @@ let dran = 0;
 
 /**
  * Hört mit Androids Erkennung zu, bis stopp() kommt. Ein Stopp, bevor sie läuft (Android fragt nach der Erlaubnis, das gewählte Mikrofon
- * wird eingestellt), kennt das Plugin nicht: es meldet kein Ende und finge danach doch noch an. Darum endet es hier sofort, und was dann
- * noch anfängt, wird gleich beendet.
+ * wird eingestellt), kannten Plugins bis 0.1.18 nicht: kein Ende, und danach finge es doch noch an. Darum endet es hier sofort, und was
+ * dann noch anfängt, wird gleich beendet.
  */
 export function androidHoeren(
   sprache: string,
@@ -99,7 +99,7 @@ export function androidHoeren(
   return {
     stopp() {
       if (zu) return;
-      if (!laeuft) return ende();
+      if (!laeuft) ende();
       Promise.resolve(P.stop()).catch(() => ende());
     },
   };

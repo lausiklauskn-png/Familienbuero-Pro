@@ -49,6 +49,9 @@ public class AndroidDiktatPlugin extends Plugin {
     private int fehlerFolge;
     /** Zählt die Diktate: der Nachlauf des alten Stopps darf ein neues Diktat nicht beenden. */
     private int lauf;
+    /** Android fragt gerade nach der Mikrofon-Erlaubnis; ein Stopp währenddessen sagt den Anfang ab (Befund PA, 22.12.2026). */
+    private volatile boolean fragt;
+    private volatile boolean abgesagt;
 
     @PluginMethod public void verfuegbar(PluginCall call) {
         boolean da;
@@ -120,11 +123,13 @@ public class AndroidDiktatPlugin extends Plugin {
     @PluginMethod public void start(PluginCall call) {
         String language = call.getString("language", "de-DE");
         if (language == null || !language.matches("[a-z]{2}-[A-Z]{2}")) { call.reject("Bad language", "DIKTAT_BAD_INPUT"); return; }
-        if (getPermissionState("mikro") != PermissionState.GRANTED) { requestPermissionForAlias("mikro", call, "nachErlaubnis"); return; }
+        if (getPermissionState("mikro") != PermissionState.GRANTED) { abgesagt = false; fragt = true; requestPermissionForAlias("mikro", call, "nachErlaubnis"); return; }
         beginnen(call);
     }
 
     @PermissionCallback private void nachErlaubnis(PluginCall call) {
+        fragt = false;
+        if (abgesagt) { call.resolve(); return; }
         if (getPermissionState("mikro") != PermissionState.GRANTED) { call.reject("Microphone not allowed", "DIKTAT_NOT_ALLOWED"); return; }
         beginnen(call);
     }
@@ -132,6 +137,7 @@ public class AndroidDiktatPlugin extends Plugin {
     @PluginMethod public void stop(PluginCall call) {
         haupt.post(() -> {
             aktiv = false;
+            if (fragt && !abgesagt) { abgesagt = true; notifyListeners("ende", new JSObject().put("fehler", "")); call.resolve(); return; }
             if (erkenner == null || beendet) { ende(""); call.resolve(); return; }
             try { erkenner.stopListening(); } catch (Exception e) { ende(""); }
             // Kommt kein letzter Abschnitt mehr, endet es trotzdem.

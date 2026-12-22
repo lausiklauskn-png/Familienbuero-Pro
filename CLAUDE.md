@@ -229,11 +229,11 @@ die erste Probe in `mikrofon-stopp.test.ts` (17, mit Gegenproben) rot: dann kann
 Drei weitere Fälle (Befund PB, 22.12.2026):
 
 - **Kern scheitert nach dem Öffnen** (kein Tonkanal frei): das Mikrofon blieb an, `aufnehmenSicher` schließt es jetzt.
-- **Android-App:** das Plugin kennt keinen Stopp, bevor es läuft (Erlaubnis-Frage, Mikrofon einstellen), und finge danach doch an. `androidHoeren` und die Weiche der Brücke
+- **Android-App:** das Plugin kannte bis 0.1.18 keinen Stopp, bevor es läuft (Erlaubnis-Frage), und fing danach doch an; seit 0.1.19 sagt es den Anfang ab. `androidHoeren` und die Weiche der Brücke
   im PDF-Teil enden darum sofort und halten an, was dann noch anfängt. Im Testfeld läuft das Einstellen als `vorher` in `aufnehmenSicher`; „Fertig“ gilt auch währenddessen.
 - **Browser mit fest gewähltem Mikrofon:** war schon dicht, auch wenn das Mikrofon des Geräts einspringt; jetzt mit Probe.
 - Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
-  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (3, Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
+  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (4, Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 

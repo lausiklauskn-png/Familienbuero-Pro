@@ -36,8 +36,8 @@ Quelle ist **Familienbüro Pro, `main` nach PR „Spracheingabe: Android ohne Fe
 
 | Datei                                             | SHA-256                                                            | was                                                                                                           |
 | ------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `handy/vorlagen/AndroidDiktatPlugin.java.vorlage` | `be39504af0b04bcc0d521b9bdc9b17f17ff4954ccd3b2d976aaade64d518b573` | Capacitor-Plugin „AndroidDiktat“, `{appId}` wird beim Einbauen durch das Paket ersetzt                        |
-| `lib/sprache/android-diktat.ts`                   | `35b33b505ab3b752baa1946ead84eacc73146ffec9f1b1c7a1e232caa3330343` | Brücke im Web-Teil: `androidMoeglich()`, `androidHoeren(sprache, {beiText, beiTeil, beiEnde}, win, mikrofon)` |
+| `handy/vorlagen/AndroidDiktatPlugin.java.vorlage` | `689ff844c1739388837429e56c703c2ddb72faa07154d93cefbf83b1ae1bd18a` | Capacitor-Plugin „AndroidDiktat“, `{appId}` wird beim Einbauen durch das Paket ersetzt                        |
+| `lib/sprache/android-diktat.ts`                   | `fcfcb88d92e3c2b59938bc2ace2fc1e04d933ee378b5583b603e129bbbadf456` | Brücke im Web-Teil: `androidMoeglich()`, `androidHoeren(sprache, {beiText, beiTeil, beiEnde}, win, mikrofon)` |
 | `lib/sprache/mikrofon.ts`                         | `f137a585c0b82b8c25e9542ea2840ba7b46290f740b74950e7fe2f7ec3aa8349` | Mikrofon-Liste, Wahl (`fb-mikrofon`), `mikrofonVorschalten()` vor `getUserMedia`                              |
 
 Apps ohne Bauschritt (reines JS, z. B. Private Akte, Private Brain Pro): die beiden `.ts` sind typfreies JS bis auf Typangaben; dort

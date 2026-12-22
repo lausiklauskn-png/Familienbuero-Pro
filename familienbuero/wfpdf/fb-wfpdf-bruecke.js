@@ -253,7 +253,6 @@
           if (!laeuft) {
             weg2();
             ende('');
-            return;
           }
           Promise.resolve(DIKTAT.stop()).catch(function () {
             weg2();

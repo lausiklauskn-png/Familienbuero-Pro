@@ -2,6 +2,7 @@ package {appId};
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.ComponentName;
@@ -93,22 +94,36 @@ public class AndroidDiktatPluginTest {
         assertEquals(Arrays.asList("ende"), plugin.gemeldet);
     }
 
-    /** Darauf baut androidHoeren (lib/sprache/android-diktat.ts): ein Stopp während der Erlaubnis-Frage verhindert den Anfang nicht. */
-    @Test public void einStoppWaehrendDerErlaubnisFrageKommtZuFrueh() throws Exception {
-        plugin.erlaubnis = PermissionState.PROMPT;
-        start();
-        assertNotNull(plugin.gefragt);
-        stopp();
-        assertEquals(Arrays.asList(), plugin.gemeldet);
+    private void erlaubt() throws Exception {
         plugin.erlaubnis = PermissionState.GRANTED;
         java.lang.reflect.Method m = AndroidDiktatPlugin.class.getDeclaredMethod("nachErlaubnis", PluginCall.class);
         m.setAccessible(true);
         m.invoke(plugin, plugin.gefragt);
         warte(1);
-        gehoert("spät");
-        assertEquals(Arrays.asList("spät"), plugin.gemeldet);
+    }
+
+    @Test public void einStoppWaehrendDerErlaubnisFrageSagtDenAnfangAb() throws Exception {
+        plugin.erlaubnis = PermissionState.PROMPT;
+        start();
+        assertNotNull(plugin.gefragt);
         stopp();
-        gehoert("");
-        assertEquals(Arrays.asList("spät", "ende"), plugin.gemeldet);
+        stopp();
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+        erlaubt();
+        assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        warte(4000);
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+        // Das nächste Diktat hört wieder zu.
+        start();
+        gehoert("eins");
+        assertEquals(Arrays.asList("ende", "eins"), plugin.gemeldet);
+    }
+
+    @Test public void ohneStoppHoertEsNachDerErlaubnisZu() throws Exception {
+        plugin.erlaubnis = PermissionState.PROMPT;
+        start();
+        erlaubt();
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
     }
 }
