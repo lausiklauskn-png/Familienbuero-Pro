@@ -22,7 +22,7 @@ describe('PDF-Proben in der CI', () => {
       expect(urteil(code, text).ok, `${code} ${text}`).toBe(false);
   });
 
-  it('die CI baut wie veröffentlicht und lässt alle vier laufen', () => {
+  it('die CI baut wie veröffentlicht und lässt alle laufen', () => {
     const ci = lies('.github/workflows/ci.yml');
     expect(ci).toMatch(
       /pnpm run build && node bin\/einfacher-server\.mjs dist\n[\s\S]*run: node bin\/pdf-proben\.mjs\n/,

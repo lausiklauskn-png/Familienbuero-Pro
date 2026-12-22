@@ -1,5 +1,6 @@
 // Familienbüro Pro: Co-Pilot · Zählen und Suchen im gelesenen Dokument. Reine Rechnung auf dem Gerät: kein Netz, kein DOM,
 // kein Editor (Probe test/unit/copilot-textsuche.test.ts). Die KI zählt nie selbst – sie bekommt die Zahl von hier.
+import type { Schnitt } from '../kikern/lauf';
 import type { SuchArt } from '../kikern/werkzeuge';
 
 /** Ein Stück des Dokuments mit seinem Ort: „Absatz 3“, „B7“ oder „Folie 2“. */
@@ -30,6 +31,19 @@ export function treffer(text: string, suche: string, art: SuchArt): Treffer[] {
   return liste;
 }
 
+/** Trifft die Suche nur den Anfang einer Nummer („DE89“ von einer IBAN), zählt als Schreibweise die ganze Nummer: ein Stück davon
+ *  erkennt die Maske nicht. */
+export function ganzeAngabe(text: string, start: number, laenge: number): string {
+  let von = start,
+    bis = start + laenge;
+  if (!/\d/.test(text.slice(von, bis))) return text.slice(von, bis);
+  for (let m; (m = /^[ \u00a0./-]?(?=[\dA-Z]*\d)[\dA-Z]+(?!\p{L})/u.exec(text.slice(bis, bis + 40)));)
+    bis += m[0].length;
+  for (let m; (m = /(?<![\p{L}\p{N}])[\dA-Z]*\d[\dA-Z]*[ \u00a0./-]?$/u.exec(text.slice(0, von).slice(-40)));)
+    von -= m[0].length;
+  return text.slice(von, bis);
+}
+
 export type Zaehlung = { gesamt: number; teile: number; woerter: Array<{ wort: string; zahl: number }> };
 /** Zählt über alle Teile. `woerter` nennt, welche Schreibweisen gefunden wurden (häufigste zuerst). */
 export function zaehlen(teile: Teil[], suche: string, art: SuchArt): Zaehlung {
@@ -41,10 +55,11 @@ export function zaehlen(teile: Teil[], suche: string, art: SuchArt): Zaehlung {
     if (funde.length) mit++;
     gesamt += funde.length;
     for (const f of funde) {
-      const k = f.wort.toLocaleLowerCase('de');
+      const wort = ganzeAngabe(t.text, f.start, f.laenge),
+        k = wort.toLocaleLowerCase('de');
       const e = je.get(k);
       if (e) e.zahl++;
-      else je.set(k, { wort: f.wort, zahl: 1 });
+      else je.set(k, { wort, zahl: 1 });
     }
   }
   const woerter = [...je.values()].sort((a, b) => b.zahl - a.zahl || a.wort.localeCompare(b.wort, 'de'));
@@ -75,10 +90,11 @@ export function zaehlungText(z: Zaehlung, suche: string, art: SuchArt): string {
   return zeilen.join('\n');
 }
 
-export type Fundstelle = { ort: string; ausschnitt: string };
+export type Fundstelle = { ort: string; ausschnitt: string; schnitt?: Schnitt };
 export const FUNDSTELLEN_MAX = 12,
-  UMGEBUNG = 90,
-  ZEILE_GANZ = 400;
+  /** Umgebung je Seite, wenn die Zeile sehr lang ist. Davon fallen nach dem Verdecken 400 Zeichen Rand wieder weg (`nachSchnitt`). */
+  UMGEBUNG = 650,
+  ZEILE_GANZ = 650;
 /** Wo der Ausschnitt um eine Fundstelle beginnt und endet. Liegt der Anfang der Zeile nah genug, beginnt er dort (und nie
  *  mitten in ihr): Regeln der Maske greifen am Zeilenanfang („An Mara Testfeld, …“ – Fund 2/3 der Familienakte). Ein
  *  Ausschnitt, der „… Mara Testfeld“ begänne, nähme der Regel ihr „An“. */
@@ -88,8 +104,8 @@ export function ausschnittGrenzen(text: string, start: number, laenge: number): 
     const e = text.indexOf('\n', start + laenge);
     return e < 0 ? text.length : e;
   })();
-  const von = start - zeileAnfang <= ZEILE_GANZ ? zeileAnfang : start - UMGEBUNG;
-  const bis = zeileEnde - (start + laenge) <= ZEILE_GANZ ? zeileEnde : start + laenge + UMGEBUNG;
+  const von = start - zeileAnfang <= ZEILE_GANZ ? zeileAnfang : Math.max(zeileAnfang, start - UMGEBUNG);
+  const bis = zeileEnde - (start + laenge) <= ZEILE_GANZ ? zeileEnde : Math.min(zeileEnde, start + laenge + UMGEBUNG);
   return { von, bis };
 }
 /** Die ersten Fundstellen mit etwas Umgebung. Der Ausschnitt behält seine Zeilen (die Maske liest am Zeilenanfang). */
@@ -106,11 +122,16 @@ export function fundstellen(
       gesamt++;
       if (stellen.length >= max) continue;
       const { von, bis } = ausschnittGrenzen(t.text, f.start, f.laenge);
-      const mitte = t.text.slice(von, bis).trim();
-      stellen.push({
-        ort: t.ort,
-        ausschnitt: `${von > 0 && t.text[von - 1] !== '\n' ? '… ' : ''}${mitte}${bis < t.text.length && t.text[bis] !== '\n' ? ' …' : ''}`,
-      });
+      const schnitt = {
+        vorne: von > 0 && t.text[von - 1] !== '\n',
+        hinten: bis < t.text.length && t.text[bis] !== '\n',
+      };
+      const roh = t.text.slice(von, bis);
+      stellen.push(
+        schnitt.vorne || schnitt.hinten
+          ? { ort: t.ort, ausschnitt: roh, schnitt }
+          : { ort: t.ort, ausschnitt: roh.trim() },
+      );
     }
   }
   return { stellen, gesamt };

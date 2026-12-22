@@ -121,6 +121,20 @@ if (existsSync(verlauf)) {
 }
 console.log(`Seiten der Vorlage entfernt: ${entfernt} Einträge`);
 
+// Der Assistent der Vorlage sendet Dokumente ohne Maske. In der veröffentlichten App ist er in jeder Sprache gesperrt
+// (`assistentGesperrt` in lib/copilot/einstieg.ts); der Bau ohne dieses Skript und seine Tests bleiben, wie sie sind.
+const editor = resolve(dist, 'editor.html');
+const editorVorher = readFileSync(editor, 'utf8');
+if (!editorVorher.includes('name="fb-assistent"')) {
+  const editorNachher = editorVorher.replace('<head>', '<head><meta name="fb-assistent" content="gesperrt">');
+  if (editorNachher === editorVorher) {
+    console.error('Editorseite: Kopf nicht gefunden, der Assistent der Vorlage wäre nicht gesperrt.');
+    process.exit(1);
+  }
+  writeFileSync(editor, editorNachher);
+}
+console.log('Assistent der Vorlage gesperrt.');
+
 // --- Gegenprobe: der Offline-Worker darf nichts Entferntes vorhalten wollen ----
 // Sein Vorrat wird beim Installieren vollständig geladen; eine fehlende Datei
 // ließe die Installation scheitern und die App liefe nicht mehr ohne Netz.

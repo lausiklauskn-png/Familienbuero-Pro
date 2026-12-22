@@ -22,6 +22,7 @@ import {
 import {
   auftragFahren,
   spur,
+  texteAus,
   type Bild,
   type Bote,
   type Ende,
@@ -34,7 +35,8 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
-import { ebnen } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
+import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
+import { begriffeVon, glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
 export type MaskeProfilSicht = {
@@ -98,12 +100,21 @@ const EINST = 'fb-ki-einst-v1',
   GERAET = 'fb-ki-geraet-v1',
   SCHLUESSEL = 'fb-ki-schluessel-v1',
   PROFIL = 'fb-ki-profil-v1';
+/** Ein Wert als ganzes Wort, auch über einen Zeilenumbruch und gebeugt („Testfelds“). */
+const ganzesWort = (wert: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${wert
+      .split(/\s+/)
+      .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('\\s+')}(?:['’]?s|es|n)?(?![\\p{L}\\p{N}])`,
+    'u',
+  );
 export const FREI_MAX = 200;
 const NAMEN_STUECK = 20_000;
 const NEU_ANGEFANGEN = 'Die Maske verdeckt jetzt mehr. Die KI kennt das Gespräch davor darum nicht mehr.';
 /** Die Prüfliste sieht den rohen Text UND die Fassung ohne unsichtbare Trenner: hinaus geht mit Maske die zweite. */
 const beideFassungen = (pruefen: (text: string) => string[]) => (text: string) => [
-  ...new Set([...pruefen(text), ...pruefen(ebnen(text))]),
+  ...new Set([...pruefen(text), ...pruefen(glaetten(text))]),
 ];
 
 export type Einstellungen = {
@@ -407,7 +418,9 @@ export function bruecke(u: Umgebung) {
   function namenImDokument(tor: Tor): string[] {
     try {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
-      const zeilen = new Set(u.dokument.dokumentTeile().teile.map((t) => t.text));
+      const { teile } = u.dokument.dokumentTeile(),
+        angaben = [...angabenAusTabelle(teile), ...angabenAusText(teile.map((t) => t.text).join('\n'))],
+        zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
       const rechnen = () => {
@@ -419,9 +432,10 @@ export function bruecke(u: Umgebung) {
         stueck += `${z}\n`;
       }
       rechnen();
-      return Object.entries(map)
+      const namen = Object.entries(map)
         .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
         .map(([, wert]) => wert);
+      return [...namen, ...angaben];
     } catch {
       return [];
     }
@@ -438,20 +452,24 @@ export function bruecke(u: Umgebung) {
     const protokoll: GesehenEintrag[] = [];
     /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
      *  verraten)? Dann ginge es mit jeder Frage noch einmal hinaus. */
-    const verlaufVerraet = (sicht: MaskeProfilSicht) => {
+    const verlaufVerraet = (sicht: MaskeProfilSicht, bekannt: Record<string, string>) => {
       const frei = freiLesen(),
         lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
-          ebnen(x).toLocaleLowerCase('de'),
+          glaetten(x).toLocaleLowerCase('de'),
         );
-      const alt = ebnen(JSON.stringify(verlauf)).toLocaleLowerCase('de');
-      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(map)];
+      const altText = glaetten(texteAus(verlauf).join('\n')),
+        alt = altText.toLocaleLowerCase('de');
+      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
+      // Auch Teile eines Namens: stand vorher nur „Sandmoor“ da und die Frage nennt jetzt „Kira Sandmoor“, ist derselbe Mensch gemeint.
+      const teile = begriffeVon(
+        { personen: geheim, stellen: [...sicht.stellen, ...(sicht.nieVerdecken || [])] },
+        frei,
+      ).filter((b) => b.art === 'NAME' && b.teil !== undefined);
+      if (teile.some((b) => b.wert.length >= 3 && ganzesWort(b.wert).test(altText))) return true;
       return geheim.some((w) => {
-        const k = ebnen(w).trim().toLocaleLowerCase('de');
+        const k = glaetten(w).trim().toLocaleLowerCase('de');
         if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
-        const wort = JSON.stringify(k)
-          .slice(1, -1)
-          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?![\\p{L}\\p{N}])`, 'u').test(alt);
+        return ganzesWort(k).test(alt);
       });
     };
     const nachtragen = (auftrag: string, was: string) => protokoll.find((x) => x.id === auftrag)?.geaendert.push(was);
@@ -489,12 +507,6 @@ export function bruecke(u: Umgebung) {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile, sicht } = t;
-          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
-          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht));
-          if (neuAnfang) {
-            verlauf = [];
-            verlaufOffen = false;
-          }
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -506,7 +518,15 @@ export function bruecke(u: Umgebung) {
                 nameHinaus = v.text;
                 map = v.map;
               }
-            } else nameHinaus = name;
+            } else nameHinaus = Object.keys(map).length && tor.klartext ? tor.klartext(name) : name;
+          }
+          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
+          // Was erst diese Frage als Name verrät, zählt schon mit: sonst ginge der alte Verlauf noch einmal lesbar mit.
+          const bekannt = modus === 'maske' ? tor.verdecken(frage, map).map : map;
+          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht, bekannt));
+          if (neuAnfang) {
+            verlauf = [];
+            verlaufOffen = false;
           }
           const aus = WERKZEUG_TAFEL.filter((x) => !werkzeugAn(x.name, e.werkzeuge)).map((x) => x.name);
           const lage = [
@@ -689,7 +709,7 @@ export function bruecke(u: Umgebung) {
       if (!Object.keys(kopieMap).length) return { text: antwort, hinweise: [] };
       const t = await torBauen(false);
       if (!t) return { text: antwort, hinweise: ['Die Maske ließ sich nicht laden.'] };
-      const r = t.tor.zurueck(antwort, kopieMap);
+      const r = t.tor.zurueck(antwort, kopieMap, kopieGesendet);
       return { text: r.text, hinweise: t.tor.pruefen(antwort, r.text, kopieMap, kopieGesendet) };
     },
     /** Was hinter einem Platzhalter des kopierten Auftrags steht (nur für die Anzeige auf dem Gerät). */

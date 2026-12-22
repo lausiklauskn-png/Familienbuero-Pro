@@ -132,8 +132,8 @@ jobs:
             test-results/
           retention-days: 7
 
-  # Familienbüro Pro: die Browser-Proben des PDF-Teils am gebauten Stand, wie er veröffentlicht wird (Datenschutz: gelöschte
-  # Seiten, Datenverlust, Dokumentansicht). bin/pdf-proben.mjs wertet Fehlercode UND Schlusszeile.
+  # Familienbüro Pro: die Browser-Proben des PDF-Teils am gebauten Stand, wie er veröffentlicht wird (Datenverlust,
+  # Dokumentansicht, Texterkennung). bin/pdf-proben.mjs wertet Fehlercode UND Schlusszeile.
   pdf-proben:
     name: PDF-Proben
     runs-on: ubuntu-latest
@@ -149,6 +149,10 @@ jobs:
 
       - name: Bauen wie veröffentlicht
         run: pnpm run build && node bin/einfacher-server.mjs dist
+
+      # Die Gegenprobe in wfpdf-datenverlust nimmt app.js von vor der Behebung; der Checkout holt nur den neuesten Stand.
+      - name: Alten Stand für die Gegenprobe holen
+        run: git fetch --no-tags --depth=1 origin 623f647d26eedf39e538d9ad9baa29ec3bb44922
 
       - name: PDF-Proben am gebauten Stand
         run: node bin/pdf-proben.mjs

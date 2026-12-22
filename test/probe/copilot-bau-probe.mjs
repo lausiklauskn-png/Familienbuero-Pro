@@ -133,6 +133,31 @@ try {
   await p.click('[data-cform="profil"] button[type="submit"]');
   await p.waitForSelector('[data-profil]');
   await p.click('[data-tafel="profil"] [data-c="tafel-zu"]');
+  // Handy quer (zwischen Statusleiste und Tasten), auch mit offener Tastatur: Eingabe und Senden bleiben im Fenster.
+  const eingabeSichtbar = () =>
+    p.evaluate(() => {
+      const f = document.querySelector('#cp').getBoundingClientRect();
+      return ['#cp-feld', '#cp-senden'].every((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return r.height > 30 && r.top >= f.top && r.bottom <= f.bottom && f.bottom <= innerHeight && f.top >= 0;
+      });
+    });
+  for (const [w, h] of [
+    [360, 668],
+    [692, 336],
+    [692, 312],
+    [692, 170],
+  ]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(300);
+    soll(await eingabeSichtbar(), `${w}×${h}: Eingabe und Senden im Fenster sichtbar`);
+  }
+  await p.setViewportSize({ width: 692, height: 336 });
+  await p.addStyleTag({
+    content: '@media(max-height:480px){.cp{height:66svh!important}.cp-wege{display:flex!important}}',
+  });
+  soll(!(await eingabeSichtbar()), 'Gegenprobe quer ohne die Regel: die Eingabe läge unter dem Rand');
+  await p.setViewportSize({ width: 1280, height: 800 });
   await p.fill('#cp-feld', 'Worum geht es?');
   await p.click('#cp-senden');
   await p.waitForSelector('.cp-antw:not(.fehler), [data-meldung]', { timeout: 60000 });
@@ -219,6 +244,55 @@ try {
   const wieder = await auftrag('Und weiter?', [gut()]);
   soll(wieder.length === 1 && !lesbar(wieder), 'zurück auf die Maske: kein Klartext von vorher', lesbar(wieder));
   soll(fremd.length === 0, 'keine Anfrage an andere Adressen', fremd.slice(0, 3).join(' '));
+  // Der Assistent der Vorlage sendet ohne Maske: in der veröffentlichten App gibt es ihn in keiner Sprache und nicht eingebettet.
+  const assistent = async (frage, ohneMarke = false) => {
+    const q = await ctx.newPage();
+    // Ein Browser mit eigener KI (WebMCP): was die Seite ihr anbietet, wird hier gezählt.
+    await q.addInitScript(() => {
+      window.__angeboten = [];
+      const merken = (t) => void window.__angeboten.push(t.name);
+      Object.defineProperty(document, 'modelContext', {
+        value: { registerTool: merken, unregisterTool() {}, provideContext: (c) => c.tools.forEach(merken) },
+      });
+    });
+    if (ohneMarke)
+      await q.route('**/editor.html*', async (r) => {
+        const a = await r.fetch();
+        await r.fulfill({ response: a, body: (await a.text()).replace(/<meta name="fb-assistent"[^>]*>/, '') });
+      });
+    await q.goto(`${BASIS}/editor.html?new=docx&${frage}`);
+    for (let i = 0; i < 90; i++) {
+      const r = q.frames().find((x) => x.name() === 'frameEditor');
+      if (r && (await r.$('#box-right-btn-group').catch(() => null))) break;
+      await q.waitForTimeout(500);
+    }
+    await q.waitForTimeout(3000);
+    await q.evaluate(() => window.__toggleAgentPanel?.());
+    let zahl = await q.locator('.agent-panel, .agent-sidebar-entry').count();
+    for (const r of q.frames()) if (r !== q.mainFrame()) zahl += await r.locator('.agent-sidebar-entry').count();
+    const angeboten = await q.evaluate(() => window.__angeboten);
+    await q.close();
+    return { zahl, angeboten };
+  };
+  const [en, eingebettet, gegen] = await Promise.all([
+    assistent('locale=en'),
+    assistent('locale=de&embed=true'),
+    assistent('locale=en', true),
+  ]);
+  soll(en.zahl === 0, 'Englisch: der Assistent der Vorlage ist gesperrt', String(en.zahl));
+  soll(eingebettet.zahl === 0, 'eingebettet: der Assistent der Vorlage ist gesperrt', String(eingebettet.zahl));
+  soll(gegen.zahl > 0, 'Gegenprobe ohne die Marke: der Assistent wäre da', String(gegen.zahl));
+  const deutsch = await assistent('locale=de');
+  soll(
+    deutsch.angeboten.length === 0 && en.angeboten.length === 0,
+    'eine KI im Browser bekommt keine Werkzeuge zum Lesen des Dokuments',
+    [...deutsch.angeboten, ...en.angeboten].join(' '),
+  );
+  soll(
+    gegen.angeboten.includes('get_document_text'),
+    'Gegenprobe ohne die Marke: sie bekäme den Text ohne Maske',
+    gegen.angeboten.join(' '),
+  );
   // Startseite: Wackel-Knöpfchen führt zur Seite
   await p.goto(`${BASIS}/`);
   await p.click('#was-kann');

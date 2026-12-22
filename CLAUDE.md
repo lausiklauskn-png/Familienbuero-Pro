@@ -141,23 +141,39 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
   PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
   Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
   `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
-- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 58 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
+- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 61 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
   `native/` und `fb-*`); rot bleiben dort nur Teile, die dessen App-Hülle oder Bibliothek brauchen. Am Gerät ungeprüft.
 
-## PDFs ohne Reste (22.12.2026, Fassung 0.1.16, Datenschutz)
+## Fassung 0.1.16 nur für Android (22.12.2026, Entscheidung HS5)
 
-In 0.1.15 (Android ausgegeben, Windows von HS5 angehalten) blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei. Seit 0.1.16 schreibt der
+Maske im Co-Piloten, Android ohne Neustart (Testbau ohne Veröffentlichung grün, Lauf 51066419070), CI-Job „PDF-Proben“. **Windows überspringt 0.1.16** (steht auf 0.1.14 und geht direkt auf 0.1.17). Grund: seit 0.1.15
+bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen“ ist darum bis 0.1.17 ausgeblendet (`fb-wfpdf-thema.css`, letzter Block; Probe
+`wpp-dokument-probe.mjs`). Der Baustein dagegen und die verlorenen Striche beim Markieren liegen im Zweig `claude/pdf-ohne-reste` (PR #62) und warten auf die Freigabe
+aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
+einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
+
+## PDFs ohne Reste (22.12.2026, Fassung 0.1.17, Datenschutz)
+
+In 0.1.15 (Android ausgegeben, Windows von HS5 angehalten) blieben im PDF-Teil gelöschte Seiten unsichtbar in der Datei. In 0.1.16 war „Löschen“ ausgeblendet. Seit 0.1.17 schreibt der
 Baustein `pro-pdf-rein.js` (Workflow PDF Pro @ `562b166`, Fassung 2, byte-gleich unter `familienbuero/wpp/`) um `PDFDocument.save` alles ohne Reste;
 `native-pdf-rein.js` schließt ihn an und bereinigt schon abgelegte Dateien beim ersten Lesen (Original und unterschriebene PDFs bleiben gleich; scheitert
 es, wird gespeichert und gewarnt). Gilt für Löschen, Als neues PDF, Zusammenführen, Aufteilen, Stapel, radierte Notizen und alte Werte eingelesener Formulare; `app.js`/`stapel.js` im Klon
 unverändert. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue Ladestelle braucht den Baustein** (Probe `wpp-bausteine.test.ts`).
 
 - ⚠ **Fassungen 1 bis 4 sind nicht freigegeben** (Abnahme HS-WPP 22.12.: Speichern verlor Schriften bei PDFs mit Syntaxfehler, Kürzen gemeinsamer
-  Ressourcen konnte sichtbare Bilder entfernen). 0.1.16 geht erst mit der von HS5 genannten Fassung (frühestens 5) hinaus; bis dahin nichts zusammenführen.
+  Ressourcen konnte sichtbare Bilder entfernen). 0.1.17 geht erst mit der von HS5 genannten Fassung (frühestens 5) hinaus; bis dahin nichts zusammenführen.
   Tausch: `bin/wpp-nachziehen.mjs`, dann `bin/wfpdf-nachziehen.mjs`; bei `grund` (auch `gemeinsam`, `angehaengt`) muss ein kurzer Hinweis erscheinen.
 - Die Sicherung des PDF-Teils liest über `WFP.DB.getFile` und nimmt damit den gereinigten Stand (gemessen, auch als erster Leser).
 - Probe `test/probe/pdf-rein-probe.mjs` 44, dazu 6 gemessene Grenzen; Gegenprobe ohne Baustein findet die Reste. Am Gerät ungeprüft.
+
+## Handy-Ränder: Android-Tasten und quer (22.12.2026, für 0.1.17)
+
+- **Capacitor (SystemBars, 8.5.3) hält jede Seite ohne `viewport-fit=cover` selbst frei** (Statusleiste, Tasten, Aussparung, Tastatur): Startseite, Editor mit Co-Pilot und ✦,
+  Verlauf, Einstellungen. Dort keine Abstände von Hand. Der PDF-Klon trägt `cover` und lag mit Drei-Tasten-Leiste unter den Tasten (hoch 9, quer 3 Knöpfe). Die Brücke nimmt
+  die Angabe in der Android-App weg, bevor die Seite malt; im Browser bleibt sie. `env()` ist dann 0, nichts wird doppelt abgezogen.
+- **Co-Pilot am Handy quer:** das Eingabefeld lag unter dem Fensterrand. Bis 480 px Höhe nutzt das Fenster die ganze Höhe ohne Vorschlagszeile, bis 270 px (Tastatur) nur Kopf und Eingabe.
+- Proben `wpp-dokument-probe.mjs` 65 (Teil `tasten`, Regel von Capacitor nachgestellt, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Nicht am Gerät: Drei-Tasten-Leiste, Gesten, Tastatur, Klapphandy.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
@@ -175,7 +191,16 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 - Proben `ocr-korrektur.test.ts` 6, `schmale-rahmen.test.ts` 3, Browser `test/probe/ocr-korrektur-probe.mjs` 46 (gegen den Bau 0.1.14: 15 rot). Nicht am Gerät.
 
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
-unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 58, je mit Gegenprobe.
+unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
+
+## Veröffentlichung 0.1.15 – nur Android (22.12.2026)
+
+**Android veröffentlicht** (ausgelöst von HS5, Stand main `186e0c3` = #59, dazu #57 und #60): `android-v0.1.15` (Lauf 51041381096, APK
+254 178 462 B, SHA-256 `dbb6be63…3441`, versionCode 115, Zertifikat `f3c5b518…ff0c`; im selben Lauf auf den Update-Server gelegt und
+von außen geprüft). Web-App über Pages vom selben Stand (Lauf 51041268748). Laut Hauptsitzung anonym geladen und gegen die `.sha256`-Datei
+geprüft. **Windows 0.1.15 wird nicht veröffentlicht:** den Lauf 51041385729 hat die Hauptsitzung wegen eines Datenschutz-Funds abgebrochen
+(gelöschte PDF-Seiten bleiben in der Datei). Die Behebung kommt mit **0.1.17** – 0.1.15 nicht erneut ausgeben. Marktplatz Spezial spiegelt
+selbst: Android 0.1.15, Windows bleibt 0.1.14.
 
 ## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
 
@@ -361,10 +386,24 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu.
   **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
   Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
-  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben. Verrät der alte Verlauf etwas, das jetzt
+  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
   verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
   wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
-  Proben `copilot-dicht.test.ts` 20 (die sechs neuen Arten am Stand davor rot), `copilot-bau-probe.mjs` 23.
+  Proben `copilot-dicht.test.ts` 40 (darin 1500 Zufallstexte), `tabellen-angaben.test.ts` 7, `copilot-bau-probe.mjs` 33.
+- **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
+  (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
+  für den Namen. Ganze Namen vor Nachnamen vor Namensteilen, sonst bleibt der Vorname stehen. Verglichen wird geglättet (Striche, Leerzeichen, Zeilentrenner), hinaus und
+  zurück geht die Schreibweise des Dokuments (`schreibweisen`); nur unsichtbare Zeichen und zerlegte Umlaute werden bereinigt. Nach „offen“ führt der Lauf Platzhalter von vorher
+  zurück; ein Name, den erst die Frage verrät, lässt den Verlauf neu beginnen. Leicht veränderte Platzhalter werden erkannt, unbekannte gemeldet;
+  „[Name 1]“ nie, „[NAME-1]“ nur, wenn es nicht im Gesendeten stand (Musterbrief). Tabellen: `tabellen-angaben.ts`
+  liest Kopfzeile und Beschriftung links, auch aus Tabellen, die als Text dastehen. Lange Zeilen: erst verdecken, dann schneiden (`Schnitt`). Fehlertexte beim Lesen gehen nie hinaus.
+- **Assistent der Vorlage gesperrt (22.12.2026):** er sendet ohne Maske. `bin/einfacher-server.mjs` setzt in der veröffentlichten App die Marke `fb-assistent`; damit gibt es ihn in
+  keiner Sprache und nicht eingebettet, und die Werkzeuge für eine KI im Browser (`lib/web-mcp.ts`) werden nicht angemeldet. Der Bau ohne dieses Skript und die Tests der Vorlage bleiben unverändert.
+- **0.1.17:** weitere und englische Tabellenköpfe; fehlt in einer Text-Tabelle eine Zelle, gilt jede, die zu einem Kopf passt; Leerzeile beendet sie nicht; Namensteile zählen bei der
+  Verlaufsprüfung; „Stellplatz 20,00 EUR“ und „Catering 12.10.2026“ bleiben lesbar; halbe und nackte Platzhalter werden zurückgeführt, Reste gemeldet. Weiter offen: Sachen in einer Spalte
+  „Name“ werden verdeckt, wenn kein Warenkopf danebensteht; steht im Dokument selbst ‹NAME-1›, kommt es als ⟦NAME-1⟧ zurück.
+- Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
+  Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
   steht auf eigener Zeile (`teileText`), eine Fundstelle beginnt an der Zeile (`ausschnittGrenzen`). Sonst verliert die Regel für die
   Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.

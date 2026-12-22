@@ -22,7 +22,7 @@ import 'ranui/button';
 import 'ranui/card';
 import { initWebMcp } from './lib/web-mcp';
 import { createAgentEntry } from './lib/agent-entry';
-import { copilotEinstieg } from './lib/copilot/einstieg';
+import { assistentGesperrt, copilotEinstieg } from './lib/copilot/einstieg';
 import { isEmbedMode } from './lib/embed-mode';
 import { hasUnsavedChanges, installUnsavedChangesGuard } from './lib/unsaved-guard';
 import { initDocumentHistory } from './lib/history';
@@ -49,7 +49,8 @@ initEvents();
 initEmbedApi();
 // WebMCP (browser-agent tools): no-op unless the browser exposes
 // document/navigator.modelContext and this is a top-level window.
-initWebMcp();
+// Familienbüro Pro: in der veröffentlichten App nicht: eine fremde KI bekäme darüber Text und Dateinamen ohne Maske.
+if (!assistentGesperrt()) initWebMcp();
 
 // Warn before an accidental close/reload throws away edits that never reached
 // the user's disk. No-op in embed mode -- the host page owns that UX.
@@ -118,7 +119,14 @@ const isReadonly = parseReadonly(readonly);
 // A discoverable product entry; shared URL flags never opt a user in.
 // Familienbüro Pro: bei deutscher Oberfläche ist der Co-Pilot „Mit KI arbeiten“ der einzige KI-Eingang (mit Maske, eigener
 // Kern, lib/copilot/); der Assistent der Vorlage sendet ohne Maske und wird dort nicht angelegt. Sonst gilt die Vorlage.
-const agentEntry = getLanguage() === 'de' && !isEmbedMode() ? copilotEinstieg() : createAgentEntry();
+// In der veröffentlichten App (bin/einfacher-server.mjs setzt die Marke) ist er in jeder Lage gesperrt, auch in anderen Sprachen und
+// eingebettet: aus einem Dokument geht nichts ohne Maske hinaus (Durchsicht vom 22.12.2026).
+const agentEntry =
+  getLanguage() === 'de' && !isEmbedMode()
+    ? copilotEinstieg()
+    : assistentGesperrt()
+      ? { toggle: () => undefined }
+      : createAgentEntry();
 const toggleAgentPanelLazy = (): void => agentEntry.toggle();
 (window as unknown as { __toggleAgentPanel?: () => void }).__toggleAgentPanel = toggleAgentPanelLazy;
 window.addEventListener('message', (event: MessageEvent) => {

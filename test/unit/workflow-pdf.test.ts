@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -121,5 +130,28 @@ describe('Workflow PDF als eigener Teil', () => {
     // Gegenprobe: so ein Tor würde gefunden.
     expect('const o = WFP.DB; WFP.DB = { get: (...a) => o.get(...structuredClone(a)) };').toMatch(ersetzt);
     expect(lies('familienbuero/workflow-pdf/assets/db.js')).toMatch(/const DB = \{\s*aendern,/);
+  });
+});
+
+describe('Kein KI-Richter und kein Mycel im Klon (22.12.2026)', () => {
+  const klon = resolve(__dirname, '../../familienbuero/workflow-pdf');
+  // Der Richter sendet Frage und Treffer-Titel im Klartext. Er sitzt in Modul 04, angestoßen vom Mycel-Fenster (Modul 23).
+  const ruftRichter = (text: string) => /\b(?:hybridMatch|queryLocalJudged|explainMatchLLM)\b/.test(text);
+  it('Modul 23 fehlt, der Knoten wird nicht geladen, und keine Datei ruft den Richter in Modul 04 auf', () => {
+    expect(existsSync(resolve(klon, 'sbkim'))).toBe(false);
+    const dateien = readdirSync(resolve(klon, 'assets'), { recursive: true, encoding: 'utf8' })
+      .filter((n) => /\.m?js$/.test(n))
+      .map((n) => `assets/${n}`);
+    expect(dateien.length).toBeGreaterThan(10);
+    for (const n of ['index.html', ...dateien]) {
+      const text = readFileSync(resolve(klon, n), 'utf8');
+      expect(ruftRichter(text), n).toBe(false);
+      // Die Startdatei des Knotens liegt byte-gleich im Klon; sie nennt sich nur selbst.
+      if (n !== 'assets/sbkim-init.js')
+        expect(text, n).not.toMatch(/(?:src\s*=|import)[^\n]{0,80}(?:sbkim-init|23_rendezvous)/);
+    }
+    // Gegenproben: das Modul trägt die Aufrufe, und die Quelle von Workflow PDF lüde den Knoten.
+    expect(ruftRichter(readFileSync(resolve(klon, 'vendor/sbkim/04_match.js'), 'utf8'))).toBe(true);
+    expect('<script defer src="assets/sbkim-init.js?v=1"></script>').toMatch(/src\s*=[^\n]{0,80}sbkim-init/);
   });
 });
