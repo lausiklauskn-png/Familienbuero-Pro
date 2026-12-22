@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -121,5 +121,23 @@ describe('Workflow PDF als eigener Teil', () => {
     // Gegenprobe: so ein Tor würde gefunden.
     expect('const o = WFP.DB; WFP.DB = { get: (...a) => o.get(...structuredClone(a)) };').toMatch(ersetzt);
     expect(lies('familienbuero/workflow-pdf/assets/db.js')).toMatch(/const DB = \{\s*aendern,/);
+  });
+});
+
+describe('Kein KI-Richter und kein Mycel im Klon (22.12.2026)', () => {
+  const klon = resolve(__dirname, '../../familienbuero/workflow-pdf');
+  // Der Richter sendet Frage und Treffer-Titel im Klartext. Er sitzt im Mycel-Fenster (Modul 23), und das kommt nicht mit.
+  const aufrufe = (texte: string[]) =>
+    texte.filter((t) => /explainMatch|callLLM|KiRichter|SbkimRendezvous(?:Ui|UI)\b/.test(t)).length;
+  it('Modul 23 fehlt, der Knoten wird nicht gestartet, und niemand ruft den Richter in Modul 04 auf', () => {
+    expect(existsSync(resolve(klon, 'sbkim'))).toBe(false);
+    const index = readFileSync(resolve(klon, 'index.html'), 'utf8');
+    expect(index).not.toMatch(/<script[^>]*(?:sbkim-init|23_rendezvous)/);
+    const assets = readdirSync(resolve(klon, 'assets')).filter((n) => n.endsWith('.js'));
+    expect(assets.length).toBeGreaterThan(10);
+    const texte = assets.map((n) => readFileSync(resolve(klon, 'assets', n), 'utf8'));
+    expect(aufrufe([index, ...texte])).toBe(0);
+    // Gegenprobe: das Modul selbst trägt ihn, die Suche fände einen Aufruf.
+    expect(aufrufe([readFileSync(resolve(klon, 'vendor/sbkim/04_match.js'), 'utf8')])).toBe(1);
   });
 });
