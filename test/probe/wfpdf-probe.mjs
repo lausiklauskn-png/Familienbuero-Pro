@@ -411,8 +411,8 @@ const dp = await doppelt.newPage();
 await dp.route('**/workflow-pdf/index.html*', async (r) => {
   const a = await r.fetch();
   const html = (await a.text()).replace(
-    '<script defer src="assets/stapel.js?v=1"></script>',
-    '<script defer src="assets/stapel.js?v=1"></script><script defer src="assets/stapel.js?v=1#2"></script>',
+    /<script defer src="assets\/stapel\.js\?v=(\d+)"><\/script>/,
+    '$&<script defer src="assets/stapel.js?v=$1#2"></script>',
   );
   await r.fulfill({ response: a, body: html });
 });
