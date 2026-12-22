@@ -219,6 +219,13 @@ Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan
   (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
 - Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
 
+## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
+
+Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während
+Android nach der Erlaubnis fragte, ging der Stopp im Editor und im Co-Piloten verloren. `lib/sprache/aufnahme-sicher.ts` beendet sofort und schließt ein Mikrofon, das noch aufgeht;
+Editor und Co-Pilot starten **nur über `diktatStarten`** (gibt den Halt sofort zurück), das Testfeld nimmt `aufnehmenSicher`. Sprachkern unverändert; ist er an der Quelle behoben (MR, MX), wird
+die erste Probe in `mikrofon-stopp.test.ts` (7, mit Gegenproben) rot: dann kann der Baustein weg. Browser `editor-mikro-probe.mjs` 25, `sprache-probe.mjs` 35. Echtes Mikrofon ungeprüft.
+
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 
 - **Klon auf Workflow PDF 1.2.13** @ `93a91f8`. Der Kern lädt `pro-pdf-rein.js` jetzt selbst (doppelt geladen ist gewollt, die neuere Fassung gilt). Vor dem Weitergeben

@@ -12,6 +12,7 @@ import {
   type ErkennungsLauf,
 } from '../../familienbuero/sprachkern/spracherkennung.mjs';
 import { mikroErlaubnis } from '../../familienbuero/sprachkern/modellablage.mjs';
+import { aufnehmenSicher } from './aufnahme-sicher';
 import { googleHoeren, googleMoeglich, sprachfensterEinrichten } from './google';
 import { WEITER_SPEICHER, standLesen, wahl, wegJetzt } from './erkennung';
 import { androidDiktat, androidHoeren, androidMoeglich } from './android-diktat';
@@ -33,13 +34,56 @@ export function diktatMoeglich(win: Window = window): boolean {
 
 let hintergrund = false;
 
+/**
+ * Diktat starten und sofort einen Halt in der Hand haben. Bis das Mikrofon offen ist, vergeht Zeit (Stand lesen, Android fragt nach der
+ * Erlaubnis): ein Tipp auf „Fertig“ in dieser Zeit beendet das Diktat sofort, und danach geht kein Mikrofon mehr auf.
+ */
+export function diktatStarten(sprache: string, h: DiktatHandlungen, win: Window = window): { stopp(): void } {
+  let abgesagt = false;
+  let beendet = false;
+  let sitzung: { stopp(): void } | null = null;
+  const ende = (fehler?: string): void => {
+    if (beendet) return;
+    beendet = true;
+    h.beiEnde(fehler);
+  };
+  diktieren(
+    sprache,
+    {
+      beiText: (t) => h.beiText(t),
+      beiPhase: (p) => {
+        if (!beendet) h.beiPhase(p);
+      },
+      beiEnde: ende,
+    },
+    win,
+    () => abgesagt,
+  ).then(
+    (s) => {
+      sitzung = s;
+      if (abgesagt) s.stopp();
+    },
+    () => ende('geraet'),
+  );
+  return {
+    stopp() {
+      if (sitzung) return sitzung.stopp();
+      abgesagt = true;
+      ende();
+    },
+  };
+}
+
 export async function diktieren(
   sprache: string,
   h: DiktatHandlungen,
   win: Window = window,
+  abgesagt: () => boolean = () => false,
 ): Promise<{ stopp(): void }> {
+  const nichts = { stopp() {} };
   sprachfensterEinrichten(win);
   const s = await standLesen();
+  if (abgesagt()) return nichts;
   const weg = wegJetzt(sprache, s, win);
   if (weg === 'android')
     return androidHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win, androidMikrofon());
@@ -58,14 +102,18 @@ export async function diktieren(
 
   if (!(await mikroErlaubnis({ wo: 'editor', schluessel: WEITER_SPEICHER, vorher: freigeben }))) {
     h.beiEnde('not-allowed');
-    return { stopp() {} };
+    return nichts;
+  }
+  if (abgesagt()) {
+    h.beiEnde();
+    return nichts;
   }
   if (!hintergrund) {
     // Ist die App im Hintergrund, kommt das Modell aus dem Arbeitsspeicher (die Dateien bleiben).
     hintergrund = true;
     freigebenImHintergrund(win.document);
   }
-  const Klasse = geraetErkennung({ stufe: wahl().stufe, beiPhase: (p) => h.beiPhase(p) });
+  const Klasse = geraetErkennung({ stufe: wahl().stufe, aufnahme: aufnehmenSicher, beiPhase: (p) => h.beiPhase(p) });
   let aus = false;
   let lauf: ErkennungsLauf | null = null;
   let google: { stopp(): void } | null = null;

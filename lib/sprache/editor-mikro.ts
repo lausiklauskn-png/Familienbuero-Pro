@@ -9,7 +9,7 @@
  * steht in den Einstellungen der Startseite (sprache.html).
  */
 import { DENKT_CSS, denktPlatz } from './denkt';
-import { diktatMoeglich, diktieren, type Phase } from './diktat';
+import { diktatMoeglich, diktatStarten, type Phase } from './diktat';
 import { DIKTAT_SPRACHEN, L, diktatSprache, diktatSpracheSichern, kurzzeichen } from './erkennung';
 
 interface EditorApi {
@@ -156,7 +156,7 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
 
   let laeuft: { stopp(): void } | null = null;
   let anfang = true;
-  knopf.addEventListener('click', async (ereignis) => {
+  knopf.addEventListener('click', (ereignis) => {
     ereignis.stopPropagation();
     wahl.hidden = true;
     if (laeuft) {
@@ -165,8 +165,7 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
     }
     anfang = true;
     beschriften(true);
-    laeuft = { stopp() {} };
-    const sitzung = await diktieren(
+    laeuft = diktatStarten(
       diktatSprache(),
       {
         beiText: (t) => {
@@ -193,7 +192,6 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
       },
       parent,
     );
-    if (laeuft) laeuft = sitzung;
   });
 
   for (const [code, kurz, name] of DIKTAT_SPRACHEN) {

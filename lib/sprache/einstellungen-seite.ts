@@ -25,7 +25,6 @@ import {
   trefferquote,
   urteilText,
   wegFuer,
-  aufnehmen,
   type Stufe,
 } from '../../familienbuero/sprachkern/spracherkennung.mjs';
 import {
@@ -58,6 +57,7 @@ import {
   wahlSichern,
   type Stand,
 } from './erkennung';
+import { aufnehmenSicher } from './aufnahme-sicher';
 import { googleHoeren, googleMoeglich, sprachfensterEinrichten } from './google';
 import { androidDiktat, androidHoeren, androidMoeglich } from './android-diktat';
 import {
@@ -391,7 +391,7 @@ export async function seiteAufbauen(wurzel: HTMLElement, meldung: HTMLElement): 
       window.setTimeout(loesen, 61000);
       window.addEventListener('pagehide', loesen, { once: true });
     }
-    const a = aufnehmen({ maxSek: 60, stilleEnde: Infinity });
+    const a = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity });
     aufn = a;
     let ton: { audio: Float32Array };
     try {

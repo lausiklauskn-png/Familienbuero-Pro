@@ -42,7 +42,12 @@ export interface Aufnahme {
   fertig: Promise<{ audio: Float32Array; rate: number; sek: number }>;
   stopp(): void;
 }
-export function aufnehmen(o?: { maxSek?: number; stilleEnde?: number; beiPegel?: (p: number) => void }): Aufnahme;
+export function aufnehmen(o?: {
+  maxSek?: number;
+  stilleEnde?: number;
+  beiPegel?: (p: number) => void;
+  medien?: Pick<MediaDevices, 'getUserMedia'>;
+}): Aufnahme;
 export interface ErkennungsLauf {
   lang: string;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -58,4 +63,5 @@ export function geraetErkennung(o?: {
   beiArbeit?: (an: boolean) => void;
   beiPhase?: (p: '' | 'hoert' | 'laedt' | 'erkennt') => void;
   url?: string;
+  aufnahme?: typeof aufnehmen;
 }): new () => ErkennungsLauf;

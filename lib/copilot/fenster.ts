@@ -4,7 +4,7 @@
 // Vollbild. Am Kopf ziehen verschiebt es. Hier steht nur die Oberfläche; Kern, Tor, Maske, Werkzeuge und der einzige Netzweg
 // stehen hinter der Brücke (lib/copilot/bruecke.ts). Geändert wird im Dokument nur über G.bestaetigen() – nach dem Tipp an der Karte.
 import { MAX_BILDER, type Bild } from '../kikern/lauf';
-import { diktatMoeglich, diktieren } from '../sprache/diktat';
+import { diktatMoeglich, diktatStarten } from '../sprache/diktat';
 import { diktatSprache } from '../sprache/erkennung';
 import { BILD_ARTEN, bildVorbereiten } from './bild';
 import { OHNE_MASKE, type Bruecke, type Gespraech, type ProfilArt, type ProfilZeile } from './bruecke';
@@ -722,7 +722,7 @@ export function fenster(o: FensterLage) {
     Z.mikro = false;
     $('cp-mikro')?.classList.remove('an');
   }
-  async function mikro() {
+  function mikro() {
     if (Z.mikro) return mikroAus();
     if (!diktatMoeglich(win))
       return melden(
@@ -733,7 +733,7 @@ export function fenster(o: FensterLage) {
     Z.mikro = true;
     $('cp-mikro')?.classList.add('an');
     try {
-      diktat = await diktieren(
+      diktat = diktatStarten(
         diktatSprache(),
         {
           beiText: (t) => {
