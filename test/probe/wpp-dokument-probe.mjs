@@ -191,6 +191,26 @@ async function bearbeiten() {
   await pg.focus('#wppSeiten [data-seite-karte="2"]');
   await pg.keyboard.press('Alt+ArrowLeft');
   await pg.keyboard.press('Alt+ArrowLeft');
+  // 0.1.16: „Löschen“ ist nicht erreichbar, weder mit Maus oder Finger noch mit der Tastatur (kommt mit 0.1.17 zurück)
+  const loeschen = () =>
+    pg.evaluate(() => {
+      const k = [...document.querySelectorAll('#wppSeiten [data-seite-weg]')];
+      k.forEach((b) => b.focus());
+      return { da: k.length, sichtbar: k.filter((b) => b.offsetWidth || b === document.activeElement).length };
+    });
+  const jetzt = await loeschen();
+  soll(
+    jetzt.da === 3 && jetzt.sichtbar === 0,
+    `Seitenraster ohne „Löschen“ (${jetzt.sichtbar} von ${jetzt.da} erreichbar)`,
+  );
+  soll(await pg.isVisible('#wppSeiten [data-seite-drehen]'), 'Seitenraster: „Drehen“ bleibt');
+  await pg.evaluate(
+    () =>
+      [...document.styleSheets].find((s) => /fb-wfpdf-thema/.test(s.href)) &&
+      (document.querySelector('link[href*="fb-wfpdf-thema"]').disabled = true),
+  );
+  soll((await loeschen()).sichtbar === 3, 'Gegenprobe: ohne die Regel des Familienbüros wäre „Löschen“ da');
+  await pg.evaluate(() => (document.querySelector('link[href*="fb-wfpdf-thema"]').disabled = false));
   await pg.click('#wppSeiten [data-seiten-ok]');
   await pg.waitForFunction(() => /Seiten übernommen/.test(document.getElementById('toast').textContent));
   soll((await gespeichert(pg, id)).blatt === '312', 'Seiten umgeordnet und gespeichert');

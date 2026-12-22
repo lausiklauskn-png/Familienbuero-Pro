@@ -11,6 +11,7 @@
     "familienbuero/workflow-pdf/**",
     "familienbuero/wpp/**",
     "familienbuero/maske/**",
+    "familienbuero/wpp-maske/**",
     "public/web-apps/**",
     "public/fonts/**",
     "public/libs/sheetjs/xlsx.full.min.js",

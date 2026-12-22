@@ -111,13 +111,16 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Capacitor Pfade ohne Punkt gar nicht aus (APK 0.1.1: „Schriftarten nicht hochgeladen“, code -26).
   Seit 0.1.2 erweitert `handy/capacitor-anpassen.mjs` im Ablauf die Bedingung in `WebViewLocalServer.java`
   (nach `npm install`, vor `cap add`); der Schritt bricht ab, wenn die Stelle anders aussieht. Seiten in der APK immer mit `.html` ansteuern.
+- **Android ohne Neustart (0.1.16):** `handy/manifest-anpassen.mjs` ergänzt `configChanges` (Schriftgröße, fette Schrift, Schreibrichtung, Farbmodus, Touch …;
+  Werte wie Workflow PDF Pro `docs/ANDROID-GERAETE.md`), sonst startet Android die App bei der Umstellung neu und Getipptes ist weg. Bricht ab, wenn die Vorlage
+  anders aussieht. Probe `huellen.test.ts` an Capacitors echter Vorlage. Offen von dort: Falz, Lesestelle, `adjustResize`, Emulator-Probe.
 - **„Öffnen mit“ (0.1.1):** `public/oeffnen-mit.js` (Start- und Editorseite) nimmt in den Hüllen die im
   Dateimanager gewählte Datei entgegen und legt sie in die Übergabe von „Datei öffnen“. Android: Anmeldung
   im Manifest über `handy/manifest-anpassen.mjs` (läuft im Ablauf nach `cap add android`), Adresse über das
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
-## Dokumentansicht aus Workflow PDF Pro (22.12.2026, Fassung 0.1.15 – nicht veröffentlicht)
+## Dokumentansicht aus Workflow PDF Pro (22.12.2026, Fassung 0.1.15)
 
 Freigabe Klaus 22.12. über HS5; Liste in Workflow-PDF-Pro `docs/UEBERNAHME-ANDERE-APPS.md` (Bedienung übernehmen, Design bleibt eigen;
 kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `bfded5a` unter `familienbuero/wpp/`
@@ -138,9 +141,17 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
   PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
   Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
   `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
-- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 58 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
+- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 61 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
   `native/` und `fb-*`); rot bleiben dort nur Teile, die dessen App-Hülle oder Bibliothek brauchen. Am Gerät ungeprüft.
+
+## Fassung 0.1.16 nur für Android (22.12.2026, Entscheidung HS5)
+
+Maske im Co-Piloten, Android ohne Neustart, CI-Job „PDF-Proben“. **Windows überspringt 0.1.16** (steht auf 0.1.14 und geht direkt auf 0.1.17). Grund: seit 0.1.15
+bleibt eine im Seitenraster gelöschte Seite unsichtbar in der PDF. „Löschen“ ist darum bis 0.1.17 ausgeblendet (`fb-wfpdf-thema.css`, letzter Block; Probe
+`wpp-dokument-probe.mjs`). Der Baustein dagegen und die verlorenen Striche beim Markieren liegen im Zweig `claude/pdf-ohne-reste` (PR #62) und warten auf die Freigabe
+aus Workflow PDF Pro. Bekannt bis dahin: „Als neues PDF“, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene durch
+einen internen Link oder ein gemeinsames Formularfeld auf sie verweist. Bilder: `docs/vorschau/0.1.16/`. Am Gerät ungeprüft.
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
 
@@ -158,7 +169,7 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 - Proben `ocr-korrektur.test.ts` 6, `schmale-rahmen.test.ts` 3, Browser `test/probe/ocr-korrektur-probe.mjs` 46 (gegen den Bau 0.1.14: 15 rot). Nicht am Gerät.
 
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
-unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 58, je mit Gegenprobe.
+unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
 
 ## Veröffentlichung 0.1.15 – nur Android (22.12.2026)
 
@@ -166,7 +177,7 @@ unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wp
 254 178 462 B, SHA-256 `dbb6be63…3441`, versionCode 115, Zertifikat `f3c5b518…ff0c`; im selben Lauf auf den Update-Server gelegt und
 von außen geprüft). Web-App über Pages vom selben Stand (Lauf 51041268748). Laut Hauptsitzung anonym geladen und gegen die `.sha256`-Datei
 geprüft. **Windows 0.1.15 wird nicht veröffentlicht:** den Lauf 51041385729 hat die Hauptsitzung wegen eines Datenschutz-Funds abgebrochen
-(gelöschte PDF-Seiten bleiben in der Datei). Die Behebung kommt mit **0.1.16** – 0.1.15 nicht erneut ausgeben. Marktplatz Spezial spiegelt
+(gelöschte PDF-Seiten bleiben in der Datei). Die Behebung kommt mit **0.1.17** – 0.1.15 nicht erneut ausgeben. Marktplatz Spezial spiegelt
 selbst: Android 0.1.15, Windows bleibt 0.1.14.
 
 ## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
@@ -350,9 +361,13 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   lässt Text mit drei ⟦WORT-n⟧ oder der Kopfzeile ⟦PSEUDONYMISIERT…⟧ ganz unverdeckt. Darum geht **jeder** Text nur über `lib/copilot/tor-dicht.ts` an sie
   (fremde ⟦…⟧ → ‹…›, am Gerät zurück; hält sie ihn trotzdem für „schon verdeckt“, geht nichts hinaus) – `claudeTor` nie direkt anschließen. Dazu: Namen aus
   dem offenen Dokument gelten auch für Frage, Dokumentname und Meldungen (`namenImDokument`, nur am Gerät gerechnet); Ablehnungen, „kommt nicht vor“ und
-  Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu. Offen (gehört in die Maske der Familienakte):
-  Versichertennummer mit Leerzeichen, Kartennummer, Straßen wie „Am Alten Markt 7“ bleiben lesbar. Ein Name ohne Anrede, den auch das Dokument nicht als
-  Namen verrät, bleibt lesbar. Proben `copilot-dicht.test.ts` 12 (am alten Stand 8 rot), `copilot-bau-probe.mjs` 23 (alter Bau: 2 rot).
+  Fehlersätze gehen verdeckt zurück (`satzHinaus`); nach „offen“ → Maske beginnt der Verlauf neu.
+  **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
+  Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
+  besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche (`glaetten`). Verrät der alte Verlauf etwas, das jetzt
+  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
+  wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
+  Proben `copilot-dicht.test.ts` 22 (die sechs neuen Arten am Stand davor rot), `copilot-bau-probe.mjs` 23.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort
   steht auf eigener Zeile (`teileText`), eine Fundstelle beginnt an der Zeile (`ausschnittGrenzen`). Sonst verliert die Regel für die
   Empfängerzeile („An Mara Testfeld, …“) ihr „An“ und der Name geht lesbar hinaus.
@@ -491,6 +506,8 @@ pnpm run lint:ts && pnpm run format:check && pnpm run test   # Lint, Format, Ein
   Varianten. Die Browser-Tests laufen in dieser Umgebung nur mit dem hier installierten Chromium (eigene
   Playwright-Einstellung mit `executablePath: /opt/pw-browsers/chromium`, Video aus); einige Assistenten- und
   Speichertests schlagen damit lokal an, am Pull Request nicht.
+- **PDF-Proben laufen seit 0.1.16 in der CI** (Job „PDF-Proben“): `node bin/pdf-proben.mjs` liefert `dist` selbst aus und lässt wfpdf-datenverlust,
+  wpp-dokument und wfpdf laufen (rund 1 Minute). Die übrigen Proben unter `test/probe/` laufen nur von Hand; vor „bereit“ laufen lassen und Zahlen nennen.
 - Knopf-Durchlauf: `UI_CRAWL=1 … playwright test test/e2e/ui-crawl.spec.ts` klickt jeden Knopf der Leisten
   einmal (17.11.: 301 Knöpfe, kein Befund). Er prüft, dass nichts abstürzt, nicht die Funktion.
 - Diese Umgebung erreicht `github.io` nicht; die veröffentlichte Seite kann nur Klaus ansehen.

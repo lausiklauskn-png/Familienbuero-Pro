@@ -34,6 +34,7 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
+import { glaetten } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
 export type MaskeProfilSicht = {
@@ -99,6 +100,11 @@ const EINST = 'fb-ki-einst-v1',
   PROFIL = 'fb-ki-profil-v1';
 export const FREI_MAX = 200;
 const NAMEN_STUECK = 20_000;
+const NEU_ANGEFANGEN = 'Die Maske verdeckt jetzt mehr. Die KI kennt das Gespräch davor darum nicht mehr.';
+/** Die Prüfliste sieht den rohen Text UND die Fassung ohne unsichtbare Trenner: hinaus geht mit Maske die zweite. */
+const beideFassungen = (pruefen: (text: string) => string[]) => (text: string) => [
+  ...new Set([...pruefen(text), ...pruefen(glaetten(text))]),
+];
 
 export type Einstellungen = {
   anbieter: string;
@@ -389,12 +395,12 @@ export function bruecke(u: Umgebung) {
     },
   };
   /** Das Tor für einen Auftrag. `mitFrei: false` für den Kopierweg (Freigaben gelten nur direkt). */
-  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile } | null> {
+  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
     const m = await u.maske();
     if (!m) return null;
     const sicht = m.profil.maske(await profilHolen(m));
     const personen = [...new Set([...sicht.personen, ...namenImDokument(m.tor(sicht, []))])];
-    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m };
+    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m, sicht: { ...sicht, personen } };
   }
   /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
    *  und Meldungen, wo sie ohne Anrede stehen. Gerechnet wird nur auf dem Gerät; hinaus geht davon nichts. */
@@ -430,6 +436,24 @@ export function bruecke(u: Umgebung) {
       laeuft = false;
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
+    /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
+     *  verraten)? Dann ginge es mit jeder Frage noch einmal hinaus. */
+    const verlaufVerraet = (sicht: MaskeProfilSicht) => {
+      const frei = freiLesen(),
+        lesbar = [...sicht.stellen, ...(sicht.nieVerdecken || []), ...frei].map((x) =>
+          glaetten(x).toLocaleLowerCase('de'),
+        );
+      const alt = glaetten(JSON.stringify(verlauf)).toLocaleLowerCase('de');
+      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(map)];
+      return geheim.some((w) => {
+        const k = glaetten(w).trim().toLocaleLowerCase('de');
+        if (k.length < 3 || lesbar.some((x) => x.includes(k))) return false;
+        const wort = JSON.stringify(k)
+          .slice(1, -1)
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<![\\p{L}\\p{N}])${wort}(?![\\p{L}\\p{N}])`, 'u').test(alt);
+      });
+    };
     const nachtragen = (auftrag: string, was: string) => protokoll.find((x) => x.id === auftrag)?.geaendert.push(was);
 
     return {
@@ -464,9 +488,10 @@ export function bruecke(u: Umgebung) {
         try {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
-          const { tor, teile } = t;
+          const { tor, teile, sicht } = t;
           // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
-          if (modus === 'maske' && verlaufOffen) {
+          const neuAnfang = modus === 'maske' && verlauf.length > 0 && (verlaufOffen || verlaufVerraet(sicht));
+          if (neuAnfang) {
             verlauf = [];
             verlaufOffen = false;
           }
@@ -526,7 +551,7 @@ export function bruecke(u: Umgebung) {
             ausfuehrer,
             tor,
             // Ohne Prüfliste meldet der Prüfer „UNGEPRUEFT“: dann geht nichts aus dem Dokument hinaus.
-            anweisung: teile.anweisung(await u.pruefliste()),
+            anweisung: beideFassungen(teile.anweisung(await u.pruefliste())),
             zuschnitt: { werkzeuge: werkzeugeAn(e.werkzeuge) },
             grenzeAuftragEur: e.grenzen.jeAuftragEur,
             tagRestEur: Math.max(0, e.grenzen.jeTagEur - tag.eur),
@@ -569,7 +594,7 @@ export function bruecke(u: Umgebung) {
             ende: r.ende,
             antwort: r.antwort,
             ...(r.meldung ? { meldung: r.meldung } : {}),
-            hinweise: r.hinweise,
+            hinweise: neuAnfang ? [NEU_ANGEFANGEN, ...r.hinweise] : r.hinweise,
             gelesen: sp.gelesen,
             gesperrt: sp.gesperrt,
             karten,
