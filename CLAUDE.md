@@ -198,6 +198,11 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
 unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
 
+## Veröffentlichung 0.1.16 – nur Android (22.12.2026)
+
+`android-v0.1.16` von main `b6078f3` (Lauf 51079373750, zweiter Versuch nach 429 von Maven Central; APK 254 182 646 B, SHA-256 `64e80cd5…e795`, versionCode 116),
+Web-App über Pages (Lauf 51079297076). Windows bleibt 0.1.14. Nachweis `docs/VEROEFFENTLICHUNG-0.1.16.json` – **nicht erneut ausgeben; nächste Fassung 0.1.17.**
+
 ## Veröffentlichung 0.1.15 – nur Android (22.12.2026)
 
 **Android veröffentlicht** (ausgelöst von HS5, Stand main `186e0c3` = #59, dazu #57 und #60): `android-v0.1.15` (Lauf 51041381096, APK

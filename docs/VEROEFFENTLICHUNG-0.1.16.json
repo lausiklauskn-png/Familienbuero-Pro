@@ -1,0 +1,59 @@
+{
+  "version": "0.1.16",
+  "build": 116,
+  "source": {
+    "android": "b6078f39afa4fad49d77b3e2f24f05dd51af9cd0",
+    "pwa": "b6078f39afa4fad49d77b3e2f24f05dd51af9cd0"
+  },
+  "pullRequest": [63],
+  "recordedUtc": "2026-12-22T14:36:00Z",
+  "freigabe": "Vollfreigabe Klaus, 22.12.2026, laut Hauptsitzung HS5; zusammengeführt und ausgelöst von HS5.",
+  "inhalt": "Nur Android und Web-App. Co-Pilot: Maske erkennt mehr Schreibweisen, jede Angabe kommt als sie selbst zurück, Tabellen nach Kopfzeile und Beschriftung; der Assistent der Vorlage ist gesperrt. Android: Umstellungen am Gerät starten die App nicht mehr neu. PDF-Teil: „Löschen“ im Seitenraster ist bis 0.1.17 ausgeblendet.",
+  "releases": [
+    {
+      "tag": "android-v0.1.16",
+      "run": 51079373750,
+      "attempt": 2,
+      "conclusion": "success",
+      "note": "Der erste Versuch scheiterte daran, dass Maven Central mit 429 abwies.",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.16.apk",
+          "bytes": 254182646,
+          "sha256": "64e80cd5aa48d65a3187b87c3c743acabbb59daefd9a5ce3ced2f073d7c6e795",
+          "versionCode": 116,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: Hauptsitzung HS5. Größe, Prüfsumme und Stand hier an den Angaben des Releases verglichen; Signatur, Zertifikat und Version im Lauf geprüft."
+        }
+      ],
+      "updateServer": "https://family-projekt.de/updates/familienbuero/Familienbuero-Pro-0.1.16.apk (laut Lauf abgelegt)"
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 51079297076,
+      "conclusion": "success",
+      "note": "Nur der Lauf geprüft; die Seite selbst ist aus dieser Sitzung nicht abrufbar."
+    }
+  ],
+  "nichtVeroeffentlicht": "Windows bleibt auf 0.1.14 und geht direkt auf 0.1.17.",
+  "vorabGeprueft": {
+    "ciPullRequest": 51072420011,
+    "ciMain": 51079296833,
+    "androidTestbau": 51066419070,
+    "unabhaengigeDurchsichten": "drei am Masken-Anschluss; die dritte hat aa9299fb freigegeben, danach änderte sich nur ci.yml."
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Drei-Tasten-Leiste",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse"
+  ],
+  "bekannteLuecken": [
+    "PDF-Teil: einige Knöpfe liegen unter der Android-Drei-Tasten-Leiste (behoben für 0.1.17)",
+    "Co-Pilot am Handy quer: Eingabefeld unter dem Fensterrand (behoben für 0.1.17)",
+    "Maske: Text-Tabellen mit leerer Zelle oder Leerzeile, Namensteile im alten Verlauf, weitere Tabellenköpfe (behoben für 0.1.17)",
+    "Als neues PDF, Zusammenführen, Aufteilen und Stapel nehmen eine weggelassene Seite mit, wenn eine behaltene auf sie verweist (0.1.17)"
+  ],
+  "naechsteFreieFassung": "0.1.17"
+}
