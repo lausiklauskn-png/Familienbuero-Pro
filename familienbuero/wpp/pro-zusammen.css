@@ -1,0 +1,80 @@
+/* Ziehen und Zusammenführen-Container – übernommen aus der Familienakte (stapel-werkzeug/zusammen.css), Maße gleich, Farben aus den
+   Variablen der App mit Ersatz. Ergänzt: Einfügemarke (data-zf-einfuegen) für Klaus' „Einfügemarke zeigt den Platz“. */
+.zf-geist { position: fixed; z-index: 2000; pointer-events: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 8px; border-radius: 8px; background: var(--navy, #16365c); color: #fff; font-size: .8rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+body[data-zf-zieht] { user-select: none; -webkit-user-select: none; }
+[data-zf-einfuegen="vor"] { box-shadow: inset 0 3px 0 #E0231B !important; }
+[data-zf-einfuegen="nach"] { box-shadow: inset 0 -3px 0 #E0231B !important; }
+.wpp-seiten-gitter [data-zf-einfuegen="vor"] { box-shadow: inset 4px 0 0 #E0231B !important; }
+.wpp-seiten-gitter [data-zf-einfuegen="nach"] { box-shadow: inset -4px 0 0 #E0231B !important; }
+
+/* Container – aus der Familienakte (zusammen.css), Maße gleich; Lage in Workflow PDF Pro: rechts neben dem Leser, am Handy unten */
+#wppZusammen { position: absolute; z-index: 3; box-sizing: border-box; }
+#wppZusammen[hidden] { display: none; }
+.zf-container { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line, #d3d9e1);
+  border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #1b2430); overflow: hidden; font-family: Inter, system-ui, sans-serif; box-shadow: 0 4px 14px rgba(20,24,33,.10); }
+.zf-container[data-zf-drueber] { outline: 3px solid var(--navy-2, #1f4f86); outline-offset: -3px; background: var(--blue-soft, #e8f0fa); }
+.zf-kopf { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zf-kopf b { white-space: nowrap; font-size: .875rem; }
+.zf-zahl { color: var(--muted, #555f6d); font-size: .85rem; white-space: nowrap; }
+.zf-zu { margin-left: auto; width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); min-height: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; position: relative; }
+.zf-zu::after, .zf-klapp::after, .zf-klein::after, .zf-griff::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem); transform: translate(-50%, -50%); }
+.zf-klapp { position: relative; width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); border: 1px solid var(--line, #d3d9e1); border-radius: 50%; background: #fff; cursor: pointer; font-size: .75rem; }
+.zf-quellen, .zf-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.zf-quellen { padding-bottom: 6px; border-bottom: 1px solid var(--line, #d3d9e1); }
+.zf-liste { flex: 1 1 auto; min-height: 40px; overflow: auto; align-content: start; }
+.zf-quellen li, .zf-liste li { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 4px; border-radius: 8px; background: var(--canvas, #f4f6f9); }
+.zf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.zf-griff { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: var(--knopf-hoehe, 1.75rem); cursor: grab; color: var(--muted, #555f6d); touch-action: none; user-select: none; -webkit-user-select: none; }
+.zf-bild { flex: none; width: 30px; height: 40px; padding: 0; border: 1px solid var(--line, #d3d9e1); border-radius: 4px; background: #fff; display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+.zf-bild img { width: 100%; height: 100%; object-fit: cover; }
+.zf-knoepfe { flex: none; display: flex; gap: 2px; }
+.zf-klein { position: relative; display: inline-flex; align-items: center; gap: 2px; box-sizing: border-box; height: var(--knopf-hoehe, 1.75rem); min-height: 0; padding: 0 6px; border: 1px solid var(--line, #d3d9e1); border-radius: 8px;
+  background: #fff; color: var(--navy, #16365c); font: inherit; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.zf-klein:disabled { color: #5f6670; background: #f1f3f5; cursor: default; }
+.zf-leer { margin: 6px 0; color: var(--muted, #555f6d); font-size: .85rem; }
+.zf-fuss { display: grid; gap: 4px; justify-items: start; }
+.zf-ergebnis { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: .85rem; }
+.zf-ergebnis .text-link { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; border: 0; background: none; color: var(--navy-2, #164f7d); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+.zf-pdf-wahl { background: none !important; padding: 0 !important; }
+/* An jeder Seite: ⠿ ziehen oder ＋ tippen */
+.wpp-zf-seite { position: absolute; left: 6px; top: 6px; z-index: 8; display: inline-flex; gap: 2px; align-items: center; background: rgba(255,255,255,.92); border: 1px solid var(--line, #d3d9e1); border-radius: 8px; padding: 1px 2px; }
+/* Handy: Unterteil, einklappbar */
+#wppZusammen[data-klasse="schmal"] { border-radius: 12px 12px 0 0; padding: 6px; gap: 4px; }
+#wppZusammen.zf-zu-geklappt { padding-top: 4px; padding-bottom: 4px; }
+#wppZusammen[data-klasse="schmal"] .zf-quellen { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+#wppZusammen[data-klasse="schmal"] .zf-quellen li { flex: 0 0 auto; max-width: 62%; }
+#wppZusammen[data-klasse="schmal"] .zf-liste { min-height: 34px; gap: 3px; }
+#wppZusammen[data-klasse="schmal"] .zf-bild { width: 24px; height: 32px; }
+.wpp-zf-gross { max-width: 100%; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.wpp-zf-suche { height: 2rem; border: 1px solid #dfe2e8; border-radius: 1rem; padding: 0 .75rem; font: inherit; }
+.wpp-zf-wahl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 50vh; overflow: auto; }
+.wpp-zf-wahl li > button, .wpp-zf-wahl li > small { flex: none; }
+.wpp-zf-wahl li { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; background: #f4f6f9; }
+@media print { #wppZusammen, .wpp-zf-seite { display: none !important; } }
+/* Nichts läuft seitlich aus dem Container (ein Fokus darf ihn nicht verschieben) */
+#wppZusammen.zf-container { overflow: clip; }
+#wppZusammen .zf-fuss { min-width: 0; justify-items: stretch; }
+#wppZusammen .zf-fuss [data-zf-los] { justify-self: start; }
+#wppZusammen .zf-ergebnis { flex-wrap: wrap; min-width: 0; }
+#wppZusammen .zf-ergebnis .zf-name { flex: 1 1 100%; }
+#wppZusammen .zf-quellen li { min-width: 0; max-width: 100%; }
+/* Schlanke Zeilen (Klaus über HS-WPP): Miniatur + Name (zwei Zeilen) + EIN Papierkorb; Zeile 36 px, Knopf 28, keine 44-px-Flächen
+   (Maße nach Familienakte „Feste Höhen und Maße“, WCAG 2.2 Mindestziel 24 × 24). */
+#wppZusammen .zf-kopf { gap: 4px; }
+/* schmaler Container (geteilter Bildschirm): der Titel kürzt sich, ⓘ und × bleiben im Bild */
+#wppZusammen .zf-kopf b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#wppZusammen .zf-kopf > button { flex: none; }
+#wppZusammen .zf-zahl { font-size: .8125rem; }
+#wppZusammen .zf-info { margin-left: auto; width: 1.75rem; height: 1.75rem; border: 0; background: none; border-radius: 50%; cursor: pointer; color: #555b66; font-size: .875rem; }
+#wppZusammen .zf-zu { margin-left: 0; }
+#wppZusammen .zf-hilfe { margin: 0; font-size: .75rem; color: #555b66; }
+#wppZusammen .zf-hilfe[hidden] { display: none; }
+#wppZusammen .zf-zu::after, #wppZusammen .zf-klapp::after, #wppZusammen .zf-klein::after, #wppZusammen .zf-griff::after { content: none; }
+#wppZusammen .zf-pdf-zeile { display: flex; }
+#wppZusammen .zf-liste li { min-height: 0; height: 2.25rem; padding: 0 2px 0 4px; gap: 6px; cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+#wppZusammen .zf-liste li:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+#wppZusammen .zf-bild { width: 1.5rem; height: 2rem; flex: none; }
+#wppZusammen .zf-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.1; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }
+#wppZusammen .zf-name small { color: #555b66; white-space: nowrap; }
+#wppZusammen .zf-weg { flex: none; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border: 1px solid var(--line, #d3d9e1); border-radius: 8px; background: #fff; color: #9a1b1b; cursor: pointer; padding: 0; }

@@ -5,7 +5,8 @@
    1. Eigene Bibliothek und eigene Einstellungen: unter demselben Ursprung liegen auch die Web-Apps
       Workflow PDF und Familienakte. Datenbanken „WorkflohPDF1“ → „FamilienbueroWFPDF1“ und (seit
       Workflow PDF 1.2.0, „Stapel prüfen“) „WorkflohPDFStapel1“ → „FamilienbueroWFPDFStapel1“,
-      Schlüssel „wfpdf_*“ → „fb_wfpdf_*“ und „wfp_*“ → „fb_wfp_*“ (Lesekern: Texterkennung, Seiten putzen).
+      Schlüssel „wfpdf_*“ → „fb_wfpdf_*“ und „wfp_*“ → „fb_wfp_*“ (Lesekern: Texterkennung, Seiten putzen),
+      „wpp_*“ → „fb_wpp_*“ (Bausteine aus Workflow PDF Pro: Leiste, OCR, Zusammenführen).
    2. Kein eigener Service Worker, und „⟳“ sieht nur eigene Vorräte („fb-wfpdf-…“): sonst löschte es
       den Vorrat und den Worker des Familienbüros und der Nachbar-Apps am selben Ursprung.
    3. Ein Weg zurück zur Startseite des Familienbüros im Kopf. */
@@ -18,6 +19,7 @@
   var DBS = { WorkflohPDF1: DB_NEU, WorkflohPDFStapel1: 'FamilienbueroWFPDFStapel1' };
   var KEY_ALT = 'wfpdf_';
   var KEY_ALT2 = 'wfp_';
+  var KEY_ALT3 = 'wpp_';
   var KEY_NEU = 'fb_';
   var VORRAT = 'fb-wfpdf-';
 
@@ -26,7 +28,7 @@
     var SP = W.Storage && W.Storage.prototype;
     var um = function (k) {
       k = String(k);
-      return k.indexOf(KEY_ALT) === 0 || k.indexOf(KEY_ALT2) === 0 ? KEY_NEU + k : k;
+      return k.indexOf(KEY_ALT) === 0 || k.indexOf(KEY_ALT2) === 0 || k.indexOf(KEY_ALT3) === 0 ? KEY_NEU + k : k;
     };
     ['getItem', 'removeItem'].forEach(function (n) {
       var o = SP[n];

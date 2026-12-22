@@ -168,3 +168,74 @@ html[data-fb-farbe='koralle'] .kopf {
 #fb-farbe-wahl button[aria-pressed='true'] {
   box-shadow: 0 0 0 2px #3a1a22;
 }
+
+/* Dokumentansicht aus Workflow PDF Pro (workflow-pdf/native/): Bedienung von dort, Farben vom Familienbüro. Die Bausteine
+   tragen das Rot von Workflow PDF Pro fest; hier folgen Kopf, Rahmen und Hauptknöpfe der Farbwahl der App. */
+.wpp-dok-kopf {
+  background: var(--flaeche, #fff);
+  border-bottom: 1px solid var(--linie, #dfe2e8);
+  color: var(--ink, #16181d);
+}
+.wpp-rund,
+.wpp-k28,
+.wpp-k22,
+.wpp-pille28,
+.wpp-pille22,
+.wpp-pille32,
+.wpp-uk,
+.wpp-werkzeug,
+.wpp-dok-name .ed-name,
+.wpp-dok-seite {
+  color: var(--ink, #16181d);
+}
+.wpp-pille28.wpp-haupt,
+.wpp-pille32.wpp-haupt {
+  background: var(--rot, #e0231b);
+  border-color: var(--rot, #e0231b);
+  color: #fff;
+}
+.wpp-dok-minis button.jetzt {
+  border-color: var(--rot, #e0231b);
+}
+.wpp-wzleiste,
+.wpp-unter,
+.wpp-leiste-mehr,
+.wpp-filter,
+.wpp-dok-minis {
+  border-color: var(--linie, #dfe2e8);
+}
+/* „KI ✦“ hat im Familienbüro noch kein Ziel (der Baustein sagt nur „kommt bald“), und „Weiterleiten“ ist hier derselbe Weg
+   wie „Teilen“: beides wäre ein Knopf ohne eigene Wirkung. */
+.wpp-wzleiste [data-gruppe='ki'],
+.wpp-unter [data-werkzeug='weiterleiten'],
+.wpp-copilot-platz {
+  display: none !important;
+}
+/* Handy: der Knopf „OCR“ zöge in die zweite Zeile (Netzleiste), die es im Klon nicht gibt – darum auch kein Platz dafür.
+   Geschaltet wird am Handy in der Werkzeugleiste des Dokuments. „html“ davor: der Baustein hängt seinen Stil später an. */
+@media (max-width: 600px) {
+  html body.wpp-ocr-z2 #app {
+    padding-top: 0;
+  }
+}
+/* Die Dokumentfläche endet genau am unteren Rand: der Kern rechnet mit 67 px (Handy 57) Kopf, er ist 71 (schmal 61, Handy 54) hoch. Seit die
+   Werkzeugleiste unten anheften kann, läge sie sonst 4 px über dem Dokument. */
+#sc-ed.on {
+  height: calc(100dvh - 71px);
+}
+@media (max-width: 600px) {
+  #sc-ed.on {
+    height: calc(100dvh - 61px);
+  }
+}
+@media (max-width: 520px) {
+  #sc-ed.on {
+    height: calc(100dvh - 54px);
+  }
+}
+/* Hinweise kleiner und tiefer (wie in Workflow PDF Pro), damit sie im Seitenraster keine Knöpfe verdecken. */
+.toast {
+  bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+}

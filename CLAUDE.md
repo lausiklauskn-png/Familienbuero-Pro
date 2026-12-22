@@ -117,6 +117,25 @@ speichern – ohne Konto, ohne Server, alles auf dem Gerät. Schwester-App der F
   Plugin `@capacitor/app`, Inhalt über `@capacitor/filesystem`. Windows: `fileAssociations` in
   `tauri.conf.json` (docx, xlsx, pptx), Pfad aus der Befehlszeile (`startdatei_*` in `main.rs`).
 
+## Dokumentansicht aus Workflow PDF Pro (22.12.2026, Fassung 0.1.15 – nicht veröffentlicht)
+
+Freigabe Klaus 22.12. über HS5; Liste in Workflow-PDF-Pro `docs/UEBERNAHME-ANDERE-APPS.md` (Bedienung übernehmen, Design bleibt eigen;
+kein Demo-Modus im Familienbüro). Bausteine **byte-gleich mit Pin** aus Workflow PDF Pro 1.0.30 @ `bfded5a` unter `familienbuero/wpp/`
+(`familienbuero/wpp.herkunft.json`), **nur** über `node bin/wpp-nachziehen.mjs`, danach `node bin/wfpdf-nachziehen.mjs` (setzt die Adressen mit
+Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baustein seine Schrift). Der Kern beider Apps ist derselbe.
+
+- **Schutz vor Datenverlust:** Schreiben je Angabe (`WPPDocAendern`), je Dokument schreibt nur einer die Datei, Tipp-Brücke beim Neuzeichnen
+  (`native-ocr.js`). **Tresor-Notstand entfällt:** er schützt das 10-s-Sammeln des verschlüsselten Tresors, das es im Familienbüro nicht gibt.
+- **Ansicht:** schmaler Dokumentkopf, schwebende Leiste (OCR · Markieren · Ausfüllen · Seiten · Ausgabe), Markieren/Radieren/Filter/Notizen als echte
+  PDF-Anmerkungen, Seiten ziehen, Zusammenführen. Ausgeblendet, weil hier ohne eigene Wirkung: „KI ✦“, „Weiterleiten“ (`fb-wfpdf-thema.css`).
+- **OCR im Klon:** an (ab Werk) legt eine unsichtbare Textschicht in die PDF **in der Bibliothek**; die Fassung davor bleibt als `‹id›~vorOcr`.
+  Eigener Schalter, unabhängig vom OCR-Knopf im Editor (`fb-ocr`). Am Handy nur in der Leiste des Dokuments.
+- **Anschluss** `familienbuero/wfpdf/fb-wpp-anschluss.js`: „Genau“ liest eine schlecht gelesene Seite nach; es bleibt der eine Lesekern-Anschluss des
+  Klons. Brücke: „wpp__“ → „fb_wpp__“ (Workflow PDF Pro liegt am selben Ursprung).
+- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 41 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
+  `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
+  `native/` und `fb-*`); rot bleiben dort nur Teile, die dessen App-Hülle oder Bibliothek brauchen. Am Gerät ungeprüft.
+
 ## Workflow PDF 1.2.5 im Klon: kein Datenverlust (21.12.2026, Fassung 0.1.14)
 
 Klon nachgezogen auf Workflow-PDF main @ `82efe68` (PR #151, darin 1.2.3 #149): „Seite anhängen“ bleibt beim Dokument, das beim Start
