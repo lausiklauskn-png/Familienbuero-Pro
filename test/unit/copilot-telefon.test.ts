@@ -166,14 +166,24 @@ describe('Sehr lange Angaben und Listen', () => {
     expect(t.zurueck(r.text, r.map).text).toBe(klar);
   });
 
-  it('tausend bekannte Namen im selben Text: alle verdeckt, in höchstens 6 s, zeichengenau zurück', () => {
-    const t = dichtesTor(p, { ...LEER, personen: leute } as unknown as MaskeProfil, []),
-      klar = leute.join(' kommt.\n'),
-      ab = performance.now(),
-      r = t.verdecken(klar, {});
-    expect(performance.now() - ab).toBeLessThan(6000);
+  it('tausend bekannte Namen im selben Text: alle verdeckt, zeichengenau zurück, und die Zeit wächst nicht ins Uferlose', () => {
+    const lauf = (n: number) => {
+      const namen = leute.slice(0, n),
+        t = dichtesTor(p, { ...LEER, personen: namen } as unknown as MaskeProfil, []),
+        klar = namen.join(' kommt.\n'),
+        ab = performance.now(),
+        r = t.verdecken(klar, {});
+      return { t, klar, r, zeit: performance.now() - ab };
+    };
+    // Gemessen wird das Wachstum auf demselben Rechner, nicht Sekunden: auf dem ausgelasteten CI-Rechner dauerte derselbe Lauf 7 s statt 1 s.
+    // Vierfache Menge: linear wäre 4, quadratisch 16, kubisch 64; gemessen 17 bis 26, auch unter Last. Der jeweils schnellste von drei Läufen zählt.
+    const schnellster = (n: number) => Math.min(...[1, 2, 3].map(() => lauf(n).zeit));
+    lauf(250);
+    const klein = schnellster(250);
+    expect(schnellster(1000) / klein).toBeLessThan(40);
+    const { t, klar, r } = lauf(1000);
     expect(r.leck).toBeNull();
     expect(leute.filter((n) => r.text.includes(n.split(' ')[1]))).toEqual([]);
     expect(t.zurueck(r.text, r.map).text).toBe(klar);
-  });
+  }, 60_000);
 });
