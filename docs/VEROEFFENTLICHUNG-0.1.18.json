@@ -1,0 +1,82 @@
+{
+  "version": "0.1.18",
+  "build": 118,
+  "source": {
+    "android": "b2ce74a9fe42680eb56018dc0cc4ab6a14a2c0fb",
+    "windows": "b2ce74a9fe42680eb56018dc0cc4ab6a14a2c0fb",
+    "pwa": "b2ce74a9fe42680eb56018dc0cc4ab6a14a2c0fb"
+  },
+  "pullRequest": [66],
+  "recordedUtc": "2026-12-22T21:35:00Z",
+  "freigabe": "Vollfreigabe Klaus, 22.12.2026, laut Hauptsitzung HS5; zusammengeführt und ausgelöst von HS5.",
+  "inhalt": "Android, Windows und Web-App. Co-Pilot: Telefonnummern mit Klammern oder ohne „Tel.“ davor werden verdeckt; sehr lange Angaben und Listen lassen die Maske nicht mehr scheitern. PDF-Teil: Kern Workflow PDF 1.2.13 (schräg eingelegte Scans, kleinere Bild-Ausgabe, neue Prüfliste gegen versteckte Anweisungen).",
+  "releases": [
+    {
+      "tag": "android-v0.1.18",
+      "run": 51168980004,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.18.apk",
+          "bytes": 254273432,
+          "sha256": "79692189ef1c3d5fdd4c30acb27d362aafae7100478cecd537cda17a59d1f577",
+          "versionCode": 118,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: Hauptsitzung HS5. Größe, Prüfsumme, .sha256-Datei und Stand hier an den Angaben des Releases verglichen; Signatur, Zertifikat und Version im Lauf geprüft."
+        }
+      ],
+      "updateServer": "https://family-projekt.de/updates/familienbuero/Familienbuero-Pro-0.1.18.apk (laut Lauf abgelegt)"
+    },
+    {
+      "tag": "windows-v0.1.18",
+      "run": 51171238916,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-Windows-0.1.18-x64-setup.exe",
+          "bytes": 217298978,
+          "sha256": "b03ad09b27bd76ab23e293c3c402b732b4524f5db24704e3be636739cd97e796",
+          "anonymousDownload": true,
+          "codeSigniert": false,
+          "geprueftVon": "Download ohne Anmeldung: Hauptsitzung HS5. Größe, Prüfsumme und Stand hier an den Angaben des Releases verglichen."
+        }
+      ]
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 51168984266,
+      "conclusion": "success",
+      "note": "Nur der Lauf geprüft; die Seite selbst ist aus dieser Sitzung nicht abrufbar."
+    }
+  ],
+  "vorabGeprueft": {
+    "ciPullRequest": 51164928996,
+    "browserProben": "PDF 91/12/69/32, Co-Pilot 33/34/38/13, je 0 rot",
+    "unabhaengigeDurchsichten": "Maske und PDF-Teil von HS-WPP freigegeben (d5db3c72, bestätigt für 9576e06f); danach nur Tests und CLAUDE.md geändert.",
+    "nichtWiederholt": "Emulator (Ränder) und Windows-Wechsel zuletzt an 0.1.17"
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Windows-Rechner von Klaus",
+    "Tastatur am Handy",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse"
+  ],
+  "bekannteLuecken": [
+    "Co-Pilot: In russischen und englischen Texten bleiben viele Angaben lesbar (gemessen ohne Profil: russisch 9 von 11, englisch 6 von 12)",
+    "Co-Pilot: „Name: Vorname Nachname“ als einfache Zeile bleibt lesbar, erkannt nur in Tabellen (0.1.19)",
+    "Co-Pilot: Ein Name mitten im Satz ohne Anrede oder Profil bleibt lesbar",
+    "Co-Pilot: einige seltene Schreibweisen von Telefonnummern bleiben lesbar (Liste in CLAUDE.md)",
+    "Co-Pilot: ganz klein geschriebene Straßen und Straßen ohne Straßenwort und ohne Ort dahinter bleiben lesbar",
+    "PDFs mit gemeinsamem Bilderverzeichnis: ein Bild einer gelöschten Seite kann bleiben, die App sagt es",
+    "OCR im Editor liest nur das zuletzt importierte Dokument nachträglich (0.1.19)",
+    "Schon geteilte PDFs und alte Sicherungen ändern sich nicht"
+  ],
+  "naechsteFreieFassung": "0.1.19",
+  "danachGeprueft": {
+    "texterkennungWindows": "51175652500: das veröffentlichte Setup 0.1.18 installiert, im echten WebView2 158 liest „Genau“ eine erfundene Seite richtig (2,5 s, danach 1,6 s), kein Hängen"
+  }
+}
