@@ -1,7 +1,7 @@
 {
   "hinweis": "Byte-gleich aus Workflow PDF Pro (native/). Nie von Hand ändern, nur bin/wpp-nachziehen.mjs.",
   "repo": "lausiklauskn-png/Workflow-PDF-Pro",
-  "commit": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
+  "commit": "b4923751ba89675b3e893e5dabafd484b53abac7",
   "fassung": "1.0.30",
   "ordner": "familienbuero/wpp",
   "dateien": {
@@ -16,6 +16,8 @@
     "pro-markieren.js": "8458fb01252015f4c293db1279f7125bd368f1eb5356c175c56000d9ad530235",
     "pro-ziehen.js": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
     "pro-zusammen.js": "82cce920bc260f0be661542092f09771c2804626a65ca84f786c5b0f6587534f",
+    "pro-pdf-rein.js": "39be74a51b7338809c526258620190c108fc42b76c0745ab75a4cc3627f3ed16",
+    "native-pdf-rein.js": "0d3910e839e5ea6f291e90d4820cd6968f1cf58c5476ae570d8ce0a16ada8eab",
     "native-dokument.js": "9c90b6880811f2227d69bde4a6db0eb4507cfa6b4d1af6622394c04af52f098e",
     "native-einstellungen.js": "146dfccf640843b3c16efd38387a1ed91cd4b724041f1f65d4711f0fe4e1732a",
     "schriften/NotoSansArabic-Regular.ttf": "252629ca0e87b6233851249b8cbf7b43445211a8caf199f1b306a19202251508",

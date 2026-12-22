@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -66,6 +66,19 @@ describe('Bausteine aus Workflow PDF Pro', () => {
       ).toBe(true);
     // Eigene Datenbanken legen die Bausteine nicht an (sie müssten sonst in die Tabelle der Brücke).
     for (const n of SKRIPTE) expect(lies(`${ZIEL}/${n}`), n).not.toContain('indexedDB');
+  });
+
+  it('jede Stelle, die pdf-lib lädt, trägt auch den Baustein „PDFs ohne Reste“', () => {
+    const html = readdirSync(resolve(wurzel, 'familienbuero'), { recursive: true })
+      .map(String)
+      .filter((p) => p.endsWith('.html'));
+    const mitPdfLib = html.filter((p) => lies(`familienbuero/${p}`).includes('pdf-lib.min.js'));
+    expect(mitPdfLib.map((p) => p.split('\\').join('/'))).toEqual(['workflow-pdf/index.html']);
+    expect(index).toMatch(
+      /native\/pro-pdf-rein\.js\?v=\w+"><\/script>\n<script defer src="native\/native-pdf-rein\.js/,
+    );
+    // Fassung 1 aus Workflow PDF Pro; der Anschluss umhüllt PDFDocument.save und bereinigt schon abgelegte Dateien beim Lesen.
+    expect(lies(`${ZIEL}/native-pdf-rein.js`)).toContain('speichernUmhuellen(window.PDFLib)');
   });
 
   it('kommen in den Bau', () => {

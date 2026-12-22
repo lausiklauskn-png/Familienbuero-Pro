@@ -4,7 +4,8 @@
 // denselben Kern wie Workflow PDF Pro; die Bausteine laufen darum unverändert davor:
 //   Schutz vor Datenverlust (native-ocr.js: Schreiben je Angabe, Dateifolge je Dokument, Tipp-Brücke), Dokumentkopf und
 //   schwebende Werkzeugleiste (native-dokument.*), Markieren (pro-markieren.*), Seiten ziehen und Zusammenführen,
-//   Einstellungen als eine Liste mit Zustand (native-einstellungen.*, dazu pro-bedienung.* für ⓘ und Kästen).
+//   Einstellungen als eine Liste mit Zustand (native-einstellungen.*, dazu pro-bedienung.* für ⓘ und Kästen),
+//   PDFs ohne Reste schreiben (pro-pdf-rein.js um PDFDocument.save, native-pdf-rein.js: Anschluss und schon abgelegte Dateien).
 // Der Bau legt sie nach dist/workflow-pdf/native/ (dort sucht native-dokument.js seine Schrift). Farben und Anschluss
 // gehören dem Familienbüro: familienbuero/wfpdf/. Nur in Workflow-PDF-Pro ändern, dann hier nachziehen – NIE von Hand.
 //   node bin/wpp-nachziehen.mjs [--quelle ../lausiklauskn-png/workflow-pdf-pro]   danach: node bin/wfpdf-nachziehen.mjs
@@ -33,6 +34,8 @@ export const SKRIPTE = [
   'pro-markieren.js',
   'pro-ziehen.js',
   'pro-zusammen.js',
+  'pro-pdf-rein.js',
+  'native-pdf-rein.js',
   'native-dokument.js',
   'native-einstellungen.js',
 ];
