@@ -368,6 +368,62 @@ async function ausgabe() {
   soll(!ohne.arabisch, 'Gegenprobe: ohne die Schriftdatei keine Ausgabe mit arabischem Eintrag');
 }
 
+// ---------- 6. Einstellungen als eine Liste mit Zustand ----------
+async function einstellungen() {
+  const liste = (pg) =>
+    pg.$$eval('.wpp-es', (l) =>
+      l
+        .filter((e) => e.offsetHeight)
+        .map((e) => ({
+          k: e.dataset.wppEs,
+          hoch: e.querySelector('.wpp-es-zeile').offsetHeight,
+          zustand: e.querySelector('.wpp-es-zustand').textContent,
+          art: e.dataset.wppZustand,
+        })),
+    );
+  const auf = async (pg) => {
+    await pg.click('#btnEinst');
+    await pg.waitForSelector('.wpp-es-liste');
+    await pg.waitForTimeout(700);
+  };
+  for (const [w, h] of [
+    [360, 740],
+    [1280, 800],
+  ]) {
+    const { c, pg } = await seite({ w, h });
+    await auf(pg);
+    const l = await liste(pg);
+    await foto(pg, `einstellungen-${w}x${h}`);
+    soll(
+      l.map((x) => x.k).join() === 'sicherung,texterk,ki,sprache,erkennung,weiteres' && l.every((x) => x.hoch === 36),
+      `${w}: eine Liste, Zeilen 36 px (${l.map((x) => x.k)})`,
+    );
+    soll(!l.some((x) => x.art === 'offen'), `${w}: kein roter Schritt, den hier niemand erledigen kann`);
+    soll(l.find((x) => x.k === 'texterk').zustand === 'Schnell', `${w}: Zustand „Schnell“`);
+    await pg.click('#wppEs-texterk');
+    await pg.check('[data-ocr-wahl][value="genau"]');
+    await pg.waitForTimeout(400);
+    await foto(pg, `einstellungen-auf-${w}x${h}`);
+    soll(
+      (await liste(pg)).find((x) => x.k === 'texterk').zustand === 'Genau',
+      `${w}: Zustand folgt der Wahl („Genau“)`,
+    );
+    await pg.click('#wppEs-erkennung');
+    soll((await pg.locator('.wpp-es-rumpf:visible').count()) === 1, `${w}: immer nur ein Abschnitt offen`);
+    await pg.uncheck('#stLin');
+    await pg.click('.wpp-es-fuss [data-ok]');
+    await auf(pg);
+    soll(!(await pg.isChecked('#stLin')), `${w}: „Speichern“ des Klons wirkt weiter`);
+    soll(await pg.isVisible('#stLin'), `${w}: der zuletzt offene Abschnitt ist gemerkt`);
+    await c.close();
+  }
+  const { c, pg } = await seite({ leer: ['fb-wpp-einstellungen.js'] });
+  await auf(pg);
+  const ohne = (await liste(pg)).find((x) => x.k === 'ablage');
+  soll(ohne?.art === 'offen', `Gegenprobe: ohne Anschluss roter Schritt „${ohne?.zustand}“`);
+  await c.close();
+}
+
 // Die Teile hängen nicht voneinander ab (je eigener Browser-Speicher) und laufen gleichzeitig.
 const teile = {
   a360: () => ansicht(360, 740),
@@ -377,6 +433,7 @@ const teile = {
   verlust,
   genau,
   ausgabe,
+  einstellungen,
 };
 const nur = process.env.NUR_TEIL?.split(',');
 await Promise.all(

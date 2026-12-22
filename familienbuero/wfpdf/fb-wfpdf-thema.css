@@ -239,3 +239,7 @@ html[data-fb-farbe='koralle'] .kopf {
   padding: 0.375rem 0.75rem;
   font-size: 0.8125rem;
 }
+/* Einstellungen als Liste: „Chefcode & Netz“ bliebe leer („Im Netz antworten“ ist im Klon ausgeblendet). */
+.wpp-es[data-wpp-es='netz'] {
+  display: none !important;
+}

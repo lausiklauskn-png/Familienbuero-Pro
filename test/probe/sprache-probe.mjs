@@ -40,11 +40,28 @@ try {
   soll((await page.locator('[data-a="laden"]').count()) === 3, 'je Stufe „Herunterladen“');
   soll((await page.textContent('.stufe[data-st="mittel"]')).includes('empfohlen'), 'Mittel „empfohlen“');
   soll((await page.locator('.info-text').count()) === 0, 'Erklärung hinter ⓘ, anfangs zu');
+  // Eine Liste mit Zustand (22.12.2026): Zeilen 36 px, anfangs zu, Zustand rechts, immer nur ein Abschnitt offen.
+  const offen = (pg) => pg.locator('.es-rumpf:visible').evaluateAll((l) => l.map((e) => e.id).join());
+  soll((await offen(page)) === '', 'Liste: anfangs alle Abschnitte zu');
+  const zeilen = await page.$$eval('#seite .es-tipp', (l) => l.map((b) => b.offsetHeight));
+  soll(zeilen.length === 3 && zeilen.every((h) => h === 36), `Liste: drei Zeilen zu 36 px (${zeilen})`);
+  soll((await page.textContent('[data-es="erkennung"] .es-zustand')) === 'Google', 'Zustand der Zeile: Google');
+  await page.click('[data-es="sprache"]');
+  soll((await offen(page)) === 'es-sprache', 'Tipp klappt „Sprache“ auf');
+  await page.selectOption('#diktat-sprache', { index: 1 });
+  const gewaehlt = await page.$eval('#diktat-sprache', (e) => e.selectedOptions[0].textContent);
+  soll(
+    (await page.textContent('[data-es="sprache"] .es-zustand')).startsWith(gewaehlt) &&
+      (await offen(page)) === 'es-sprache',
+    `Zustand folgt der Wahl (${gewaehlt}), der Abschnitt bleibt offen`,
+  );
+  await page.selectOption('#diktat-sprache', { index: 0 });
   await page.click('[data-a="info"][data-id="gruppe"]');
-  soll((await page.locator('.info-text').count()) === 1, 'ⓘ öffnet die Erklärung');
+  soll((await offen(page)) === 'es-erkennung', 'ⓘ öffnet seinen Abschnitt, der andere geht zu');
+  soll((await page.locator('.info-text:visible').count()) === 1, 'ⓘ öffnet die Erklärung');
   await page.click('[data-a="info"][data-id="gruppe"]');
   soll((await page.locator('.ablage').count()) === 0, 'ohne Android-App keine Ablage-Zeile');
-  await page.click('[data-a="test"]');
+  await page.click('[data-es="testfeld"]');
   await page.click('[data-a="test-los"][data-weg="google"]');
   await page.waitForSelector('[data-a="test-stopp"]');
   await page.click('[data-a="test-stopp"]');
@@ -96,7 +113,7 @@ try {
   await p2.addInitScript(STELLEN(false));
   await p2.goto(URL_);
   await p2.waitForSelector('#spracherkennung');
-  await p2.click('[data-a="test"]');
+  await p2.click('[data-es="testfeld"]');
   soll(
     await p2.isDisabled('[data-a="test-los"][data-weg="google"]'),
     'Gegenprobe: ohne Spracherkennung Google gesperrt',
@@ -137,7 +154,7 @@ try {
     app.join(' · ') === 'Google · Android · Auf dem Gerät',
     `App: 3 Knöpfe in der Reihenfolge der Pro-Apps (${app.join(' · ')})`,
   );
-  await p3.click('#spracherkennung h2 [aria-expanded]').catch(() => {});
+  await p3.click('[data-a="info"][data-id="gruppe"]');
   soll(
     /Android: die Spracherkennung des Systems/.test(await p3.textContent('#spracherkennung')),
     'App: ⓘ erklärt „Android“',
@@ -154,15 +171,17 @@ try {
     (await p3.textContent('#mikrofon')).includes('Bluetooth: Funkgerät'),
     'App: Mikrofon-Zeile zeigt das Bluetooth-Mikrofon',
   );
+  await p3.click('[data-es="sprache"]');
   await p3.selectOption('#mikrofon', 'android:7');
   soll((await p3.evaluate(() => localStorage.getItem('fb-mikrofon'))) === 'android:7', 'App: Mikrofon-Wahl gemerkt');
-  await p3.click('[data-a="test"]');
+  await p3.click('[data-es="testfeld"]');
   await p3.click('[data-a="test-los"][data-weg="android"]');
   await p3.waitForTimeout(150);
   await p3.click('[data-a="test-stopp"]');
   await p3.waitForSelector('.erg[data-weg="android"]', { timeout: 5000 }).catch(() => null);
   soll((await p3.locator('.erg[data-weg="android"]').count()) === 1, 'App: Testfeld hat eine Karte „Android“');
   soll((await p3.evaluate(() => window.__start[0]?.mikrofon)) === 7, 'App: Test hört über das gewählte Mikrofon');
+  await p3.click('[data-es="erkennung"]');
   await p3.click('[data-weg="google"][role=radio]');
   soll((await p3.getAttribute('[data-weg="google"][role=radio]', 'aria-checked')) === 'true', 'App: Google wählbar');
   soll(

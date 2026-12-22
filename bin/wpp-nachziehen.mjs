@@ -3,7 +3,8 @@
 // (Freigabe Klaus 22.12.2026, Liste dort: docs/UEBERNAHME-ANDERE-APPS.md). Der eingebettete Klon Workflow PDF trägt
 // denselben Kern wie Workflow PDF Pro; die Bausteine laufen darum unverändert davor:
 //   Schutz vor Datenverlust (native-ocr.js: Schreiben je Angabe, Dateifolge je Dokument, Tipp-Brücke), Dokumentkopf und
-//   schwebende Werkzeugleiste (native-dokument.*), Markieren (pro-markieren.*), Seiten ziehen und Zusammenführen.
+//   schwebende Werkzeugleiste (native-dokument.*), Markieren (pro-markieren.*), Seiten ziehen und Zusammenführen,
+//   Einstellungen als eine Liste mit Zustand (native-einstellungen.*, dazu pro-bedienung.* für ⓘ und Kästen).
 // Der Bau legt sie nach dist/workflow-pdf/native/ (dort sucht native-dokument.js seine Schrift). Farben und Anschluss
 // gehören dem Familienbüro: familienbuero/wfpdf/. Nur in Workflow-PDF-Pro ändern, dann hier nachziehen – NIE von Hand.
 //   node bin/wpp-nachziehen.mjs [--quelle ../lausiklauskn-png/workflow-pdf-pro]   danach: node bin/wfpdf-nachziehen.mjs
@@ -18,14 +19,22 @@ const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/wpp';
 export const PINS = 'familienbuero/wpp.herkunft.json';
 /** Reihenfolge wie in tools/native/prepare-web.mjs von Workflow PDF Pro. */
-export const STILE = ['pro-markieren.css', 'pro-zusammen.css', 'native-dokument.css'];
+export const STILE = [
+  'pro-bedienung.css',
+  'pro-markieren.css',
+  'pro-zusammen.css',
+  'native-dokument.css',
+  'native-einstellungen.css',
+];
 export const SKRIPTE = [
   'native-texte.js',
+  'pro-bedienung.js',
   'native-ocr.js',
   'pro-markieren.js',
   'pro-ziehen.js',
   'pro-zusammen.js',
   'native-dokument.js',
+  'native-einstellungen.js',
 ];
 const BEIGABEN = ['schriften/NotoSansArabic-Regular.ttf', 'schriften/OFL-NotoSansArabic.txt'];
 export const DATEIEN = [...STILE, ...SKRIPTE, ...BEIGABEN];

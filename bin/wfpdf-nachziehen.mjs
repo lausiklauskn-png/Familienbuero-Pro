@@ -22,11 +22,13 @@ import { SKRIPTE, STILE, adresse, pruefen as wppPruefen } from './wpp-nachziehen
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
-export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=4"></script>';
-export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=2">';
+export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=5"></script>';
+export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=3">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';
 export const ANSCHLUSS_ZEILE = '<script defer src="../fb-wpp-anschluss.js?v=1"></script>';
+/** Bereitet den Einstellungsdialog des Klons für die Liste vor; braucht pro-bedienung.js und lesekern-anschluss.js. */
+export const EINSTELLUNGEN_ZEILE = '<script defer src="../fb-wpp-einstellungen.js?v=1"></script>';
 /** Die Zeilen der Bausteine aus Workflow PDF Pro (Adresse mit Prüfsumme aus familienbuero/wpp.herkunft.json). */
 export const wppStile = () => STILE.map((n) => `<link rel="stylesheet" href="${adresse(n)}">`).join('\n');
 export const wppSkripte = () => SKRIPTE.map((n) => `<script defer src="${adresse(n)}"></script>`).join('\n');
@@ -68,7 +70,7 @@ export function patchIndex(html) {
     .replace(SW_ZEILE, SW_ERSATZ)
     .replace(MYCEL_ZEILE, MYCEL_ERSATZ)
     .replace(LESEKERN_ZEILE, (z) => ANSCHLUSS_ZEILE + '\n' + z)
-    .replace(APP_ZEILE, (z) => wppSkripte() + '\n' + z)
+    .replace(APP_ZEILE, (z) => wppSkripte() + '\n' + EINSTELLUNGEN_ZEILE + '\n' + z)
     .replace('</head>', wppStile() + '\n' + THEMA_ZEILE + '\n</head>');
 }
 
@@ -81,7 +83,7 @@ export function istGepatcht(html) {
     s.includes(MYCEL_ERSATZ) &&
     s.includes(wppStile() + '\n' + THEMA_ZEILE) &&
     s.includes(ANSCHLUSS_ZEILE + '\n<script defer src="assets/lesekern-anschluss.js') &&
-    s.includes(wppSkripte() + '\n<script defer src="assets/app.js') &&
+    s.includes(wppSkripte() + '\n' + EINSTELLUNGEN_ZEILE + '\n<script defer src="assets/app.js') &&
     !/serviceWorker\.register/.test(s) &&
     !/<script[^>]*sbkim-init\.js/.test(s) &&
     s.indexOf('<script') === s.indexOf(BRUECKE_ZEILE)

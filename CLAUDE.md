@@ -132,7 +132,13 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
   Eigener Schalter, unabhängig vom OCR-Knopf im Editor (`fb-ocr`). Am Handy nur in der Leiste des Dokuments.
 - **Anschluss** `familienbuero/wfpdf/fb-wpp-anschluss.js`: „Genau“ liest eine schlecht gelesene Seite nach; es bleibt der eine Lesekern-Anschluss des
   Klons. Brücke: „wpp__“ → „fb_wpp__“ (Workflow PDF Pro liegt am selben Ursprung).
-- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 41 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
+- **Einstellungen als eine Liste mit Zustand** (rot „…?“ = offener Schritt, grün ✓ = erledigt, grau = Wahl; Zeile 36 px, nur ein Abschnitt offen,
+  gemerkt). Eigene Seite `sprache.html`: `lib/einstellungen-liste.ts` (Arbeitsplatz und Backup · Spracherkennung · Sprache und Mikrofon · Testfeld,
+  `fb-einst-offen`), Zustand des Arbeitsplatzes `zustandVon` in `lib/arbeitsplatz/seite.ts` – in der Web-App ist die Wahl freiwillig, dort nie rot.
+  PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
+  Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
+  `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
+- Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 56 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
   `native/` und `fb-*`); rot bleiben dort nur Teile, die dessen App-Hülle oder Bibliothek brauchen. Am Gerät ungeprüft.
 
@@ -262,7 +268,7 @@ Plan und Kette: Privat-Brain-Pro `docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRA
 **Regel: Ein Gerät, ein Arbeitsplatz. Jede Kopie auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup.** Der Nutzer wählt nur
 den **Speicher**, nie einen Ordner. Abschluss dieser Sitzung: `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`.
 
-- **Karte „Arbeitsplatz und Backup“** oben auf der Einstellungsseite (`sprache.html`, Zahnrad; Titel jetzt „Einstellungen“), `lib/arbeitsplatz/seite.ts`:
+- **„Arbeitsplatz und Backup“** (seit 0.1.15 eine Zeile der Einstellungsliste) oben auf der Einstellungsseite (`sprache.html`, Zahnrad; Titel jetzt „Einstellungen“), `lib/arbeitsplatz/seite.ts`:
   „Wo arbeitest du?“ und „Wohin sicherst du?“ je mit „Speicher wählen“, „Jetzt sichern“, „Backup einlesen“; Erklärungen hinter ⓘ, keine Kästen im Kasten.
 - **Arbeitsplatz:** Pro-Tresor am Inhalt gefunden (`tresorordner.json`; Android über `Hauptordner.suchen` des Tresor-Pakets), sonst `Family_Projekt_de/`
   (vorhanden oder neu); darin der eigene Ordner **`Familienbuero/`** (unverschlüsselt, nur das Familienbüro schreibt hinein). Ein Fach, der eigene Ordner

@@ -82,6 +82,10 @@ try {
   soll((await page.textContent('#titel')) === 'Einstellungen', 'Seitentitel „Einstellungen“');
   soll((await page.locator('#arbeitsplatz .info-text').count()) === 0, 'Erklärungen anfangs zu (ⓘ)');
   soll((await page.locator('#arbeitsplatz .info-knopf').count()) === 3, 'drei ⓘ: Regel, Arbeitsplatz, Backup');
+  const zustand = (pg) => pg.$eval('#arbeitsplatz .es-zustand', (e) => `${e.dataset.zustand}: ${e.textContent}`);
+  soll((await zustand(page)) === 'neutral: nicht gewählt', 'Web-App: ohne Wahl grau, kein roter Pflicht-Schritt');
+  const ganz = (pg) => pg.$eval('#arbeitsplatz .es-zustand', (e) => e.scrollWidth <= e.clientWidth + 1);
+  soll(await ganz(page), '360 px: der Zustand ist ganz zu lesen');
   await page.click('#arbeitsplatz [data-ap="info"][data-id="regel"]');
   soll(
     (await page.textContent('#arbeitsplatz .info-text')).includes('Ein Gerät, ein Arbeitsplatz'),
@@ -101,6 +105,8 @@ try {
     (await page.textContent('#ap-arbeit small')).includes('SD/Family_Projekt_de/Familienbuero'),
     'Zeile zeigt den Arbeitsplatz',
   );
+  await fertig(page);
+  soll((await zustand(page)) === 'offen: Backup?', 'Zustand: rot „Backup?“, solange kein Backup gewählt ist');
   await page.click('#arbeitsplatz [data-ap="backup"]');
   soll((await meldung(page)).includes('SSD/Familienbuero-Backup'), 'Backup → Familienbuero-Backup angelegt');
   await page.evaluate(async () => {
@@ -129,6 +135,7 @@ try {
   await page.click('#arbeitsplatz [data-ap="einlesen"]');
   soll((await meldung(page)).startsWith('0 neu · 2 schon da'), 'zweites Einlesen: nichts doppelt');
   soll((await page.textContent('#ap-backup small')).includes('zuletzt'), 'Zeile zeigt, wann zuletzt gesichert');
+  soll((await zustand(page)) === 'gut: eingerichtet ✓', 'Zustand: grün erst, wenn beides steht');
   soll(await page.evaluate(() => document.documentElement.scrollWidth <= 360), '360 px ohne Querlaufen');
   await page.screenshot({ path: process.env.BILD || '/tmp/arbeitsplatz-web.png', fullPage: false });
   await ctx.close();
@@ -138,6 +145,12 @@ try {
   const p2 = await ctx2.newPage();
   await p2.addInitScript(ANDROID);
   await p2.goto(URL_);
+  await p2.waitForSelector('[data-es="arbeitsplatz"]');
+  soll(
+    (await zustand(p2)) === 'offen: Umzug?' || (await zustand(p2)) === 'offen: Speicher?',
+    `Android: offener Schritt rot (${await zustand(p2)})`,
+  );
+  await p2.click('[data-es="arbeitsplatz"]');
   await p2.waitForSelector('#ap-umzug');
   soll(
     (await p2.textContent('#ap-umzug')).includes('2 Dokumente liegen noch unter Dokumente/Familienbuero'),
@@ -152,6 +165,8 @@ try {
   await meldung(p2);
   await p2.waitForSelector('#ap-gleich');
   soll((await p2.textContent('#ap-gleich')).includes('Gleicher Datenträger'), 'gleicher Datenträger: ruhiger Hinweis');
+  soll((await zustand(p2)) === 'offen: Datenträger?', 'gleicher Datenträger ist nie grün');
+  soll(await ganz(p2), 'Android 360 px: der Zustand ist ganz zu lesen');
   soll(await p2.evaluate(() => document.documentElement.scrollWidth <= 360), 'Android 360 px ohne Querlaufen');
   await ctx2.close();
 
