@@ -21,6 +21,7 @@ import {
   werteVerdecken,
 } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 import type { Tor } from '../kikern/lauf';
+import { strassenVerdecken } from './strassen';
 import { angabenAusText } from './tabellen-angaben';
 
 const BESONDERES_LEER = /([\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000])/;
@@ -287,6 +288,7 @@ export function dicht(
   vorher: (text: string) => string = entschaerfen,
   begriffe: Begriff[] = [],
   ausText?: (text: string) => Begriff[],
+  bleibt?: (wert: string) => boolean,
 ): Tor {
   return {
     ...tor,
@@ -304,11 +306,27 @@ export function dicht(
         const code = r.map[token] ?? '';
         return code && icdGruppe(code) === gruppe && !t.includes(`${code} [${gruppe}]`) ? token : m;
       });
+      // Straßen, die sie nicht kennt („Lange Straße 7“). Erst hier: eine Marke davor nähme ihr den Halt für „PLZ Ort“ dahinter.
+      const karte = { ...r.map };
+      const mitStrassen = strassenVerdecken(
+        ohneGruppe,
+        (wert) => {
+          // Ein bekannter Name kann darin stecken („⟦m1⟧-Weg 7“): gemerkt wird die ganze Angabe.
+          const ganz = vor
+            .zurueck(wert, (token) => vor.map[token] ?? token)
+            .replace(/⟦[^⟦⟧]*⟧/g, (token) => karte[token] ?? token);
+          let token = Object.keys(karte).find((k) => k.startsWith('⟦ADRESSE-') && karte[k] === ganz);
+          for (let n = 1; !token; n++) if (!(`⟦ADRESSE-${n}⟧` in karte)) karte[(token = `⟦ADRESSE-${n}⟧`)] = ganz;
+          return token;
+        },
+        Object.entries(map0).flatMap(([k, w]) => (k.startsWith('⟦ADRESSE-') ? [w] : [])),
+        bleibt,
+      );
       // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
       const glatt: Record<string, string> = {};
-      for (const [k, w] of Object.entries(r.map)) glatt[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
+      for (const [k, w] of Object.entries(karte)) glatt[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
       const nach = schreibweisen(
-        vor.zurueck(ohneGruppe, (token) => token),
+        vor.zurueck(mitStrassen, (token) => token),
         t,
         sichtbar(text),
         glatt,
@@ -335,9 +353,18 @@ export function dicht(
 
 /** Die Maske der Familienakte, vorbereitet und dicht. Bekannte Namen und Angaben setzt das Tor selbst ein (je Angabe einen eigenen Platzhalter);
  *  die Maske findet, was der Text sonst verrät. */
-export const dichtesTor = (p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor =>
-  dicht(claudeTor(p, { ...profil, feste: [], personen: [] }, frei), entschaerfen, begriffeVon(profil, frei), (text) => {
-    // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
-    const personen = angabenAusText(text);
-    return personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
-  });
+export function dichtesTor(p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor {
+  const satz = freigabeSatz(frei.map(glaetten)),
+    nie = new Set((profil.nieVerdecken || []).map((x) => glaetten(x).trim().toLocaleLowerCase('de')));
+  return dicht(
+    claudeTor(p, { ...profil, feste: [], personen: [] }, frei),
+    entschaerfen,
+    begriffeVon(profil, frei),
+    (text) => {
+      // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
+      const personen = angabenAusText(text);
+      return personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+    },
+    (wert) => istFreigegeben(wert, satz) || nie.has(wert.trim().toLocaleLowerCase('de')),
+  );
+}

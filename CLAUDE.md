@@ -409,8 +409,7 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   **Seit 0.1.16** dazu die abgenommene Vorbereitung aus Workflow PDF Pro (`familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs`, main @ `2904649`, byte-gleich,
   Pin `wpp-maske.herkunft.json`; die übrigen Copilot-Dateien von dort nutzt das Familienbüro nicht, es hat einen eigenen Kern): unsichtbare Trenner,
   besondere Leerzeichen, Versicherten- und Kartennummern, Namen in Dateinamen, eigene Angaben anders geschrieben; dazu alle Bindestriche. Verrät der alte Verlauf etwas, das jetzt
-  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Offen (Maske der Familienakte): Straßen
-  wie „Am Alten Markt 7“. Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
+  verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen), beginnt er neu, mit Hinweis (`verlaufVerraet`). Ein Name ohne Anrede, den auch das Dokument nicht als Namen verrät, bleibt lesbar.
   Proben `copilot-dicht.test.ts` 41 (darin 1500 Zufallstexte), `tabellen-angaben.test.ts` 8, `copilot-bau-probe.mjs` 33.
 - **Regeln des Tors nach der unabhängigen Durchsicht (22.12.2026, 0.1.16):** bekannte Namen und Angaben setzt `tor-dicht.ts` selbst ein, die Maske bekommt sie nicht mehr
   (sonst teilten sich alle Angaben einer Person ⟦ICH-1⟧, und statt der Telefonnummer kam der Name zurück). **Jede Schreibweise hat ihren eigenen Platzhalter**, ⟦ICH-1⟧ steht nur
@@ -428,6 +427,10 @@ Brief der Privaten Akte `docs/BRIEF_FAMILIENBUERO_2026-12-02_EIGENER-COPILOT.md`
   Krankheitsgruppe „[Psyche]“ mehr). Offen: eine Frist in einer Zeile mit fehlender Zelle gilt als Geburtsdatum (kommt richtig zurück).
 - Freigegeben ist auch `766e943a`. Kleinigkeiten daraus, offen: eine Text-Tabelle, deren erste Zeile keinen Namen hat, kann lesbar bleiben (zuerst angehen); „Geburtstagsfeier Marktplatz
   12.10.2026“ gilt als Geburtsdatum; mit „Li“ im Profil wird „Li-Ion-Akku“ teils verdeckt.
+- ⚠ **Straßen (Leck bis 0.1.16, behoben 0.1.17; Fund PA, DO, FA):** die Maske kennt nur klein angehängte Straßenwörter („Lindenweg 12“). „Karl-von-Ossietzky-Straße 5“, „Lange Straße 7“,
+  „Platz der Republik 1“, „Kornmarkt 7“, „Am Alten Markt 7“ gingen lesbar hinaus. `lib/copilot/strassen.ts` (nach DO #234 und FA #471) sucht im verdeckten Text Wort für Wort von der
+  Hausnummer nach vorn, **kein Muster über mehrere Wörter**; die Straße gilt danach auch ohne Nummer. Probe `copilot-strassen.test.ts` 8 mit Gegenprobe. Offen: „lange straße 7“ ganz klein,
+  „Schloßberg 3“ ohne Ort, „Lange Straße, 7“; einzelne Zählungen („Im Büro 3“) werden mitverdeckt und kommen richtig zurück.
 - Grenzen: ein Name ohne Beschriftung, Anrede oder Profil bleibt lesbar; Tabellen ab 5000 Zellen werden für die Beschriftungen nur bis dort gelesen; 1200 Zeilen mit
   Geburtsdatum in einem Stück brauchen rund 6 s.
 - ⚠ **Regel aus einem Fund dieser Sitzung:** Text geht mit seinen Zeilen an die Maske, und **nie „Ort: Text“ in einer Zeile** – der Ort

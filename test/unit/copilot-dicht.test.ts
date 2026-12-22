@@ -783,4 +783,24 @@ describe('D · Durchsicht vom 22.12.2026', () => {
     expect(r.text).toMatch(/^⟦NAME-1⟧ liest die Liste und ⟦NAME-2⟧ Brief$/);
     expect(r.zurueck).toBe('Li liest die Liste und Lis Brief');
   });
+
+  it('Straßen mit eigenem Straßenwort gehen auf keinem Weg hinaus (Leck, 22.12.2026)', async () => {
+    const STRASSEN = [
+      'Karl-von-Ossietzky-Straße 5',
+      'Lange Straße 7',
+      'Neuer Weg 2',
+      'Platz der Republik 1',
+      'Kornmarkt 7',
+      'Lerchenstieg 14',
+      'Karl-Marx-Str. 5',
+    ];
+    const w = await welt({
+      zeilen: STRASSEN.map((s) => `Umzug nach ${s} im Mai.`),
+      folge: [ruft('dokument_lesen', {}), sagt('Gut.')],
+    });
+    await w.g.fragen(`Bitte an Neuer Weg 2 und ${STRASSEN[0]} schicken.`);
+    const hinaus = w.roh.join('\n');
+    expect(hinaus).toContain('im Mai.');
+    expect(hinaus).not.toMatch(/Ossietzky|Lange Straße|Neuer Weg|Republik|Kornmarkt|Lerchenstieg|Marx/);
+  });
 });
