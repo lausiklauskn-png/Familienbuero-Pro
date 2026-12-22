@@ -439,7 +439,8 @@ describe('Wer ist wer?, Freigaben, Kopierweg, Profil', () => {
     ]);
     const g = await bereit(w);
     await g.fragen('Hallo');
-    expect(w.merk.profile.at(-1)).toEqual(['Erik Beispielmann', 'Musterweg 12']);
+    // Dazu der Name, den erst das offene Dokument verrät (er gilt auch für die Frage).
+    expect(w.merk.profile.at(-1)).toEqual(['Erik Beispielmann', 'Musterweg 12', NAME]);
     expect(await w.b.profil.entfernen(p.zeilen[0].id)).toBe(true);
     expect((await w.b.profil.lesen()).zeilen).toEqual([]);
     expect((await w.b.profil.anlegen('ich', 'x', [])).ok).toBe(false);
