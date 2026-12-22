@@ -176,11 +176,17 @@ describe('Sehr lange Angaben und Listen', () => {
       return { t, klar, r, zeit: performance.now() - ab };
     };
     // Gemessen wird das Wachstum auf demselben Rechner, nicht Sekunden: auf dem ausgelasteten CI-Rechner dauerte derselbe Lauf 7 s statt 1 s.
-    // Vierfache Menge: linear wäre 4, quadratisch 16, kubisch 64; gemessen 17 bis 26, auch unter Last. Der jeweils schnellste von drei Läufen zählt.
-    const schnellster = (n: number) => Math.min(...[1, 2, 3].map(() => lauf(n).zeit));
+    // Vierfache Menge: quadratisch 16, kubisch 64. Kleine und große Läufe abwechselnd und aufsummiert, damit eine Störung beide trifft
+    // (gemessen 15,1 bis 16,2, auch unter dreifacher Überlast); einzelne kleine Läufe von 20 ms streuten bis 51.
     lauf(250);
-    const klein = schnellster(250);
-    expect(schnellster(1000) / klein).toBeLessThan(40);
+    lauf(1000);
+    let klein = 0,
+      gross = 0;
+    for (let runde = 0; runde < 5; runde++) {
+      for (let i = 0; i < 8; i++) klein += lauf(250).zeit / 8;
+      gross += lauf(1000).zeit;
+    }
+    expect(gross / klein).toBeLessThan(32);
     const { t, klar, r } = lauf(1000);
     expect(r.leck).toBeNull();
     expect(leute.filter((n) => r.text.includes(n.split(' ')[1]))).toEqual([]);
