@@ -201,6 +201,14 @@ describe('Texterkennung (OCR)', () => {
     // für die geradegezogene Seite, `winkel` sagt lesen.ts, wie weit es das Seitenbild gerade ziehen muss.
     await expect(seiteErkennen(leinwand)).resolves.toEqual({ ...ERKANNT, winkel: 0.4 });
     expect(zurueck).not.toHaveBeenCalled();
+    // Nicht gedreht: ein Winkel aus dem Lesekern selbst darf das Seitenbild nicht drehen.
+    (w.WFPSeitePutzen as { putzenImHintergrund: unknown }).putzenImHintergrund = async () => ({
+      leinwand: geputzt,
+      winkel: 0.1,
+      gedreht: false,
+    });
+    w.WFPPaddleLeser = { lesen: async () => ({ data: { ...ERKANNT, winkel: 0.1 } }) };
+    expect((await seiteErkennen(leinwand)).winkel).toBeUndefined();
     expect(frei).toHaveBeenCalledWith(geputzt, leinwand);
     delete w.WFPSeitePutzen;
     delete w.WFPPaddleLeser;

@@ -2,7 +2,9 @@
 // fünf Fassungen: gerade, 1,5° schief, mit Rand und unsichtbarer Textschicht, ganze Seite mit Textschicht, mit Stempel.
 // Aufruf: gebauten Stand ausliefern (Server, der `/editor` als `editor.html` liefert, z. B. `npx serve dist -l 4173`), dann
 //   PROBE_BASIS=http://localhost:4173 [FOTOS=/pfad] [NUR=gerade,schief] node test/probe/ocr-korrektur-probe.mjs
+//   SCANS=/pfad schreibt die erfundenen Scans als PDF (abgelegt in test/probe/scans/, auch für andere Apps).
 // Gegenprobe: derselbe Aufruf gegen einen Bau bis 0.1.14 muss rot sein.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const BASIS = process.env.PROBE_BASIS || 'http://localhost:4173';
@@ -216,6 +218,10 @@ await bau.waitForFunction(() => window.PDFLib, null, { timeout: 30000 });
 const pdfs = {};
 for (const n of nur) pdfs[n] = Buffer.from(await scanBauen(bau, FAELLE[n]));
 await bau.close();
+if (process.env.SCANS) {
+  mkdirSync(process.env.SCANS, { recursive: true });
+  for (const n of nur) writeFileSync(`${process.env.SCANS}/erfundener-scan-${n}.pdf`, pdfs[n]);
+}
 await Promise.all(nur.map((n) => fall(n, pdfs[n]).catch((e) => soll(false, `${n}: ${String(e).split('\n')[0]}`))));
 await browser.close();
 console.log(`\n${gruen} grün, ${rot} rot`);

@@ -196,7 +196,8 @@ export async function seiteErkennen(leinwand: HTMLCanvasElement): Promise<OcrErg
   const r = await k.WFPSeitePutzen.putzenImHintergrund(leinwand);
   try {
     const { data } = await k.WFPPaddleLeser.lesen(r.leinwand, { frist: 180000 });
-    return r.gedreht ? { ...data, winkel: r.winkel } : data;
+    // Nur der Winkel des Putzens zählt: neuere Lesekerne tragen in `data.winkel` auch Schräglagen ein, die nicht gedreht wurden.
+    return { ...data, winkel: r.gedreht ? r.winkel : undefined };
   } finally {
     k.WFPSeitePutzen.freigeben(r.leinwand, leinwand);
   }
