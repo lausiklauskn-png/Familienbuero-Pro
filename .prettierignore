@@ -202,6 +202,10 @@ packages/agent-core/vendor/wllama-count/
 familienbuero/workflow-pdf/
 familienbuero/workflow-pdf.herkunft.json
 
+# Familienbüro Pro: Bausteine aus Workflow PDF Pro (bin/wpp-nachziehen.mjs) -- nie umformatieren.
+familienbuero/wpp/
+familienbuero/wpp.herkunft.json
+
 # Familienbüro Pro: gepinnter Sprachkern (bin/sprachkern-nachziehen.mjs) -- nie umformatieren.
 familienbuero/sprachkern/*.mjs
 familienbuero/sprachkern.herkunft.json

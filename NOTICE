@@ -174,6 +174,12 @@ third-party project https://github.com/cryptpad/onlyoffice-x2t-wasm.
     vendor build; see the LICENSE and ThirdPartyNotices.txt files in that
     directory.
 
+  * Workflow PDF, under workflow-pdf/ -- a separate program with its own
+    license (LICENSE in that directory). Its document view, in
+    workflow-pdf/native/, comes unchanged from Workflow PDF Pro (same author).
+    Noto Sans Arabic in workflow-pdf/native/schriften/ is distributed under
+    the SIL Open Font License 1.1 (text beside the font).
+
 Other trademarks named in this repository and on the site (Microsoft Word,
 Excel, PowerPoint, and others) are the property of their respective owners and
 are used only to describe the file formats this editor reads and writes.

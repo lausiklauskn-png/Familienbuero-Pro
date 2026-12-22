@@ -26,10 +26,15 @@ const browser = await chromium.launch({
 });
 const fehler = [];
 
-async function seite({ ohneBruecke = false, alt = false } = {}) {
+// `kern`: „Seite anhängen“ geht den Weg des Kerns. Sonst fängt die Dokumentansicht aus Workflow PDF Pro (familienbuero/wpp/)
+// die Dateiwahl vorher ab (Schalter des Bausteins für Gegenproben) – beide Wege müssen B in Ruhe lassen.
+async function seite({ ohneBruecke = false, alt = false, kern = false } = {}) {
   const c = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   const pg = await c.newPage();
   pg.on('pageerror', (e) => fehler.push(String(e)));
+  // Knopf „OCR“ aus: die kurzen erfundenen Seiten gelten sonst als Scan, und die Textschicht änderte die Bytes ebenfalls.
+  await pg.addInitScript(() => localStorage.setItem('fb_wpp_ocr_v1', 'aus'));
+  if (kern) await pg.addInitScript(() => (window.__dokAlt = { anhaengenKern: true }));
   if (ohneBruecke)
     await pg.route('**/fb-wfpdf-bruecke.js*', (r) =>
       r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
@@ -79,8 +84,8 @@ async function aendernProbe(ohneBruecke) {
 }
 
 // Seite an A anhängen, während B geöffnet wird: die Reihenfolge wird erzwungen (PDF bauen wartet, bis B offen ist).
-async function anhangProbe(alt) {
-  const { c, pg } = await seite({ alt });
+async function anhangProbe(opt) {
+  const { c, pg } = await seite(opt);
   const r = await pg.evaluate(async () => {
     const bis = async (f) => {
       const t = Date.now();
@@ -148,10 +153,15 @@ soll(
   ohneBruecke.lage.fremd > 0 && ohneBruecke.lage.fb === null,
   `Gegenprobe: ohne Brücke schreibt „aendern“ in die Datenbank der Web-App (${JSON.stringify(ohneBruecke.lage)})`,
 );
-const neu = await anhangProbe(false);
+const neu = await anhangProbe({ kern: true });
 soll(neu.erreicht && neu.bOffen, 'Seite anhängen: Wechsel zu B während des Bauens ist erzwungen');
-soll(neu.aGleich && neu.bGleich, `beim Wechsel bleiben A und B byte-gleich (${JSON.stringify(neu)})`);
-const vorStand = await anhangProbe(true);
+soll(neu.aGleich && neu.bGleich, `Weg des Kerns: beim Wechsel bleiben A und B byte-gleich (${JSON.stringify(neu)})`);
+const ansicht = await anhangProbe({});
+soll(
+  ansicht.erreicht && ansicht.bOffen && !ansicht.aGleich && ansicht.bGleich,
+  `Weg der Dokumentansicht: A bekommt die Seite trotz Wechsel, B bleibt byte-gleich (${JSON.stringify(ansicht)})`,
+);
+const vorStand = await anhangProbe({ alt: true, kern: true });
 soll(
   vorStand.erreicht && !vorStand.bGleich,
   `Gegenprobe: mit app.js aus 1.2.2 wird B überschrieben (rot erwartet → hier grün) (${JSON.stringify(vorStand)})`,

@@ -93,7 +93,10 @@ if [ -f "familienbuero/workflow-pdf/index.html" ]; then
     node bin/wfpdf-nachziehen.mjs --pruefen
     rm -rf "$DIST_DIR/workflow-pdf"
     cp -r "familienbuero/workflow-pdf" "$DIST_DIR/workflow-pdf"
-    cp "familienbuero/wfpdf/fb-wfpdf-bruecke.js" "familienbuero/wfpdf/fb-wfpdf-thema.css" "$DIST_DIR/"
+    cp "familienbuero/wfpdf/fb-wfpdf-bruecke.js" "familienbuero/wfpdf/fb-wfpdf-thema.css" "familienbuero/wfpdf/fb-wpp-anschluss.js" "$DIST_DIR/"
+    # Familienbüro Pro: Dokumentansicht aus Workflow PDF Pro (gepinnt, bin/wpp-nachziehen.mjs).
+    node bin/wpp-nachziehen.mjs --pruefen
+    cp -r "familienbuero/wpp" "$DIST_DIR/workflow-pdf/native"
 fi
 
 # Familienbüro Pro: Maske der Familienakte mit Pin -- nur über bin/maske-nachziehen.mjs.

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script src="../fb-wfpdf-bruecke.js?v=3"></script>
+<script src="../fb-wfpdf-bruecke.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Workfloh PDF — Formulare einlesen, Felder setzen, als PDF ausgeben</title>
 <meta name="description" content="Workflow PDF: PDFs oder fotografierte Papierformulare einlesen, Formularfelder per KI erkennen lassen oder selbst setzen und als festes oder ausfüllbares PDF ausgeben. Offline, ohne Konto.">
@@ -28,7 +28,10 @@
      gewählt hat, sieht die Seite erst nach der Übersetzung (sprache.js nimmt die Marke weg) — kein deutsches Aufblitzen. -->
 <script>try{var l=JSON.parse(localStorage.getItem('wfpdf_sprache_v1')||'{}').lang;if(l&&l!=='de'){var h=document.documentElement;h.setAttribute('data-ue-wartet','');if(l==='ar')h.dir='rtl';setTimeout(function(){h.removeAttribute('data-ue-wartet')},4000)}}catch(e){}</script>
 <style>html[data-ue-wartet] body{visibility:hidden}</style>
-<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=1">
+<link rel="stylesheet" href="native/pro-markieren.css?v=9b42e92c74">
+<link rel="stylesheet" href="native/pro-zusammen.css?v=e527dd4e83">
+<link rel="stylesheet" href="native/native-dokument.css?v=67b04f46fd">
+<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=2">
 </head>
 <body>
 <header class="kopf">
@@ -162,6 +165,7 @@
 <script defer src="assets/scan-bild.js?v=7"></script>
 <script defer src="assets/lesekern/seite-putzen.js?v=2"></script>
 <script defer src="assets/lesekern/paddle-leser.js?v=1"></script>
+<script defer src="../fb-wpp-anschluss.js?v=1"></script>
 <script defer src="assets/lesekern-anschluss.js?v=1"></script>
 <script defer src="assets/scanner.js?v=13"></script>
 <script defer src="assets/export.js?v=8"></script>
@@ -182,6 +186,12 @@
 <script defer src="assets/sicherung.js?v=3"></script>
 <script defer src="assets/netz.js?v=1"></script>
 <script defer src="assets/stapel.js?v=1"></script>
+<script defer src="native/native-texte.js?v=c0fd0b18df"></script>
+<script defer src="native/native-ocr.js?v=3158f567b0"></script>
+<script defer src="native/pro-markieren.js?v=8458fb0125"></script>
+<script defer src="native/pro-ziehen.js?v=2f66bdf34b"></script>
+<script defer src="native/pro-zusammen.js?v=82cce920bc"></script>
+<script defer src="native/native-dokument.js?v=9c90b68808"></script>
 <script defer src="assets/app.js?v=84"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>

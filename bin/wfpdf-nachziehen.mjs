@@ -6,6 +6,8 @@
 //   1. Brücke (familienbuero/wfpdf/fb-wfpdf-bruecke.js) als ERSTES Skript: eigene Bibliothek, kein Worker.
 //   2. Farben (fb-wfpdf-thema.css) als letztes Stylesheet.
 //   3. Keine eigene Service-Worker-Anmeldung.  4. Kein Mycel-Knoten (sbkim-init.js).
+//   5. Dokumentansicht aus Workflow PDF Pro (familienbuero/wpp/, gepinnt über bin/wpp-nachziehen.mjs): Stile vor den
+//      Farben, Skripte vor app.js; dazu der Anschluss fb-wpp-anschluss.js vor dem Lesekern-Anschluss des Klons.
 // Pins (SHA-256 je Datei, Commit): familienbuero/workflow-pdf.herkunft.json.
 // Nur in Workflow-PDF ändern, dann hier nachziehen -- NIE von Hand.
 //   node bin/wfpdf-nachziehen.mjs             # Klon unter ../lausiklauskn-png/workflow-pdf (sonst WFPDF_KLON=…)
@@ -15,14 +17,21 @@ import { join, resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { SKRIPTE, STILE, adresse, pruefen as wppPruefen } from './wpp-nachziehen.mjs';
 
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
-export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=3"></script>';
-export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=1">';
+export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=4"></script>';
+export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=2">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';
+export const ANSCHLUSS_ZEILE = '<script defer src="../fb-wpp-anschluss.js?v=1"></script>';
+/** Die Zeilen der Bausteine aus Workflow PDF Pro (Adresse mit Prüfsumme aus familienbuero/wpp.herkunft.json). */
+export const wppStile = () => STILE.map((n) => `<link rel="stylesheet" href="${adresse(n)}">`).join('\n');
+export const wppSkripte = () => SKRIPTE.map((n) => `<script defer src="${adresse(n)}"></script>`).join('\n');
+const LESEKERN_ZEILE = /<script defer src="assets\/lesekern-anschluss\.js\?v=\d+"><\/script>/;
+const APP_ZEILE = /<script defer src="assets\/app\.js\?v=\d+"><\/script>/;
 const CHARSET = '<meta charset="utf-8">';
 const SW_ZEILE =
   /<script>if\('serviceWorker' in navigator&&location\.protocol==='https:'\)navigator\.serviceWorker\.register\('sw\.js'\)\.catch\(function\(\)\{\}\);<\/script>/;
@@ -51,12 +60,16 @@ export function patchIndex(html) {
   if (!s.includes('</head>')) throw new Error('index.html: </head> fehlt');
   if (!SW_ZEILE.test(s)) throw new Error('index.html: Service-Worker-Anmeldung nicht gefunden');
   if (!MYCEL_ZEILE.test(s)) throw new Error('index.html: sbkim-init.js nicht gefunden');
+  if (!LESEKERN_ZEILE.test(s)) throw new Error('index.html: lesekern-anschluss.js nicht gefunden');
+  if (!APP_ZEILE.test(s)) throw new Error('index.html: app.js nicht gefunden');
   if (s.includes(BRUECKE_ZEILE) || s.includes(THEMA_ZEILE)) throw new Error('index.html: ist schon gepatcht');
   return s
     .replace(CHARSET, CHARSET + '\n' + BRUECKE_ZEILE)
     .replace(SW_ZEILE, SW_ERSATZ)
     .replace(MYCEL_ZEILE, MYCEL_ERSATZ)
-    .replace('</head>', THEMA_ZEILE + '\n</head>');
+    .replace(LESEKERN_ZEILE, (z) => ANSCHLUSS_ZEILE + '\n' + z)
+    .replace(APP_ZEILE, (z) => wppSkripte() + '\n' + z)
+    .replace('</head>', wppStile() + '\n' + THEMA_ZEILE + '\n</head>');
 }
 
 export function istGepatcht(html) {
@@ -66,6 +79,9 @@ export function istGepatcht(html) {
     s.includes(THEMA_ZEILE) &&
     s.includes(SW_ERSATZ) &&
     s.includes(MYCEL_ERSATZ) &&
+    s.includes(wppStile() + '\n' + THEMA_ZEILE) &&
+    s.includes(ANSCHLUSS_ZEILE + '\n<script defer src="assets/lesekern-anschluss.js') &&
+    s.includes(wppSkripte() + '\n<script defer src="assets/app.js') &&
     !/serviceWorker\.register/.test(s) &&
     !/<script[^>]*sbkim-init\.js/.test(s) &&
     s.indexOf('<script') === s.indexOf(BRUECKE_ZEILE)
@@ -144,6 +160,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     console.log('Workflow PDF: Ordner stimmt mit den Pins überein.');
   } else {
+    const wpp = wppPruefen();
+    if (wpp.length) throw new Error('familienbuero/wpp weicht ab: ' + wpp.join(', '));
     const klon = resolve(WURZEL, process.env.WFPDF_KLON || '../lausiklauskn-png/workflow-pdf');
     const e = nachziehen(klon);
     const pins = {
