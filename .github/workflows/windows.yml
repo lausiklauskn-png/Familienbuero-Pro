@@ -20,6 +20,10 @@ on:
         description: "Als Release veröffentlichen (ja/nein)"
         required: false
         default: "nein"
+      pruefen:
+        description: "Wechsel von 0.1.14 im echten WebView2 messen, ohne Release (ja/nein)"
+        required: false
+        default: "nein"
 
 permissions:
   contents: write
@@ -96,6 +100,23 @@ jobs:
           echo "datei=$ziel" >> "$GITHUB_OUTPUT"
           ls -la "$ziel"
           sha256sum "$ziel"
+
+      # Zuerst die Gegenprobe bauen lassen und gleich danach wieder aufräumen: sie verlässt den Lauf nicht.
+      - name: Wechsel von einer alten Fassung im echten WebView2
+        if: inputs.pruefen == 'ja' && inputs.veroeffentlichen != 'ja'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p pruef
+          cp "${{ steps.datei.outputs.datei }}" pruef/neu-setup.exe
+          gh release download windows-v0.1.14 --repo "$GITHUB_REPOSITORY" --pattern '*-setup.exe' --output pruef/alt-setup.exe
+          echo '/* Gegenprobe ohne Startskript */' > windows/ohne-worker.js
+          (cd windows && npx tauri build)
+          cp windows/src-tauri/target/release/bundle/nsis/*-setup.exe pruef/ohne-setup.exe
+          git checkout -- windows/ohne-worker.js
+          node windows/pruefung/wechsel.mjs "$PWD/pruef/alt-setup.exe" "$PWD/pruef/neu-setup.exe" "$PWD/pruef/ohne-setup.exe" 0.1.14 "${{ steps.datei.outputs.fassung }}"
 
       - name: Installationsprogramm als Lauf-Anhang
         uses: actions/upload-artifact@v7

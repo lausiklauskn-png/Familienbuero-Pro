@@ -30,6 +30,15 @@ fn startdatei_inhalt() -> Result<tauri::ipc::Response, String> {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![startdatei_name, startdatei_inhalt])
+        // Das Fenster steht in tauri.conf.json („create“: false) und entsteht hier, damit das Startskript vor jeder Seite läuft:
+        // Es meldet einen Offline-Worker älterer Fassungen ab und lässt keinen neuen zu (windows/ohne-worker.js).
+        .setup(|app| {
+            let fenster = app.config().app.windows[0].clone();
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &fenster)?
+                .initialization_script(include_str!("../../ohne-worker.js"))
+                .build()?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("Familienbüro Pro konnte nicht starten");
 }

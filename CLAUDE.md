@@ -172,6 +172,13 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
 - Probe `test/probe/pdf-rein-probe.mjs` 73, darin „Original byte-gleich“ mit Gegenprobe. **Zwei bleiben rot, bis `native-dokument.js` aus WPP 1.0.32 da ist:** „Als neues PDF“ und
   „Zusammenführen“ setzen den Vermerk `gemeinsam` noch nicht. Mit der Datei von dort 73 grün (gemessen). Am Gerät ungeprüft.
 
+## Windows: Startskript gegen alte Offline-Worker (22.12.2026, für 0.1.17)
+
+`windows/ohne-worker.js` (Vorlage BookLedgerPro @ `5ec6581`, angepasst) läuft in der Windows-App vor jeder Seite: Es meldet einen Worker älterer Fassungen ab, lädt einmal neu und
+lässt keinen neuen zu. Dafür steht das Fenster in `tauri.conf.json` mit `create: false` und entsteht in `main.rs`. Dokumente, Einstellungen und Sprachmodelle bleiben. Fehlt im PDF-Teil
+die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 → 0.1.17: `test/probe/windows-wechsel-probe.mjs` 9 (Browser, Gegenprobe ohne Skript) und
+`windows/pruefung/wechsel.mjs` im echten WebView2 (`windows.yml` mit `pruefen=ja`, ohne Release).
+
 ## Handy-Ränder: Android-Tasten, Fensterleiste und quer (22.12.2026, für 0.1.17)
 
 - **`FensterRaender.java`** (gemeinsam für alle Pro-Apps, byte-gleich aus Workflow PDF Pro @ `69f31f3`, `handy/vorlagen/fenster/`) hält den Inhalt frei von Statusleiste, Tasten,
