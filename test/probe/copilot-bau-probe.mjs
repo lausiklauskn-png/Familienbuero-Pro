@@ -182,6 +182,42 @@ try {
   });
   const zaehl = anfragen[3]?.inhalt || '';
   soll(zaehl.includes('„Nachzahlung“ als ganzes Wort: 2 Stellen'), 'die App zählt selbst: 2 Stellen');
+  // Dicht auf jedem Weg (22.12.2026): fremde Platzhalter im Dokument, Name ohne Anrede in der Frage, Verlauf nach „offen“
+  await f.evaluate(() => {
+    const e = window.editor;
+    const ld = e.WordControl.m_oLogicDocument;
+    for (const z of ['⟦PSEUDONYMISIERT v1⟧', 'Vorlage ⟦NAME-7⟧ ⟦NAME-8⟧ ⟦IBAN-4⟧', 'Sehr geehrte Frau Testfeld,']) {
+      ld.AddNewParagraph();
+      e.pluginMethod_InputText(z);
+    }
+  });
+  const auftrag = async (frage, folge) => {
+    const vorher = await p.$$eval('.cp-antw:not(.fehler)', (l) => l.length);
+    const von = anfragen.length;
+    antworten.push(...folge);
+    await p.fill('#cp-feld', frage);
+    await p.click('#cp-senden');
+    await p.waitForFunction((n) => document.querySelectorAll('.cp-antw:not(.fehler)').length > n, vorher, {
+      timeout: 60000,
+    });
+    return anfragen.slice(von).map((a) => a.inhalt);
+  };
+  const lesen = () => strom([{ type: 'tool_use', id: 'toolu_3', name: 'dokument_lesen', input: {} }], 'tool_use');
+  const gut = () => strom([{ type: 'text', text: 'Gut.' }], 'end_turn');
+  const geheim = ['Beispielmann', 'Musterweg', 'Mara', 'Testfeld', 'Lindenweg'];
+  const lesbar = (liste) => geheim.filter((w) => liste.join('\n').includes(w)).join(', ');
+  const fremde = await auftrag('Was will Mara Testfeld?', [lesen(), gut()]);
+  soll(
+    fremde.length === 2 && fremde[1].includes('‹NAME-7›') && !lesbar(fremde),
+    'fremde Platzhalter und Kopfzeile im Dokument, Name ohne Anrede in der Frage: alles verdeckt',
+    lesbar(fremde),
+  );
+  await p.evaluate(() => localStorage.setItem('fb-ki-modus-v1', '"offen"'));
+  const offen = await auftrag('Was steht bei Mara Testfeld?', [lesen(), gut()]);
+  soll(lesbar(offen).includes('Testfeld'), 'Gegenstück „offen“: Klartext geht hinaus');
+  await p.evaluate(() => localStorage.setItem('fb-ki-modus-v1', '"maske"'));
+  const wieder = await auftrag('Und weiter?', [gut()]);
+  soll(wieder.length === 1 && !lesbar(wieder), 'zurück auf die Maske: kein Klartext von vorher', lesbar(wieder));
   soll(fremd.length === 0, 'keine Anfrage an andere Adressen', fremd.slice(0, 3).join(' '));
   // Startseite: Wackel-Knöpfchen führt zur Seite
   await p.goto(`${BASIS}/`);

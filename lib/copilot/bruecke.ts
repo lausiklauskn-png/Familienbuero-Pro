@@ -98,6 +98,7 @@ const EINST = 'fb-ki-einst-v1',
   SCHLUESSEL = 'fb-ki-schluessel-v1',
   PROFIL = 'fb-ki-profil-v1';
 export const FREI_MAX = 200;
+const NAMEN_STUECK = 20_000;
 
 export type Einstellungen = {
   anbieter: string;
@@ -391,7 +392,33 @@ export function bruecke(u: Umgebung) {
   async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile } | null> {
     const m = await u.maske();
     if (!m) return null;
-    return { tor: m.tor(m.profil.maske(await profilHolen(m)), mitFrei ? freiLesen() : []), teile: m };
+    const sicht = m.profil.maske(await profilHolen(m));
+    const personen = [...new Set([...sicht.personen, ...namenImDokument(m.tor(sicht, []))])];
+    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m };
+  }
+  /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
+   *  und Meldungen, wo sie ohne Anrede stehen. Gerechnet wird nur auf dem Gerät; hinaus geht davon nichts. */
+  function namenImDokument(tor: Tor): string[] {
+    try {
+      // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
+      const zeilen = new Set(u.dokument.dokumentTeile().teile.map((t) => t.text));
+      let map: Record<string, string> = {},
+        stueck = '';
+      const rechnen = () => {
+        if (stueck) map = tor.verdecken(stueck, map).map;
+        stueck = '';
+      };
+      for (const z of zeilen) {
+        if (stueck.length + z.length > NAMEN_STUECK) rechnen();
+        stueck += `${z}\n`;
+      }
+      rechnen();
+      return Object.entries(map)
+        .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
+        .map(([, wert]) => wert);
+    } catch {
+      return [];
+    }
   }
 
   // ── Ein Gespräch: Verlauf, Zuordnung der Platzhalter, Karten und Protokoll leben nur, solange die Seite offen ist ──
@@ -399,6 +426,7 @@ export function bruecke(u: Umgebung) {
     let verlauf: Parameters<typeof auftragFahren>[0]['verlauf'] = [],
       map: Record<string, string> = {},
       vorschlagZahl = 0,
+      verlaufOffen = false,
       laeuft = false;
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
@@ -437,6 +465,11 @@ export function bruecke(u: Umgebung) {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile } = t;
+          // Klartext aus „offen“ geht nach dem Umschalten auf die Maske nicht noch einmal mit: die KI beginnt neu.
+          if (modus === 'maske' && verlaufOffen) {
+            verlauf = [];
+            verlaufOffen = false;
+          }
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -509,6 +542,7 @@ export function bruecke(u: Umgebung) {
             jetzt: () => jetzt().getTime(),
           });
           verlauf = r.verlauf;
+          if (modus === 'offen' && r.ende === 'fertig') verlaufOffen = true;
           map = r.map;
           vorschlagZahl += r.vorschlaege.length;
           const karten = r.vorschlaege.map((v) => {
