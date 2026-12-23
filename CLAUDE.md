@@ -619,10 +619,15 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
+## Workflow PDF 1.2.14 im Klon (23.12.2026, für 0.1.19)
+
+Kern von main @ `d5f6c62`: Speicherloch im Lesekern behoben, „Mit KI erkennen“ und „Mit KI übersetzen“ sagen „unverdeckt“ und fragen bei jedem Auftrag. **Verdeckt wird dort erst mit unserem
+Anschluss `WFP.kiMaske`** (Zweig `claude/fb-0119-maske-fremd`, wartet auf WPP 1.0.33). 0.1.19 nicht ohne ihn ausgeben. Proben: `pdf-proben.mjs` 94/12/69/32, `ocr-korrektur` 46, `ocr-aeltere` 20, `ocr` 34.
+
 ## Offen
 
 - **0.1.19, Nachzug von Workflow PDF Pro 1.0.33** (am 23.12.2026 mit dem Kandidaten `09b8c0f` durchgespielt, nichts davon gepinnt). Am Tag selbst, nur vom Main-Commit:
-  1. `node bin/wpp-nachziehen.mjs` nimmt Textkern, „Text ändern“ und Geradeziehen von selbst mit (`AB_1033`), dann den Kern über `node bin/wfpdf-nachziehen.mjs`.
+  1. `node bin/wpp-nachziehen.mjs` nimmt Textkern, „Text ändern“ und Geradeziehen von selbst mit (`AB_1033`), danach `node bin/wfpdf-nachziehen.mjs` (Kern 1.2.14 ist schon da).
   2. `wpp-bausteine.test.ts`: Prüfsummen der von HS-WPP freigegebenen Fassung von `pro-pdf-rein.js` und `native-pdf-rein.js` eintragen (Freigabe, nicht nur abschreiben).
   3. Maske: Zweig `claude/fb-0119-maske-fremd` hereinholen, dazu `pro-copilot-vorbereiten.mjs` und `pro-copilot-fremd.mjs` nach `familienbuero/wpp-maske/`, Pin setzen. `copilot-alt-neu.test.ts` vergleicht
      12 000 Zufallstexte mit den Regeln von 0.1.18 (`test/unit/alt/`): kein Wort darf neu lesbar sein.

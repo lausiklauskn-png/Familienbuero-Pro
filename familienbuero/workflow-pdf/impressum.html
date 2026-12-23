@@ -30,7 +30,7 @@
 <h3>3. Lokale Verarbeitung</h3>
 <p>Eingelesene Dokumente, Fotos, Felder und eingetragene Inhalte werden ausschließlich im Browser auf dem Gerät gespeichert (IndexedDB). Eine Speicherung auf Servern des Betreibers findet nicht statt. Die offline arbeitende Linien-Erkennung läuft vollständig auf dem Gerät.</p>
 <h3>4. KI-Felderkennung (freiwillig)</h3>
-<p>Nur wenn der Nutzer einen eigenen Schlüssel einträgt und die Übertragung ausdrücklich bestätigt, werden die Seiten eines Dokuments als Bild an den gewählten Anbieter gesendet: <b>Mistral AI (Verarbeitung in der EU)</b>, <b>Anthropic PBC (USA)</b> oder <b>OpenAI (USA)</b>. Enthalten die Seiten personenbezogene Angaben, werden diese mit übertragen.</p>
+<p>Nur wenn der Nutzer einen eigenen Schlüssel einträgt und die Übertragung ausdrücklich bestätigt (gefragt wird bei jedem Auftrag), werden die Seiten eines Dokuments als Bild, also unverdeckt, an den gewählten Anbieter gesendet: <b>Mistral AI (Verarbeitung in der EU)</b>, <b>Anthropic PBC (USA)</b> oder <b>OpenAI (USA)</b>. Enthalten die Seiten personenbezogene Angaben, werden diese mit übertragen.</p>
 <ul>
   <li>Die Übertragung ist verschlüsselt (HTTPS). Zur Verarbeitung muss der Anbieter die Inhalte lesen können.</li>
   <li>Es gelten die Vertrags- und Datenschutzbedingungen des jeweiligen Anbieters, die der Nutzer mit seinem eigenen Schlüssel eingeht. Bei Anbietern in den USA handelt es sich um eine Übermittlung in ein Drittland.</li>
@@ -40,7 +40,7 @@
 <p>Beim Übersetzen wird der <b>Text</b> der gewählten Seiten verarbeitet (nicht das Seitenbild). Es gibt zwei Wege, die der Nutzer selbst wählt:</p>
 <ul>
   <li><b>Übersetzer im Browser:</b> läuft auf dem Gerät. Der Browser lädt einmalig ein Sprachpaket vom Browser-Hersteller; der Text selbst verlässt das Gerät dabei nicht. Es gelten die Bedingungen des Browser-Herstellers.</li>
-  <li><b>KI mit eigenem Schlüssel:</b> nur nach ausdrücklicher Bestätigung wird der Text an den gewählten Anbieter gesendet (Mistral AI, EU · Anthropic PBC, USA · OpenAI, USA), mit denselben Bedingungen wie unter 4.</li>
+  <li><b>KI mit eigenem Schlüssel:</b> nur nach ausdrücklicher Bestätigung wird der Text an den gewählten Anbieter gesendet (Mistral AI, EU · Anthropic PBC, USA · OpenAI, USA). In der Web-Version geht er im Klartext hinaus, gefragt wird bei jedem Auftrag. Es gelten dieselben Bedingungen wie unter 4.</li>
 </ul>
 <p>Bei gescannten Seiten ohne Textebene wird der Text vorher durch eine <b>Texterkennung auf dem Gerät</b> (Tesseract) gelesen; dafür wird kein Bild versendet.</p>
 <p>Die Übersetzungen und ihre Zwischenstände werden wie alle Dokumente nur im Browser auf dem Gerät gespeichert.</p>

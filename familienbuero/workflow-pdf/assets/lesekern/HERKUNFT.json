@@ -8,7 +8,8 @@
   "bytes": 24732,
   "aenderungen": {
     "2": "09.12.2026, Befund L (Familienakte): fast leere Seite (Schrift < 0,3 % der Fläche) wurde geputzt schwarz und las sich leer. Schwarz-Grenze jetzt höchstens 215 (PARAMETER.schwarzBis = weissAb − spreizMin). O's 16 Briefe bleiben Pixel für Pixel gleich.",
-    "3": "22.12.2026, Befund Familienbüro: auf schiefen Seiten wächst die Höhe von bbox mit der Zeilenlänge, daraus abgeleitete Schriftgrößen und Lagen waren falsch. Nur ergänzt (bbox, baseline, data.woerter … unverändert): je Zeile, je Wort und je Eintrag in data.woerter schrift = { winkel (Grad, positiv = fällt nach rechts ab), hoehe (quer zur Schrift), breite (entlang), ecken [[x,y] oben links, oben rechts, unten rechts, unten links] } auf der ungeputzten Seite; data.winkel = Schräglage der Seite. Gleich für Tesseract und PaddleOCR (paddle-leser.js). Gelesener Text unverändert."
+    "3": "22.12.2026, Befund Familienbüro: auf schiefen Seiten wächst die Höhe von bbox mit der Zeilenlänge, daraus abgeleitete Schriftgrößen und Lagen waren falsch. Nur ergänzt (bbox, baseline, data.woerter … unverändert): je Zeile, je Wort und je Eintrag in data.woerter schrift = { winkel (Grad, positiv = fällt nach rechts ab), hoehe (quer zur Schrift), breite (entlang), ecken [[x,y] oben links, oben rechts, unten rechts, unten links] } auf der ungeputzten Seite; data.winkel = Schräglage der Seite. Gleich für Tesseract und PaddleOCR (paddle-leser.js). Gelesener Text unverändert.",
+    "paddle-22.12.2026": "Nur paddle-leser.js (Fassung der Rechnung bleibt): die Rechenfäden von onnxruntime starten unter Windows aus einem Blob. Ein Worker, den ein Worker startet, erreicht in der WebView2 die Dateien der App nicht; „Genau“ hing 120 s und fiel auf „Schnell“ zurück, seit der Kern (ab 1.2.9) dort keinen Service Worker mehr nutzt. Android und Browser unverändert."
   },
   "grundlage": {
     "auftrag": "Klaus 09.12.2026: „Ja, Seite putzen bauen lassen.“",
@@ -117,8 +118,8 @@
       "bytes": 53796
     },
     "paddle-leser.js": {
-      "sha256": "5567a2cef3ffcf10d056f0e9a206527b293f3c6539020cec49aed4d24c529e33",
-      "bytes": 20269
+      "sha256": "b9d3349a2ece4b5598598976f9d702a15a836cdac1d5593f042eea6e86d22fd3",
+      "bytes": 21050
     },
     "seite-putzen.js": {
       "sha256": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",

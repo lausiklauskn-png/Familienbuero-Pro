@@ -2,14 +2,14 @@
   "_": "Lesekern „Seiten putzen“ + PaddleOCR („Genau“), byte-gleich aus Workflow-PDF-Pro. Nie in assets/lesekern/ ändern. Probe: tests/herkunft.mjs.",
   "quelle": {
     "repo": "lausiklauskn-png/Workflow-PDF-Pro",
-    "commit": "9f51849c91e70512b5adb4f028e72b3694f3569e",
+    "commit": "7b3ac5bb8f18c280e595861504bdd45efe839ad4",
     "pfad": "native/lesekern/"
   },
   "ziel": "assets/lesekern/",
   "dateien": {
     "HERKUNFT.json": {
-      "sha256": "1d006da459300846f96e3b7b2626662948a23b955f981a4064910a4c5edc81f2",
-      "bytes": 8503
+      "sha256": "5e2cdcaaa9ae002f0f56970782fedd9b95b7c14c46a4dba7e5e1c5ef35cb37b9",
+      "bytes": 8898
     },
     "modelle/LICENSE-Apache-2.0.txt": {
       "sha256": "1f12e18983bd79d3edd3cce4ee96d1aef0f5ccef600031e3d44f4a6c5fb42b53",
@@ -44,8 +44,8 @@
       "bytes": 53796
     },
     "paddle-leser.js": {
-      "sha256": "5567a2cef3ffcf10d056f0e9a206527b293f3c6539020cec49aed4d24c529e33",
-      "bytes": 20269
+      "sha256": "b9d3349a2ece4b5598598976f9d702a15a836cdac1d5593f042eea6e86d22fd3",
+      "bytes": 21050
     },
     "seite-putzen.js": {
       "sha256": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",
