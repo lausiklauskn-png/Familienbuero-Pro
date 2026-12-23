@@ -1,15 +1,15 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "82e3d31584cf2dc35d0066accb6aa596b5250dd3",
+  "commit": "31bdc015d93566e5c76f55fecd6b10e17cc38596",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
     "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
-    "assets/app.js": "ff9a5a9c4ddf446ebbfab6801f4c7a0f96c2c7e0d9a1438769fc306992a98929",
+    "assets/app.js": "5814d10e6e37691a545581cc31c211c22ca102a513acba472c8be2061d825c75",
     "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
-    "assets/bildbeschreibung.js": "a1ed516f9e59bb3e01eb75ab56dca0e8a7b47a323afcbb4b50bba0d63599cfa3",
+    "assets/bildbeschreibung.js": "171b8815fd99b4e28bab1907732e8f918512994aed1f69c703695eae4fec5cef",
     "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
     "assets/briefkopf-ansicht.js": "d81402bd40b035ba377072628e1bb204873ece8f208ed73cee05a9891e131f24",
     "assets/briefkopf.js": "7c98a520380f21a593551873f7feb1bddb03f2c9b38b5273915957440ef84066",
@@ -46,7 +46,7 @@
     "assets/seitenbild.js": "037c5db12ba8e1bdcd2b58ac219e52074829963b5595cc73a5ca06c7eddd9760",
     "assets/sicherung.js": "12860baa16850148e59608d61f374aa182c6a406ddbe6cbeab4d03fc3bc6465d",
     "assets/siegel-inhalt.js": "77d91a9287829181dfe464a1558cf3ac63fbd6f8216207202512479f8af95c84",
-    "assets/sprache-texte.js": "e1d52b3686583afec754cb86b131b3a358ccd3d62e7a9ef9d42babdceef6e82c",
+    "assets/sprache-texte.js": "b660a67f20fc302f6934efe9c8c783d7d71c055afc9729c0548ae8112855709d",
     "assets/sprache.js": "d520001b2d2b58f8e3e90407065f0b702d51eb5f2d98856ae6f63ce9ac7ea14a",
     "assets/sprechen.js": "9e4feb404f9b729fa12e6e5aa5d7a87192e9e89595585504f22669b90c64da52",
     "assets/stapel.js": "a5356b62dbcef0a9922549b6a78c6cffe858fd2b1c244fce9b70b0378f479441",
@@ -71,8 +71,8 @@
     "icons/w-floh-120.webp": "425e099d38080f199dd13230c2b05c70ffe2d1f76ef249b423bca5157a49aa05",
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
-    "impressum.html": "1228fd7151561b2e177063e123b5958cd4c57caf3f54a744a9aded459f5ac815",
-    "index.html": "55347179c658b2301f2ee9c2fd6597eea300fe1ed11ae1a663e0f7ddb4f6c2b5",
+    "impressum.html": "6d2bcd4c445b06704eb383e6e725be18a35ba2052ba1a551b9af605e00da787d",
+    "index.html": "0ad4b3619d14355d36c19851ee79e6b77e1cfcb83feaff5b76409e99c0527277",
     "lesekern-herkunft.json": "51abdd8e278cb7d8f4b87ab1ffed836d8fbcd50a659430f1dd2df684f2a3d3ff",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
     "pdf-rein-herkunft.json": "f308326debd2891d571c90a2b360ac170ce751fe4d74f6f53b86524717f1c066",
@@ -107,14 +107,14 @@
     "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
     "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
     "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
-    "version.json": "5bdfc2c8cf6e1a7a78ab7817121c2f446d18972fdbef990b8c6a2ca5ad30fe2d"
+    "version.json": "e7c16545cff6deba42dfeea15554b85a4e759d393aa70f3b0d7704027dbdae88"
   },
   "abweichungen": {
     "impressum.html": {
-      "quelle": "2f28eaa66f93ef2f3f67854d9603a03e30ebe6d08b55ee2e533c10e70b6b3bf9"
+      "quelle": "35bc152f2e411c2ae3d4cb39ce34a96126894fde1dccfcf25f466f4dca0d3172"
     },
     "index.html": {
-      "quelle": "8c57815d362e8ca8c58506c2d432d0038720c28afc0f1efcb840c0a3519fbabb"
+      "quelle": "d8ca5f54591674ab0880f72ebd88343dc18ba4e3ad460f7b20974690d6f5ba1b"
     }
   }
 }

@@ -226,12 +226,21 @@
     leiste();
   }
   function abbrechen() { aus(); A.toast('Laden abgebrochen. Was schon da ist, bleibt im Browser.'); }
+  /* „transformers-cache" gehört der ganzen Adresse: auch die Nachbar-Apps (Private Brain) legen dort Modelle ab, womöglich genau dieses. Nie still löschen (1.2.16). */
+  const modellImVorrat = async () => { try { if (!W.caches || !await caches.has('transformers-cache')) return []; return (await (await caches.open('transformers-cache')).keys()).filter(r => r.url.includes('vit-gpt2-image-captioning')); } catch (_) { return []; } };
+  const loeschFrage = () => new Promise(res => {
+    A.dialog(`<h2>Bildmodell löschen?</h2><div data-bild-loeschfrage><p>Das Bildmodell liegt in einem Speicher, den sich alle Apps dieser Adresse teilen. Nutzt eine andere App dasselbe Modell, muss sie es danach neu laden (rund ${MESSUNG.downloadMB} MB).</p><p class="hinweis">Nur ausschalten genügt, wenn du es hier nicht mehr brauchst. Die Beschreibungen an den Fotos bleiben in jedem Fall.</p></div>
+      <div class="zeile"><button class="knopf" data-x>Abbrechen</button><button class="knopf" data-nur-aus>Nur ausschalten</button><button class="knopf gefahr" data-loeschen>Löschen</button></div>`, (d, zu) => {
+      for (const [w, wahl] of [['x', ''], ['nur-aus', 'aus'], ['loeschen', 'loeschen']]) d.querySelector('[data-' + w + ']').onclick = () => { zu(); res(wahl); };
+    });
+  });
   async function entfernen() {
+    const da = await modellImVorrat(), wahl = da.length ? await loeschFrage() : 'loeschen';
+    if (!wahl) return;
     aus();
+    if (wahl === 'aus') return A.toast('Bildbeschreibung ausgeschaltet. Das Modell bleibt im Speicher.');
     let n = 0;
-    try {
-      if (W.caches) { const c = await caches.open('transformers-cache'); for (const r of await c.keys()) if (r.url.includes('vit-gpt2-image-captioning')) { await c.delete(r); n++; } }
-    } catch (_) {}
+    try { const c = da.length && await caches.open('transformers-cache'); for (const r of da) if (await c.delete(r)) n++; } catch (_) {}
     A.toast(n ? 'Bildmodell entfernt. Die Beschreibungen an den Fotos bleiben.' : 'Im Vorrat lag kein Bildmodell. Die Beschreibungen an den Fotos bleiben.');
   }
   async function bibliothekLaden() {
