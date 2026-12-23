@@ -35,6 +35,7 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
+import { fremdeAngaben } from './fremd';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -427,7 +428,8 @@ export function bruecke(u: Umgebung) {
     try {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
       const { teile } = u.dokument.dokumentTeile(),
-        angaben = [...angabenAusTabelle(teile), ...angabenAusText(teile.map((t) => t.text).join('\n'))],
+        ganz = teile.map((t) => t.text).join('\n'),
+        angaben = [...angabenAusTabelle(teile), ...angabenAusText(ganz), ...fremdeAngaben(ganz).map((f) => f.wert)],
         zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';

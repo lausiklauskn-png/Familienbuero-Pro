@@ -21,6 +21,7 @@ import {
   werteVerdecken,
 } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 import type { Tor } from '../kikern/lauf';
+import { fremdeAngaben } from './fremd';
 import { strassenVerdecken } from './strassen';
 import { angabenAusText } from './tabellen-angaben';
 import { telefoneVerdecken } from './telefon';
@@ -413,14 +414,20 @@ function stumm<T>(tun: () => T): T {
 function dichtBauen(p: Pseudonymisierer, profil: MaskeProfil, frei: string[]): Tor {
   const satz = freigabeSatz(frei.map(glaetten)),
     nie = new Set((profil.nieVerdecken || []).map((x) => glaetten(x).trim().toLocaleLowerCase('de')));
+  const bekannt = begriffeVon(profil, frei);
   return dicht(
     claudeTor(p, { ...profil, feste: [], personen: [] }, frei),
     entschaerfen,
-    begriffeVon(profil, frei),
+    bekannt,
     (text) => {
       // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
       const personen = angabenAusText(text);
-      return personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+      const aus = personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+      const fremde = fremdeAngaben(
+        text,
+        bekannt.filter((b) => !b.teil && (b.art === 'NAME' || b.art === 'TELEFON')),
+      ).filter((f) => !istFreigegeben(f.wert, satz) && !nie.has(f.wert.toLocaleLowerCase('de')));
+      return [...aus, ...fremde];
     },
     (wert) => istFreigegeben(wert, satz) || nie.has(wert.trim().toLocaleLowerCase('de')),
   );
