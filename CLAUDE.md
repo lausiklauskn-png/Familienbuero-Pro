@@ -193,6 +193,7 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   `cssTarget` in `vite.config.ts` hält die alte Schreibweise, `bin/einfacher-server.mjs` bricht sonst ab. Offen: der Co-Pilot nutzt `svh`, das WebViews vor Fassung 108 nicht kennen.
 - **Emulator:** `android.yml` mit `emulator=ja` (nie zusammen mit Signieren oder Veröffentlichen) misst `handy/raender-emulator.mjs` an Android 12 und 15: hochkant, quer, freies
   Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
+  Fehlermeldungen anderer Apps blendet die Messung aus (hide_error_dialogs), eigene Abstürze liest sie aus dem Ereignis-Protokoll.
 - Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
 
 ## Ältere Importe aus dem Dokument heraus lesen (Klaus 22.12.2026, für 0.1.19)
