@@ -60,6 +60,13 @@ describe('Maske für „Mit KI übersetzen“', () => {
     expect(r.texte.join('\n')).not.toMatch(GEHEIM);
     expect(r.texte[2]).toBe('zwei Wochen');
     expect(await r.zurueck(r.texte)).toEqual(texte);
+    // Die KI setzt gern einen Punkt oder Anführungszeichen dazu; ein Satz um den Eintrag herum bleibt gesperrt.
+    expect(await r.zurueck([`${r.texte[0]}.`, `„${r.texte[1]}“`, 'two weeks'])).toEqual([
+      'Testfeld',
+      '4321',
+      'two weeks',
+    ]);
+    await expect(r.zurueck([`Das ist ${r.texte[0]}`, '', ''])).rejects.toThrow('unbekannte Platzhalter');
     // Ohne die Angabe, was ein Text ist, geht nichts hinaus.
     expect((await bauen().verdecken(texte, { zweck: 'eintraege' })).sperre).toBe(SPERRE.felder);
   });

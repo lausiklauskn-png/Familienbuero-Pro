@@ -9,6 +9,7 @@ import { diktatSprache } from '../sprache/erkennung';
 import { BILD_ARTEN, bildVorbereiten } from './bild';
 import { OHNE_MASKE, type Bruecke, type Gespraech, type ProfilArt, type ProfilZeile } from './bruecke';
 import type { Programm } from './dokument';
+import { PROFIL_ZU } from './profil-lesen';
 import { COPILOT_STIL } from './stil';
 
 const MERK = 'fb-ki-fenster-v1';
@@ -109,7 +110,12 @@ export function fenster(o: FensterLage) {
     schluessel: null as null | { da: boolean; ende: string; dauerhaft: boolean; fehler?: string },
     meld: '',
     kopie: null as null | { text?: string; meld?: string; gut?: boolean; klar?: string; hinweise?: string[] },
-    profil: null as null | { da: boolean; zeilen: Array<ProfilZeile & { frei: boolean }>; frei: string[] },
+    profil: null as null | {
+      da: boolean;
+      zu?: boolean;
+      zeilen: Array<ProfilZeile & { frei: boolean }>;
+      frei: string[];
+    },
     mikro: false,
     wzAuf: false,
     maskeDa: true,
@@ -290,6 +296,8 @@ export function fenster(o: FensterLage) {
       const p = Z.profil;
       if (!p?.da)
         return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(OHNE_MASKE)}</p>${fertig}</div>`;
+      if (p.zu)
+        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-neu">Verwerfen und neu eintragen</button></div>${fertig}</div>`;
       const frei = p.frei.filter(
         (f) => !p.zeilen.some((z) => z.anzeige.trim().toLowerCase() === f.trim().toLowerCase()),
       );
@@ -638,7 +646,7 @@ export function fenster(o: FensterLage) {
     if (!G) G = K.gespraech();
     mikroAus();
     if (Z.weg === 'kopie') {
-      const r = await K.kopie.auftrag(text, K.modus.lesen() === 'maske', !Z.ohneOffen);
+      const r = await K.kopie.auftrag(text, K.modus.lesen() === 'maske', !Z.ohneOffen, (frage) => win.confirm(frage));
       Z.tafel = null;
       if (!r.ok) Z.kopie = { meld: r.grund };
       else {
@@ -683,6 +691,7 @@ export function fenster(o: FensterLage) {
           `„${titel}“ sieht nach Gesundheit aus. Darf ${a.name} dieses Dokument für diesen Auftrag lesen?`,
           'Ja, lesen',
         ),
+      sprache: (frage) => fragePerson(frage, 'Trotzdem senden'),
       weiter: (grund, eur) =>
         fragePerson(
           `Die Grenze je ${grund === 'tag' ? 'Tag' : 'Auftrag'} ist erreicht (bisher ${K.euro(eur)}). Weitermachen?`,
@@ -843,6 +852,11 @@ export function fenster(o: FensterLage) {
     if (c === 'schluessel-weg') {
       K.schluessel.loeschen();
       Z.schluessel = await K.schluessel.stand();
+      return zeichnen();
+    }
+    if (c === 'profil-neu') {
+      K.profil.neuAnfangen();
+      Z.profil = await K.profil.lesen();
       return zeichnen();
     }
     if (c === 'profil-weg') {

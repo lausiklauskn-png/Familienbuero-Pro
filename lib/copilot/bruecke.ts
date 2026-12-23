@@ -36,7 +36,8 @@ import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../k
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
 import { fremdeAngaben } from './fremd';
-import { GERAET, PROFIL, profilLesen } from './profil-lesen';
+import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fremd.mjs';
+import { GERAET, PROFIL, PROFIL_ZU, ProfilZu, profilLesen } from './profil-lesen';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -94,6 +95,9 @@ export type Umgebung = {
 };
 
 export const OHNE_MASKE = 'Die Maske ist in dieser Fassung noch nicht eingebaut. So geht nichts hinaus.';
+export const SPRACHE_FRAGE =
+  'In dieser Sprache erkennt die Maske Namen und Anschriften nicht zuverlässig. Sie können lesbar an die KI gehen. Trotzdem senden?';
+const SPRACHE_NEIN = 'In dieser Sprache verdeckt die Maske Namen und Anschriften nicht sicher. Es ging nichts hinaus.';
 const NICHT_OFFEN = 'Der gespeicherte Schlüssel ließ sich nicht öffnen. Bitte neu eintragen.';
 const EINST = 'fb-ki-einst-v1',
   MODUS = 'fb-ki-modus-v1',
@@ -155,6 +159,8 @@ export type FrageWahl = {
   weiter?: (grund: 'auftrag' | 'tag', bisherEur: number) => Promise<boolean>;
   /** Gesundheit: darf dieses Dokument für diesen Auftrag gelesen werden? */
   freigabe?: (titel: string) => Promise<boolean>;
+  /** Eine Sprache, für die die Maske keine Regeln hat: nur ein Ja sendet. Gefragt wird einmal je Gespräch und Dokument. */
+  sprache?: (frage: string) => Promise<boolean>;
   aufSchritt?: (schritt: { werkzeug: string }) => void;
 };
 export type FrageErgebnis = {
@@ -374,11 +380,22 @@ export function bruecke(u: Umgebung) {
   }
   const profil = {
     /** Die Einträge und was davon freigegeben ist. `da: false`, solange die Maske fehlt. */
-    async lesen(): Promise<{ da: boolean; zeilen: Array<ProfilZeile & { frei: boolean }>; frei: string[] }> {
+    async lesen(): Promise<{
+      da: boolean;
+      /** Gespeichert, aber nicht zu öffnen. */
+      zu?: boolean;
+      zeilen: Array<ProfilZeile & { frei: boolean }>;
+      frei: string[];
+    }> {
       const m = await u.maske(),
         frei = freiLesen();
       if (!m) return { da: false, zeilen: [], frei };
-      const p = await profilHolen(m);
+      let p: unknown;
+      try {
+        p = await profilHolen(m);
+      } catch {
+        return { da: true, zu: true, zeilen: [], frei };
+      }
       const zeilen = p ? m.profil.zeilen(p) : [];
       return { da: true, zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })), frei };
     },
@@ -391,7 +408,13 @@ export function bruecke(u: Umgebung) {
       if (name.length < 2) return { ok: false, grund: 'Bitte einen Namen eintragen.' };
       const m = await u.maske();
       if (!m) return { ok: false, grund: OHNE_MASKE };
-      const p = (await profilHolen(m)) ?? (await m.profil.neu());
+      let p: unknown;
+      try {
+        p = (await profilHolen(m)) ?? (await m.profil.neu());
+      } catch (e) {
+        // Nie still überschreiben, was sich nur gerade nicht öffnen lässt.
+        return { ok: false, grund: e instanceof ProfilZu ? PROFIL_ZU : 'Das Profil ließ sich nicht ablegen.' };
+      }
       const weitere = [
         ...new Set(schreibweisen.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 3)),
       ];
@@ -399,6 +422,8 @@ export function bruecke(u: Umgebung) {
         ? { ok: true }
         : { ok: false, grund: 'Das Profil ließ sich nicht ablegen.' };
     },
+    /** Nicht mehr lesbare Angaben verwerfen und leer anfangen; nur auf Tipp der Person. */
+    neuAnfangen: () => schreiben(PROFIL, null),
     async entfernen(id: string): Promise<boolean> {
       const m = await u.maske();
       if (!m) return false;
@@ -406,6 +431,20 @@ export function bruecke(u: Umgebung) {
       return p ? profilSichern(m, m.profil.entfernen(p, id)) : false;
     },
   };
+  /** Hat die Maske für die Sprache des Dokuments oder des Textes keine Regeln? */
+  function fremdeSprache(text: string, ohneDokument: boolean): boolean {
+    let ganz = '';
+    try {
+      if (!ohneDokument)
+        ganz = u.dokument
+          .dokumentTeile()
+          .teile.map((t) => t.text)
+          .join('\n');
+    } catch {
+      // Ohne lesbares Dokument zählt nur der Text.
+    }
+    return Boolean(spracheOhneRegeln(text) || spracheOhneRegeln(ganz));
+  }
   /** Das Tor für einen Auftrag. `mitFrei: false` für den Kopierweg (Freigaben gelten nur direkt). */
   async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
     const m = await u.maske();
@@ -450,6 +489,7 @@ export function bruecke(u: Umgebung) {
       vorschlagZahl = 0,
       verlaufOffen = false,
       laeuft = false;
+    const spracheErlaubt = new Set<string>();
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
     /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
@@ -509,6 +549,11 @@ export function bruecke(u: Umgebung) {
           const t = await torBauen(true);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile, sicht } = t;
+          const dok = w.ohneDokument ? '' : u.dokument.dokumentName();
+          if (modus === 'maske' && !spracheErlaubt.has(dok) && fremdeSprache(frage, Boolean(w.ohneDokument))) {
+            if (!(await w.sprache?.(SPRACHE_FRAGE))) return fehler(SPRACHE_NEIN);
+            spracheErlaubt.add(dok);
+          }
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -678,6 +723,7 @@ export function bruecke(u: Umgebung) {
       text: string,
       mitMaske: boolean,
       mitMarkierung = true,
+      sprache?: (frage: string) => boolean | Promise<boolean>,
     ): Promise<{ ok: true; text: string } | { ok: false; grund: string }> {
       let klar = text.trim();
       if (!klar) return { ok: false, grund: 'Der Auftrag ist leer.' };
@@ -696,7 +742,14 @@ export function bruecke(u: Umgebung) {
         kopieGesendet = klar;
         return { ok: true, text: klar };
       }
-      const t = await torBauen(false);
+      if (fremdeSprache(klar, true) && !(await sprache?.(SPRACHE_FRAGE)))
+        return { ok: false, grund: SPRACHE_NEIN.replace('Es ging nichts hinaus', 'Es wurde nichts kopiert') };
+      let t: Awaited<ReturnType<typeof torBauen>>;
+      try {
+        t = await torBauen(false);
+      } catch (e) {
+        return { ok: false, grund: fehlerSatz(e) };
+      }
       if (!t) return { ok: false, grund: OHNE_MASKE.replace('geht nichts hinaus', 'wird nichts kopiert') };
       const v = t.tor.verdecken(klar, {});
       if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` };

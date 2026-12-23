@@ -248,6 +248,14 @@ Keine Zwischenfassung (Entscheidung HS5).
 - „Mit KI erkennen“ (Seiten als Bild) ist aus, siehe Abschnitt Kern 1.2.15.
 - Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 18 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
 
+### Unabhängige Prüfung durch HS-WPP (23.12.2026, Stand 6f24c28 nicht freigegeben, behoben)
+
+- **Ursache:** Was vorab verdeckt wird (Beschriftung, Fremdsprache, Rufnummer), nimmt der gepinnten Maske den Halt für das daneben („Dorf 7“ über „26912 Tönning“). `dicht` in `tor-dicht.ts` sieht darum
+  **zweimal** hin, mit und ohne diese Funde, und verdeckt die **Vereinigung** (`stellen`, `vereinen`). **Neue Funde immer als `dazu` hineingeben, nie in den zweiten Blick**, dann kann nichts neu lesbar werden.
+- Netz `copilot-alt-neu.test.ts`: Zufallstexte gegen den eingefrorenen Masken-Stand 0.1.18 (`test/unit/alt/`), Ziel 0 neu lesbar. Von Hand mehr: `ZAHL=10000 SAAT=5 npx vitest run …`.
+- Je Befund eine Probe in `copilot-befunde.test.ts`. Der Co-Pilot fragt jetzt auch bei Sprachen ohne Maskenregeln (einmal je Gespräch); lassen sich „Meine Angaben“ nicht öffnen, geht nichts hinaus.
+- Offen, wie in 0.1.18: „An Ida Brink, …“ mitten in der Zeile und „Eheleute Mara und Malte …“ hinter anderem Text können lesbar bleiben (kommt mit der gemeinsamen Maske).
+
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
 
 Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während

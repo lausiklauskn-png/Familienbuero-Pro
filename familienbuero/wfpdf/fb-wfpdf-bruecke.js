@@ -316,7 +316,13 @@
   W.WFP.wegeAus = ['kiErkennen'];
   W.WFP.kiMaske = {
     verdecken: function (texte, info) {
-      return import(maskenOrt)
+      // Bleibt das Laden hängen, wird nach 30 Sekunden gesperrt statt endlos gewartet.
+      return Promise.race([
+        import(maskenOrt),
+        new Promise(function (_, nein) {
+          setTimeout(nein, 30000);
+        }),
+      ])
         .then(function (m) {
           return m.verdecken(texte, info);
         })

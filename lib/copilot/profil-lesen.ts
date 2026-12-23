@@ -13,13 +13,23 @@ const lesen = (speicher: Pick<Storage, 'getItem'>, k: string): unknown => {
     return null;
   }
 };
+/** Gespeichert, aber nicht zu öffnen. Das ist nicht „nichts gespeichert“: ohne die eigenen Namen ginge zu viel lesbar hinaus. */
+export const PROFIL_ZU = 'Deine gespeicherten Angaben lassen sich nicht lesen. Es geht nichts hinaus.';
+export class ProfilZu extends Error {
+  constructor() {
+    super(PROFIL_ZU);
+    this.name = 'ProfilZu';
+  }
+}
+/** `null`: nichts gespeichert. Wirft `ProfilZu`, wenn etwas da ist, sich aber nicht öffnen lässt. */
 export async function profilLesen(speicher: Pick<Storage, 'getItem'>, m: MaskeTeile): Promise<unknown | null> {
+  if ([null, 'null'].includes(speicher.getItem(PROFIL))) return null;
   const paket = lesen(speicher, PROFIL),
     hex = lesen(speicher, GERAET);
-  if (!istPaket(paket) || typeof hex !== 'string' || !/^[0-9a-f]{64}$/.test(hex)) return null;
+  if (!istPaket(paket) || typeof hex !== 'string' || !/^[0-9a-f]{64}$/.test(hex)) throw new ProfilZu();
   try {
     return m.profil.ausText(await auf(hex, 'profil', paket));
   } catch {
-    return null;
+    throw new ProfilZu();
   }
 }

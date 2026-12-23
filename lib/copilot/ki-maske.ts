@@ -10,6 +10,7 @@ import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fre
 import type { MaskeTeile } from './bruecke';
 import { angabenAusText } from './tabellen-angaben';
 import { fremdeAngaben } from './fremd';
+import { PROFIL_ZU, ProfilZu } from './profil-lesen';
 import { glaetten } from './tor-dicht';
 
 export interface MaskeInfo {
@@ -38,6 +39,7 @@ export interface Umgebung {
 export const SPERRE = {
   maske: 'Die Maske für Namen und Nummern ließ sich nicht laden. Es geht nichts hinaus.',
   leck: 'Ein Name oder eine Nummer ließ sich nicht sicher verdecken. Es geht nichts hinaus.',
+  profil: PROFIL_ZU,
   felder: 'Die Einträge ließen sich nicht sicher zuordnen. Es geht nichts hinaus.',
   sprache: 'In dieser Sprache verdeckt die Maske Namen und Anschriften nicht sicher. Es geht nichts hinaus.',
 } as const;
@@ -138,13 +140,16 @@ export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?
           zurueck: async (antworten) =>
             Array.from(antworten, (a, i) => {
               const antwort = String(a ?? '');
-              if (antwort.trim() in feste) return feste[antwort.trim()];
+              // Ein ganzer Eintrag, auch mit Satzzeichen, die die KI dazugeschrieben hat („⟦FELD-1⟧.“).
+              const eintrag = /^[\s"'„“.,;:]*(⟦FELD-\d+⟧)[\s"'„“.,;:]*$/.exec(antwort)?.[1];
+              if (eintrag && eintrag in feste) return feste[eintrag];
               const r = tor.zurueck(antwort, map, aus[i]);
               if (r.offen.length) throw new Error('Die Antwort enthält unbekannte Platzhalter.');
               return r.text;
             }),
         };
-      } catch {
+      } catch (e) {
+        if (e instanceof ProfilZu) return zu('profil');
         // Die Meldung könnte Text enthalten: weder anzeigen noch protokollieren.
         return zu('maske');
       }
