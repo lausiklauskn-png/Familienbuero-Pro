@@ -1917,7 +1917,7 @@
     });
     if (tipp && !neu) { $('edFlaeche').scrollTop = rolle; tippZurueck(tipp); }
   }
-  const _gerendert = new Map();
+  const _gerendert = new WeakMap();   // nie Map: sie hielte jede ersetzte Seite samt Blatt fest (viele MB je Zoomen oder Drehen)
   async function seiteRendern(i) {
     const el = document.querySelector(`.seite[data-i="${i}"]`); if (!el || !S.pdf) return;
     const key = el.clientWidth + ':' + S.doc.id; if (_gerendert.get(el) === key) return; _gerendert.set(el, key);
@@ -2471,6 +2471,9 @@
   }
 
   /* ---------- Erkennung ---------- */
+  const JE_AUFTRAG = '<p class="hinweis">Diese Frage kommt bei jedem Auftrag. Ohne Bestätigung verlässt nichts das Gerät.</p>';
+  // Maske der Hülle (Pro-App) für Text, der an eine KI geht: WFP.kiMaske = { verdecken }, Beschreibung bei kiUebersetzer. Ohne sie (Web-Version) geht Text im Klartext.
+  const kiMaske = () => (window.WFP && WFP.kiMaske) || null;
   async function erkennenDialog(ids) {
     const mehrere = ids.length > 1;
     const namen = {};
@@ -2481,7 +2484,7 @@
       <p>Erkannte Felder sind <b>Vorschläge</b>: sie erscheinen orange gestrichelt, bis du sie prüfst. Noch nicht geprüfte Vorschläge aus einem früheren Durchgang werden dabei ersetzt.</p>
       <button class="wahl" data-off><b>🔍 Ohne Internet erkennen</b><span>Findet Linien, Eingabe-Rahmen, graue Eingabeflächen und Kästchen im Seitenbild. Bei digitalen PDFs kommt die Beschriftung aus dem Text daneben.</span></button>
       <button class="wahl" data-ki><b>🤖 Mit KI erkennen — ${h(a.label)}</b><span>${kiBereit()
-        ? `Jede Seite wird als Bild an ${h(a.label)} geschickt, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.`
+        ? `Jede Seite geht als Bild <b>unverdeckt</b> an ${h(a.label)}, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.`
         : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
@@ -2497,10 +2500,8 @@
         const w = gewaehlt(); if (!w.length) return toast('Kein Dokument gewählt.');
         ids = w; zu();
         if (!kiBereit()) { einstellungen(); return; }
-        if (!EINST.kiOk[EINST.anbieter]) {
-          const ok = await frage('Seiten an die KI senden?', `<p>Die Seiten ${mehrere ? 'der ' + ids.length + ' gewählten Dokumente ' : ''}werden als Bild an <b>${h(a.label)}</b> übertragen (Verarbeitung: ${h(a.region)}). Enthalten sie persönliche Angaben, gehen diese mit.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden');
-          if (!ok) return; EINST.kiOk[EINST.anbieter] = true; einstSpeichern();
-        }
+        // Ein Bild lässt sich nicht verdecken: gefragt wird bei jedem Auftrag, einmal (1.2.14; vorher je Anbieter einmal für immer)
+        if (!await frage('Seiten als Bild an die KI senden?', `<p>${mehrere ? `Die Seiten der <b>${ids.length}</b> gewählten Dokumente` : 'Die Seiten dieses Dokuments'} gehen als Bild <b>unverdeckt</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}). Alles, was darauf zu sehen ist, geht mit.</p>${JE_AUFTRAG}`, 'Senden')) return;
         erkenneViele(ids, true);
       };
     });
@@ -3273,8 +3274,11 @@
       return out;
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Aufteilen fehlgeschlagen: ' + (e.message || e) + ' — das Original ist unverändert.'); return null; }
   }
+  const maskeWort = () => ' · ' + (kiMaske() ? 'verdeckt' : 'ohne Maske');
+  /* opt.nach / opt.von: vorgewählte Sprache von außen (Copilot), Kürzel oder Name. Sie gilt nur für diesen Auftrag, die gemerkte Wahl bleibt. */
   async function uebersetzenDialog(ids, alleGewaehlt, opt) {
     opt = opt || {};
+    const nachVon = UE.sprachCode(opt.nach), nachVorgabe = nachVon || EINST.ueNach;
     const docs = [], ersetzt = [], ohneOriginal = [];
     for (const id of ids) {
       let d = S.docs.find(x => x.id === id) || await DB.get('docs', id); if (!d) continue;
@@ -3287,17 +3291,18 @@
       if (!docs.some(x => x.id === d.id)) docs.push(d);
     }
     // Die Ausgangssprache ist die des Originals — sonst stünde „von: Deutsch" vor einem Umweg über Russisch.
-    const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : EINST.ueVon;
+    const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : UE.sprachCode(opt.von) || EINST.ueVon;
     if (!docs.length) return toast('⚠️ „' + (ohneOriginal[0] ? ohneOriginal[0].name : '') + '" ist selbst eine Übersetzung, und ihr Original liegt nicht mehr hier. Eine Übersetzung noch einmal zu übersetzen mischt beide Sprachen — bitte das Original einlesen und das übersetzen.');
     const mehrere = docs.length > 1; const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[EINST.ueNach] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
+    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
       <p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p>
       ${ersetzt.length ? `<p class="hinweis" data-ersetzt style="background:#e8f0fe;padding:8px;border-radius:8px">${ersetzt.map(e => `„${nm(e.von)}" ist selbst eine Übersetzung — übersetzt wird ihr <b>Original</b> „${nm(e.nach)}" (${h(UE.SPRACHEN[e.sprache] || e.sprache)}). So entsteht sauberer Text statt zweier Sprachen übereinander.`).join('<br>')}</p>` : ''}
       ${ohneOriginal.length ? `<p class="hinweis" data-ohneoriginal>Weggelassen: ${ohneOriginal.map(d => '„' + nm(d.name) + '"').join(', ')} — selbst eine Übersetzung, das Original liegt nicht mehr hier.</p>` : ''}
       ${mehrere ? `<p><b>Welche Dokumente?</b> <button class="knopf klein" data-alle>Alle</button></p>` : ''}
       <div class="erk-liste">${docs.map((d, i) => `<label class="erk-dok"><input type="checkbox" data-dok="${h(d.id)}"${(opt.gewaehlt ? opt.gewaehlt.includes(d.id) : !mehrere || (alleGewaehlt && !d.uebersetzung)) ? ' checked' : ''}> ${nm(d.name)} <span class="hinweis">· ${d.pages.length} S.${d.uebersetzung ? ' · schon eine Übersetzung' : ''}${!d.uebersetzung ? ' · ' + (d.fields.filter(f => f.geprueft).length ? d.fields.filter(f => f.geprueft).length + ' Felder kommen übersetzt mit' : 'keine Felder') : ''}</span>${!d.uebersetzung && !d.fields.filter(f => f.geprueft).length ? ` <button class="knopf klein" data-feld="${h(d.id)}" title="Rahmen zum Ausfüllen (Text, Datum, Kästchen, Unterschrift) im Original setzen — sie kommen dann übersetzt mit">✏️ erst Felder setzen</button>` : ''}</label>`).join('')}</div>
       <p class="hinweis">Formular zum Ausfüllen (z. B. vom Amt)? Die Rahmen zum Ausfüllen am besten <b>im Original</b> setzen („✏️ erst Felder setzen", oder „🔍 Felder erkennen") — dann kommen sie übersetzt an dieselbe Stelle mit. Nach dem Ausfüllen holt „⬇ PDF ausgeben → ↩ Einträge ins Original" die Einträge zurück.</p>
-      <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', EINST.ueNach)}</div></div>
+      <div class="ue-sprachen"><div><label>von</label>${sprachWahl('von', vonVorgabe)}</div><div class="ue-pfeil">→</div><div><label>nach</label>${sprachWahl('nach', nachVorgabe)}</div></div>
+      ${opt.nach && !nachVon ? `<p class="hinweis" data-sprache-unbekannt>Nach „<span data-kein-ue>${h(String(opt.nach).slice(0, 40))}</span>“ kann die App nicht übersetzen. Bitte eine der drei Sprachen wählen.</p>` : ''}
       <label style="font-weight:400"><input type="checkbox" data-rueck${EINST.ueRueck !== false ? ' checked' : ''}> Gegenprobe: danach zurück in die Ausgangssprache übersetzen und daneben ablegen</label>
       <label style="font-weight:400" title="Aus: Bilder, Fotos und Zeichnungen bleiben wie im Original. An: Text in größeren Bildern wird gelesen und übersetzt darübergelegt — die Texterkennung hält dabei manchmal Kanten oder Muster eines Fotos für Buchstaben."><input type="checkbox" data-bilder${EINST.ueBilder ? ' checked' : ''}> Text in Bildern mitübersetzen (sonst bleiben Bilder unverändert)</label>
       <p class="hinweis" data-zahl></p>
@@ -3305,7 +3310,7 @@
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen" — danach läuft es Seite für Seite von selbst. Der Text geht dabei an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen" oft. Dann „' + chromeKnopf() + '" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}</span></button>
       ${matchMedia('(display-mode: standalone)').matches ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}</b><span>${kiBereit() ? `Der Text jeder Seite (nicht das Bild) geht an ${h(a.label)}. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <details class="ue-mess"><summary>🔎 Messen: was kann dieses Gerät?</summary><div data-mess class="hinweis">Tippen auf „Jetzt messen".</div><button class="knopf klein" data-messen>Jetzt messen</button></details>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (dl, zu) => {
       const gewaehlt = () => docs.filter(d => { const c = dl.querySelector(`[data-dok="${CSS.escape(d.id)}"]`); return c && c.checked; });
@@ -3333,21 +3338,22 @@
       dl.querySelector('[data-x]').onclick = zu;
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
         const g = gewaehlt(); if (!g.length) return toast('Kein Dokument gewählt.');
-        EINST.ueVon = von(); EINST.ueNach = nach(); EINST.ueRueck = dl.querySelector('[data-rueck]').checked; EINST.ueBilder = dl.querySelector('[data-bilder]').checked; einstSpeichern();
-        const weg = b.dataset.weg;
+        const v = von(), n = nach(), weg = b.dataset.weg;
+        if (!opt.nach && !opt.von) { EINST.ueVon = v; EINST.ueNach = n; }
+        EINST.ueRueck = dl.querySelector('[data-rueck]').checked; EINST.ueBilder = dl.querySelector('[data-bilder]').checked; einstSpeichern();
         let u;
-        try { u = await uebersetzerErzeugen(weg, EINST.ueVon, EINST.ueNach, EINST.ueRueck, b, zu, g.map(d => d.id)); }
+        try { u = await uebersetzerErzeugen(weg, v, n, EINST.ueRueck, b, zu, g.map(d => d.id)); }
         catch (e) { toast('⚠️ Übersetzer lässt sich nicht starten: ' + (e.message || e)); b.disabled = false; return; }
         if (!u) return;
         zu();
-        uebersetzeViele(g.map(d => d.id), EINST.ueVon, EINST.ueNach, u.hin, u.zurueck, weg);
+        uebersetzeViele(g.map(d => d.id), v, n, u.hin, u.zurueck, weg);
       });
     });
   }
 
   /* Übersetzer erzeugen — EINE Stelle für Hinweg, Gegenprobe und Rückweg der Einträge.
      Browser: aus dem Tipp heraus (ein Sprachpaket darf nur aus einer Nutzer-Geste
-     geladen werden). KI: Freigabe je Anbieter einmal. null = abgebrochen. */
+     geladen werden). KI: ohne Maske Freigabe je Auftrag, mit Maske je Anbieter einmal. null = abgebrochen. */
   // lage: die Dokumente (Liste von Kennungen) oder ein fertiges { rueck: id } für „In Chrome öffnen"
   async function uebersetzerErzeugen(weg, von, nach, mitRueck, knopf, zu, ids) {
     if (weg === 'chrome') {   // keine Gegenprobe: Chrome übersetzt nur in EINE Richtung zugleich
@@ -3370,12 +3376,14 @@
     }
     if (zu) zu();
     if (!kiBereit()) { einstellungen(); return null; }
-    const a = ER.ANBIETER[EINST.anbieter]; const okKey = 'ue:' + EINST.anbieter;
-    if (!EINST.kiOk[okKey]) {
-      const ok = await frage('Text an die KI senden?', `<p>Der Text der gewählten Seiten wird an <b>${h(a.label)}</b> übertragen (Verarbeitung: ${h(a.region)}) und dort übersetzt. Enthält er persönliche Angaben, gehen diese mit. Abgerechnet wird über deinen Schlüssel.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden');
-      if (!ok) return null; EINST.kiOk[okKey] = true; einstSpeichern();
+    const a = ER.ANBIETER[EINST.anbieter], maske = kiMaske(), okKey = 'uem:' + EINST.anbieter;   // mit Maske je Anbieter einmal, ohne Maske bei JEDEM Auftrag
+    if (!maske) {
+      if (!await frage('Text ohne Maske an die KI senden?', `<p>Der Text geht <b>ohne Maske</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Namen, Anschriften und Nummern gehen im Klartext mit. Abgerechnet wird über deinen Schlüssel.</p>${JE_AUFTRAG}`, 'Ohne Maske senden')) return null;
+    } else if (!EINST.kiOk[okKey]) {
+      if (!await frage('Text verdeckt an die KI senden?', `<p>Der Text geht verdeckt an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt. Abgerechnet wird über deinen Schlüssel.</p><p class="hinweis">Diese Frage kommt je Anbieter einmal. Ohne Bestätigung verlässt nichts das Gerät.</p>`, 'Senden')) return null;
+      EINST.kiOk[okKey] = true; einstSpeichern();
     }
-    const cfg = { anbieter: EINST.anbieter, schluessel: EINST.schluessel[EINST.anbieter], modell: EINST.uebModell[EINST.anbieter] };
+    const cfg = { anbieter: EINST.anbieter, schluessel: EINST.schluessel[EINST.anbieter], modell: EINST.uebModell[EINST.anbieter], maske };
     return { hin: UE.kiUebersetzer(cfg, von, nach), zurueck: mitRueck ? UE.kiUebersetzer(cfg, nach, von) : null };
   }
 
@@ -3385,14 +3393,17 @@
      Beschriftung und Text-Einträge; Datum, E-Mail, Internetadresse, QR, Unterschrift
      und Kästchen gehen unverändert mit. quellFeld merkt das Feld im Original. */
   const OHNE_UEBERSETZUNG = new Set(['datum', 'email', 'tel', 'url', 'kdnr', 'artnr', 'qr', 'unterschrift', 'check']);
-  async function felderUebersetzen(felder, uebersetzer, mitLabel) {
-    const texte = [], ziel = [];
+  /* dok = Kennung des ORIGINALS, labelVon(f) = Beschriftung dort: Ein Wert steht oft ganz allein da („Mara Testfeld“ ohne „Name:“ davor). Allein sieht die Maske
+     ihm nicht an, dass er persönlich ist; deshalb bekommt sie je Text mit, was er ist (info.felder, parallel zu den Texten). */
+  async function felderUebersetzen(felder, uebersetzer, mitLabel, dok, labelVon) {
+    const texte = [], ziel = [], was = [], sagen = (f, teil) => was.push({ label: (labelVon ? labelVon(f) : f.label) || '', typ: f.type, teil });
     const neu = felder.map(f => Object.assign(JSON.parse(JSON.stringify(f)), { id: uid(), quellFeld: f.quellFeld || f.id }));
     neu.forEach(f => {
-      if (mitLabel && f.label) { ziel.push([f, 'label']); texte.push(UE.zeichenNormal(f.label)); }
-      if (!OHNE_UEBERSETZUNG.has(f.type) && typeof f.value === 'string' && f.value.trim()) { ziel.push([f, 'value']); texte.push(UE.zeichenNormal(f.value)); }
+      if (mitLabel && f.label) { ziel.push([f, 'label']); sagen(f, 'label'); texte.push(UE.zeichenNormal(f.label)); }
+      if (!OHNE_UEBERSETZUNG.has(f.type) && typeof f.value === 'string' && f.value.trim()) { ziel.push([f, 'value']); sagen(f, 'wert'); texte.push(UE.zeichenNormal(f.value)); }
     });
     if (texte.length) {
+      uebersetzer.info = { zweck: 'eintraege', dok: dok || null, felder: was };
       const out = await uebersetzer(texte);
       out.forEach((t, i) => { const [f, k] = ziel[i]; f[k] = UE.zeichenNormal(t); });
     }
@@ -3418,12 +3429,9 @@
       ${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nach])}. Die ausgefüllte Kopie liegt danach in der Bibliothek.</p>` : ''}
       <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen" nicht. Dann „' + chromeKnopf() + '" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}</span></button>
       ${fenster ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}</b><span>${kiBereit() ? `Nur die Einträge (nicht die Seiten) gehen an ${h(a.label)}. Vor dem ersten Senden wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, async (dl, zu) => {
       dl.querySelector('[data-x]').onclick = zu;
-      const v = await UE.browserVerfuegbar(von, nach);
-      dl.querySelector('[data-bstat]').textContent = v === 'fehlt' ? 'Dieser Browser hat keinen eingebauten Übersetzer.' : v === 'unavailable' ? `${UE.SPRACHEN[von]} → ${UE.SPRACHEN[nach]} kann er nicht.` : 'Kostenlos, auf dem Gerät.';
-      if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
       if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ rueck: id }));
       if (opt.chromeTab) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
@@ -3434,6 +3442,10 @@
         zu();
         await rueckwegLaufen(d, src, von, nach, u.hin, b.dataset.weg);
       });
+      // Zuletzt, denn das dauert je nach Browser: bis dahin müssen die Knöpfe schon gehen (vorher ging ein früher Tipp auf „Mit KI“ verloren)
+      const v = await UE.browserVerfuegbar(von, nach);
+      dl.querySelector('[data-bstat]').textContent = v === 'fehlt' ? 'Dieser Browser hat keinen eingebauten Übersetzer.' : v === 'unavailable' ? `${UE.SPRACHEN[von]} → ${UE.SPRACHEN[nach]} kann er nicht.` : 'Kostenlos, auf dem Gerät.';
+      if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
     });
   }
   async function rueckwegLaufen(d, src, von, nach, uebersetzer, weg) {
@@ -3444,7 +3456,8 @@
       // Dokument neu gesetzte Felder bekommen eine übersetzte.
       const ausQuelle = d.fields.filter(f => f.quellFeld && src.fields.some(q => q.id === f.quellFeld));
       const neuGesetzt = d.fields.filter(f => !ausQuelle.includes(f));
-      const [ueA, ueN] = [await felderUebersetzen(ausQuelle, uebersetzer, false), await felderUebersetzen(neuGesetzt, uebersetzer, true)];
+      const imOriginal = f => (src.fields.find(q => q.id === f.quellFeld) || f).label;
+      const [ueA, ueN] = [await felderUebersetzen(ausQuelle, uebersetzer, false, src.id, imOriginal), await felderUebersetzen(neuGesetzt, uebersetzer, true, src.id)];
       const felder = [];
       for (const q of src.fields) {
         const i = ausQuelle.findIndex(f => f.quellFeld === q.id);
@@ -3465,7 +3478,7 @@
       await ladeBibliothek();
       const st = uebersetzer.stat || {};
       window.__wfpdfRueckweg = { id: n.id, felder: felder.length, zeichen: st.zeichen || 0 };
-      toast('↩ ' + felder.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length + ' Einträge ins Original übertragen — bitte prüfen. Liegt in „' + ziel.name + '".');
+      toast('↩ ' + felder.filter(f => f.type === 'check' ? f.value : String(f.value || '').trim()).length + ' Einträge ins Original übertragen — bitte prüfen. Liegt in „' + ziel.name + '".' + (st.maskeOhne ? ' ' + st.maskeOhne + ' davon blieben unübersetzt: Die KI hat Platzhalter der Maske verändert.' : ''));
       oeffneDok(n.id);
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Übertragen fehlgeschlagen: ' + (e.message || e) + ' — nichts wurde verändert.'); }
     finally { try { uebersetzer.zu && uebersetzer.zu(); } catch (_) {} }
@@ -3514,7 +3527,9 @@
         const bytes = await DB.getFile(d.id);
         const jid = jobId(d.id, von, nach);
         const alt = await jobLesen(jid);
-        const ohneVor = (hin.stat && hin.stat.ohne) || 0;
+        const ohneVor = (hin.stat && hin.stat.ohne) || 0, maskeZahl = () => ((hin.stat && hin.stat.maskeOhne) || 0) + ((zurueck && zurueck.stat && zurueck.stat.maskeOhne) || 0), maskeVor = maskeZahl();
+        hin.info = { zweck: 'seite', dok: d.id }; if (zurueck) zurueck.info = { zweck: 'gegenprobe', dok: d.id };   // für die Maske: Ausnahmen je Dokument
+        const maskeSagen = () => { const n = maskeZahl() - maskeVor; if (n) zeile.hinweise.push(n + ' Absatz/Absätze blieben im Original: Die KI hat dort Platzhalter der Maske verändert.'); };
         const neuVor = (hin.stat && hin.stat.neustarts) || 0, zerVor = (hin.stat && hin.stat.zerlegt) || 0;
         const vorN = rein ? rein.st.n : 0;
         const reinigen = rein ? async (roh, bild, scale, seite) => {
@@ -3558,12 +3573,12 @@
           await DB.put('docs', neu);
           zeile.teil = true; zeile.groesse = out.bytes.length; zeile.hinweise.push(...out.hinweise);
           zeile.hinweise.push(`Teilübersetzung: ${r.fertig} von ${r.n} Seiten. „🌐 Übersetzen" mit denselben Sprachen setzt fort und ersetzt dieses Teil-PDF durch das vollständige.`);
-          bericht.push(zeile); break;
+          maskeSagen(); bericht.push(zeile); break;
         }
         // Felder des Originals kommen mit — übersetzt, an derselben Stelle (Formular auf Russisch ausfüllen)
         const mit = (d.fields || []).filter(f => f.geprueft);
         if (mit.length) {
-          try { neu.fields = await felderUebersetzen(mit, hin, true); zeile.felder = mit.length; }
+          try { neu.fields = await felderUebersetzen(mit, hin, true, d.id); zeile.felder = mit.length; }
           catch (e) { zeile.hinweise.push('Die Felder ließen sich nicht übersetzen (' + (e.message || e) + ') — bitte im übersetzten Dokument neu erkennen.'); }
         }
         await DB.put('docs', neu);
@@ -3580,7 +3595,7 @@
           gp.uebersetzung = { von: nach, nach: von, quelle: d.id, weg, gegenprobe: true, am: jetzt() }; await DB.put('docs', gp);
           await DB.del('files', rid);
         }
-        await DB.del('files', jid);
+        await DB.del('files', jid); maskeSagen();
       } catch (e) { console.error(e); zeile.hinweise.push('Fehler: ' + (e.message || e) + ' — bisher Übersetztes ist gespeichert, ein neuer Lauf setzt fort.'); }
       bericht.push(zeile);
     }
@@ -3990,13 +4005,15 @@
     window.addEventListener('appinstalled', () => { _inst = null; $('btnInstall').hidden = true; installHinweis(true); });
     // ⟳ Hard-Reload: Vorrat des Service-Workers weg, Worker abmelden, mit geänderter Adresse neu laden.
     // Nur eine geänderte Adresse ist für den HTTP-Cache eine andere Datei. IndexedDB (deine Dokumente) bleibt unberührt.
+    // Vorräte und Worker gehören der GANZEN Adresse (github.io), also auch den Nachbar-Apps: nur die eigenen Programmdateien und der Worker mit genau
+    // unserem Bereich gehen weg (1.2.14). Sprachmodelle und eben geteilte Dateien bleiben, sie hängen nicht an der Fassung.
     $('btnNeu').onclick = async () => {
       $('btnNeu').disabled = true; toast('Neueste Fassung wird geladen …');
       try { await speichernJetzt(); } catch (_) {}
       // Weitermachen, wo man war (Klaus 2026-11-03: „Aktualisierung der App während des Betriebes … ich fange schon an einzugeben")
       try { if (S.doc) sessionStorage.setItem(WEITER_KEY, JSON.stringify({ id: S.doc.id, modus: S.modus, oben: ($('edFlaeche') || {}).scrollTop || 0, zoom: S.zoom || 1, alt: versionNummer(), zeit: S.doc.updatedAt || '' })); } catch (_) {}
-      try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
-      try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (_) {}
+      try { if (window.caches) for (const k of await caches.keys()) if (k.startsWith('workfloh-pdf-v')) await caches.delete(k); } catch (_) {}
+      try { const bereich = new URL('./', location.href).href; if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === bereich) await r.unregister(); } catch (_) {}
       const u = new URL(location.href); u.searchParams.set('neu', Date.now().toString(36)); location.replace(u.href);
     };
     if (new URLSearchParams(location.search).has('neu')) { const u = new URL(location.href); u.searchParams.delete('neu'); history.replaceState(null, '', u.pathname + u.search + u.hash); }

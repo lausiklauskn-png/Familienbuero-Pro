@@ -21,6 +21,12 @@
 
   const SPRACHEN = { de: 'Deutsch', ru: 'Русский', en: 'English' };
   const NAME_DE = { de: 'Deutsch', ru: 'Russisch', en: 'Englisch' };
+  /* Zielsprache von außen (Copilot): Kürzel oder Name in den Sprachen der App → 'de' | 'ru' | 'en', sonst '' */
+  const SPRACH_NAMEN = { de: ['deutsch', 'german', 'немецкий', 'الألمانية', 'ألماني'], ru: ['russisch', 'russian', 'русский', 'الروسية', 'روسي'], en: ['englisch', 'english', 'английский', 'الإنجليزية', 'إنجليزي'] };
+  function sprachCode(x) {
+    const s = String(x == null ? '' : x).trim().toLowerCase().replace(/^(ins?|auf|to|на)\s+/, '').replace(/^(de|ru|en)[-_].*$/, '$1');
+    return Object.keys(SPRACHEN).includes(s) ? s : Object.keys(SPRACH_NAMEN).find(k => SPRACH_NAMEN[k].some(n => s === n || (s.length > 5 && s.replace(/e[ns]?$/, '') === n))) || '';
+  }
   const KI_TEXTMODELL = { mistral: 'mistral-small-latest', anthropic: 'claude-haiku-4-5', openai: 'gpt-4o-mini' };
 
   /* ---------- 1. Text einer Seite → Absätze ----------
@@ -555,11 +561,12 @@
     return fn;
   }
 
-  function kiPrompt(von, nach) {
+  function kiPrompt(von, nach, verdeckt) {
     return 'Übersetze jeden Eintrag der Liste "t" aus dem ' + NAME_DE[von] + 'en ins ' + NAME_DE[nach] + 'e. '
       + 'Die Einträge sind Absätze EINER Dokumentseite, in Lesereihenfolge; nutze sie gegenseitig als Zusammenhang. '
       + 'Übersetze vollständig und sinngetreu, erfinde nichts, lass nichts weg. Zahlen, Beträge, Daten, Namen, Adressen, Kennungen und E-Mail-Adressen bleiben unverändert. '
       + 'Ist ein Eintrag schon in der Zielsprache oder nicht übersetzbar, gib ihn unverändert zurück. '
+      + (verdeckt ? 'Zeichenfolgen in ⟦ ⟧ sind Platzhalter: übernimm jeden genau so, wie er dasteht, so oft wie im Eintrag, und stelle ihn an die passende Stelle des Satzes. Übersetze, ändere, ergänze oder lösche keinen. ' : '')
       + 'Antworte AUSSCHLIESSLICH mit JSON: {"t":["…"]} — genau so viele Einträge wie in der Eingabe, gleiche Reihenfolge.';
   }
   // Zweistufig wie cleanJSON/repairJSON in Mein Rezeptbuch: erst sauber ausschneiden,
@@ -584,14 +591,20 @@
     }
   }
   const warte = ms => new Promise(r => setTimeout(r, ms));
-  // cfg: { anbieter, schluessel, modell } — Anbieter wie in erkennung.js (ANBIETER)
+  /* Platzhalter eines Texts, gezählt: „⟦NAME-1⟧ ⟦NAME-1⟧“ ist etwas anderes als einmal. Gleich heißt: dieselben, gleich oft; die Reihenfolge darf wechseln. */
+  const platzhalter = t => (String(t).match(/⟦[^⟦⟧]*⟧/g) || []).sort().join('');
+  // cfg: { anbieter, schluessel, modell, maske } — Anbieter wie in erkennung.js (ANBIETER).
+  /* maske (wahlweise, 1.2.14) = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }. Ist sie da, geht NUR der verdeckte Text
+     hinaus; sperrt sie, wirft sie oder passt ihre Antwort nicht, geht nichts hinaus. info = { zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des Originals, von, nach,
+     felder: bei 'eintraege' je Text { label, typ, teil: 'label' | 'wert' } }; der Aufrufer setzt es vorher als fn.info.
+     Kommen in einem Absatz nicht genau seine Platzhalter zurück, wird er einmal allein neu gefragt; hilft das nicht, bleibt er im Original (stat.maskeOhne). */
   function kiUebersetzer(cfg, von, nach) {
     const A = window.WFP && WFP.Erkennung && WFP.Erkennung.ANBIETER; const a = A && A[cfg.anbieter];
     if (!a) throw new Error('Unbekannter KI-Anbieter');
     const key = String(cfg.schluessel || '').trim(); if (!key) throw new Error('Kein Schlüssel für ' + a.label + ' hinterlegt');
     const modell = String(cfg.modell || '').trim() || KI_TEXTMODELL[cfg.anbieter] || a.modell;
     const stat = { zeichen: 0, anfragen: 0, tokenEin: 0, tokenAus: 0, modell };
-    const system = kiPrompt(von, nach);
+    const maske = cfg.maske || null, system = kiPrompt(von, nach, !!maske);
     // 429 und Überlast (5xx, 529) werden bis zu dreimal wiederholt — bei 400 Seiten
     // trifft man das Kontingent sonst mitten im Lauf. 401 bricht sofort ab.
     // Ein Tempo-Limit (Mistral: wenige Anfragen je Sekunde/Minute, gemessen am 2026-09-25
@@ -654,7 +667,7 @@
       return 'Fehler ' + r.status + ': ' + String(m).slice(0, 200);
     }
     // In Stücken bis ~5000 Zeichen; stimmt die Anzahl nicht, einzeln nachfragen.
-    const fn = async texte => {
+    const senden = async texte => {
       const out = []; let stueck = [], laenge = 0;
       const los = async () => {
         if (!stueck.length) return;
@@ -665,6 +678,24 @@
       await los();
       return out;
     };
+    async function verdecktSenden(texte) {
+      const gesperrt = grund => new Error('Die Maske hat das Senden gesperrt, es ging nichts hinaus' + (grund ? ': ' + grund : '.'));
+      let m; try { m = await maske.verdecken(texte.slice(), Object.assign({ zweck: 'seite', dok: null }, fn.info, { von, nach })); } catch (e) { throw gesperrt((e && e.message) || String(e)); }
+      if (m && m.sperre) throw gesperrt(String(m.sperre));
+      if (!m || !Array.isArray(m.texte) || m.texte.length !== texte.length || m.texte.some(t => typeof t !== 'string') || typeof m.zurueck !== 'function') throw gesperrt('');
+      const soll = m.texte.map(platzhalter), aus = await senden(m.texte), offen = [];
+      for (let i = 0; i < aus.length; i++) if (platzhalter(aus[i]) !== soll[i]) { stat.maskeNeu = (stat.maskeNeu || 0) + 1; aus[i] = (await senden([m.texte[i]]))[0]; if (platzhalter(aus[i]) !== soll[i]) offen.push(i); }
+      offen.forEach(i => { aus[i] = m.texte[i]; });   // gleich danach das Original selbst; so sieht zurueck nur Heiles
+      let klar; try { klar = await m.zurueck(aus.slice()); } catch (e) { throw new Error('Die Maske konnte die Platzhalter nicht zurücksetzen: ' + ((e && e.message) || e)); }
+      if (!Array.isArray(klar) || klar.length !== texte.length) throw new Error('Die Maske konnte die Platzhalter nicht zurücksetzen');
+      return klar.map((t, i) => {
+        // Bleibt ein Platzhalter stehen, steht nie „⟦NAME-1⟧“ im Dokument, sondern der Absatz im Original
+        const rest = offen.includes(i) || typeof t !== 'string' || (m.texte[i].match(/⟦[^⟦⟧]*⟧/g) || []).some(p => t.includes(p) && !texte[i].includes(p));
+        if (!rest) return t; stat.maskeOhne = (stat.maskeOhne || 0) + 1; return texte[i];
+      });
+    }
+    const fn = async texte => (maske && texte.length ? verdecktSenden(texte) : senden(texte));
+    fn.info = {}; fn.verdeckt = !!maske;
     fn.stat = stat; fn.art = 'ki'; fn.zu = () => {};
     return fn;
   }
@@ -950,5 +981,5 @@
   }
 
   window.WFP = window.WFP || {};
-  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
+  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, sprachCode, platzhalter, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
 })();
