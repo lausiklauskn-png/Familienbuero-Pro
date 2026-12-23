@@ -805,6 +805,96 @@ async function einmalFragen(teilbar, art, doppelt = false) {
     soll(zweimal > 0, `Gegenprobe: ohne die Absprache mit dem Kern wird doppelt gefragt (${zweimal} von 4 Wegen)`);
   await c.close();
 }
+/**
+ * Zwei Fassungen des Bausteins auf einer Seite (Fund K1, 23.12.2026): Hält der Anschluss des Kerns die ältere fest, erfährt er nicht, dass das
+ * Aufräumen beim Speichern scheiterte, und vor dem Teilen fragt niemand. Im Klon steht darum die Fassung aus Workflow PDF Pro ZUERST; das Skript
+ * des Kerns weicht ihr dann. `kern`: die Fassung im Kern künstlich älter; `verkehrt`: erst Kern und Anschluss, dann die neuere (Gegenprobe).
+ * Dort vermerkt den Rest noch der Anschluss des Bausteins (native-pdf-rein.js), der Kern selbst ist taub und warnt vor sauberen Dateien.
+ */
+async function zweiFassungen(kern, verkehrt = false) {
+  const c = await br.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
+  const pg = await c.newPage();
+  if (kern)
+    await pg.route('**/assets/pro-pdf-rein.js*', async (r) => {
+      const a = await r.fetch();
+      const t = await a.text();
+      if (!/FASSUNG = \d+,/.test(t)) throw new Error('Fassung im Kern nicht gefunden');
+      await r.fulfill({ response: a, body: t.replace(/FASSUNG = \d+,/, `FASSUNG = ${kern},`) });
+    });
+  if (verkehrt)
+    await pg.route(/workflow-pdf\/index\.html/, async (r) => {
+      const a = await r.fetch();
+      const t = await a.text();
+      const neu = t.match(/<script defer src="native\/pro-pdf-rein\.js[^>]*><\/script>\n/)?.[0];
+      const anschluss = t.match(/<script defer src="assets\/pdf-rein-anschluss\.js[^>]*><\/script>\n/)?.[0];
+      if (!neu || !anschluss) throw new Error('Skripte im Klon nicht gefunden');
+      await r.fulfill({ response: a, body: t.replace(neu, '').replace(anschluss, anschluss + neu) });
+    });
+  await pg.addInitScript(() => {
+    localStorage.setItem('fb_wpp_ocr_an', '0');
+    window.__hinaus = 0;
+    Object.defineProperty(Navigator.prototype, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(Navigator.prototype, 'share', {
+      configurable: true,
+      value: async () => void window.__hinaus++,
+    });
+  });
+  await pg.goto(URL_);
+  await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.WPPPdfRein?.restVon, null, {
+    timeout: 30000,
+  });
+  const r = await pg.evaluate(async () => {
+    const L = PDFLib,
+      DB = window.WFP.DB;
+    const d = await L.PDFDocument.create();
+    for (let n = 1; n <= 3; n++)
+      d.addPage([595, 842]).drawText(n === 2 ? 'ZEBRAKUCHEN' : `Erfundenes Blatt ${n}`, { x: 60, y: 700, size: 12 });
+    // Ein beschädigtes Objekt verweist auf die zweite Seite. pdf-lib kann es nicht lesen, der Baustein nimmt es nicht weg: nach dem
+    // Löschen steckt die Seite wirklich noch in der Datei, auch nach jedem weiteren Aufräumen.
+    const roh = `<< /Fest ${d.getPage(1).ref.objectNumber} 0 R /Kaputt --1 >>`;
+    const kaputt = d.context.register(L.PDFInvalidObject.of(Uint8Array.from(roh, (z) => z.charCodeAt(0))));
+    d.catalog.set(L.PDFName.of('Erfunden'), kaputt);
+    const datei = new File([await d.save()], 'Erfunden.pdf', { type: 'application/pdf' });
+    const id = (await window.__wfpdf.importDateien([datei], null, { still: true }))[0].id;
+    // Seite löschen, speichern, vermerken: der Weg des Kerns.
+    const w = await L.PDFDocument.load(await DB.getFile(id));
+    w.removePage(1);
+    const neu = await w.save();
+    await DB.putFile(id, neu);
+    await window.WFP.dokSetzen(window.__wfpdf.S, DB, id, (x) => {
+      x.pages.splice(1, 1);
+      window.WFP.PdfRein.vermerken(x, neu);
+    });
+    const kern = (await DB.get('docs', id)).pdfRest?.grund || '';
+    const sauber = await L.PDFDocument.create();
+    sauber.addPage([595, 842]);
+    // Gegenrichtung: sauber Gespeichertes gilt auch dem Kern als sauber (sonst warnte er immer).
+    const gut = await window.WFP.PdfRein.bauen(async () => ({ bytes: await sauber.save(), hinweise: [] }));
+    return { id, vermerk: kern, kern: window.WFP.PdfRein.grundVon(neu), falsch: gut.hinweise.length };
+  });
+  void pg.evaluate((id) => window.__wfpdf.dlg.teilenDocs([id]), r.id).catch(() => {});
+  let frage = false;
+  for (let i = 0; i < 20 && !frage; i++) {
+    await pg.waitForTimeout(250);
+    const z = await pg.evaluate(() => ({
+      hinaus: window.__hinaus,
+      frage: [...document.querySelectorAll('#modals .dlg, .wpp-rest-frage .dlg')].some(
+        (x) => x.offsetParent && /nicht weitergeben|Achtung beim Weitergeben/.test(x.textContent),
+      ),
+    }));
+    frage = z.frage;
+    if (z.hinaus) break;
+  }
+  const hinaus = await pg.evaluate(() => window.__hinaus);
+  const wie = `Kern hört „${r.kern}“, Vermerk „${r.vermerk}“, Frage ${frage ? 'ja' : 'nein'}, geteilt ${hinaus}, falsche Warnungen ${r.falsch}`;
+  if (verkehrt) soll(!r.kern && r.falsch > 0, `Gegenprobe: der Kern hält die ältere Fassung fest → ${wie}`);
+  else
+    soll(
+      r.kern === 'rest' && r.vermerk === 'rest' && frage && !hinaus && !r.falsch,
+      `Aufräumen gescheitert, vor dem Teilen wird gefragt (${kern ? 'Kern mit älterer Fassung' : 'wie ausgeliefert'}): ${wie}`,
+    );
+  await c.close();
+}
 const auf = (was, p) => p.catch((e) => soll(false, `${was}: ${String(e).split('\n')[0]}`));
 await Promise.all([
   ...ARTEN.map((a) => auf(a, lauf(a))),
@@ -815,6 +905,9 @@ await Promise.all([
   auf('einmal', einmalFragen(false, 'unterschrieben')),
   auf('einmal gemeinsam teilbar', einmalFragen(true, 'gemeinsam')),
   auf('einmal gemeinsam', einmalFragen(false, 'gemeinsam')),
+  auf('zwei Fassungen', zweiFassungen()),
+  auf('zwei Fassungen, Kern älter', zweiFassungen(6)),
+  auf('zwei Fassungen, Gegenprobe', zweiFassungen(6, true)),
   auf('einmal Gegenprobe', einmalFragen(true, 'gemeinsam', true)),
 ]);
 await Promise.all([...ARTEN.map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);

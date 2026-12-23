@@ -169,6 +169,8 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
 - Bausteine aus Workflow PDF Pro **1.0.32 @ `6f9e518`** (main), voller Nachzug. **Markieren:** kein Strich geht beim schnellen Weiterarbeiten, Dokumentwechsel oder Beenden verloren
   (vorher 0 von 8 nach einem Wechsel). Noch nicht gespeicherte Striche liegen in `WPPStricheNotstand1`; die Brücke macht daraus `FamilienbueroWPPStriche1`. **Jede neue Datenbank eines
   Bausteins gehört in `DBS`** (Probe `wpp-bausteine.test.ts`).
+- **Zwei Fassungen auf einer Seite** (Fund K1, 23.12.2026): `native/pro-pdf-rein.js` muss VOR `assets/pro-pdf-rein.js` und `assets/pdf-rein-anschluss.js` stehen (so seit 0.1.18). Umgekehrt
+  hält der Kern die ältere fest, hört von einem Rest nichts und warnt vor sauberen Dateien. Probe in `pdf-rein-probe.mjs` (94), mit Gegenprobe; endgültig im Kern ab 1.2.15.
 - Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
 - Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
 
