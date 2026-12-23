@@ -231,6 +231,9 @@ einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern
   (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
 - Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
 
+- **Rufnummer direkt hinter „-“, „/“, „Nr. 4711,“ oder „03.01.2027-“** blieb in 0.1.18 lesbar (Fund HS5 23.12.2026; seine vier Beispiele waren hier schon dicht). `telefon.ts` beginnt jetzt überall
+  außer mitten in einer Zahl und hinter einem Großbuchstaben. Probe `copilot-telefon.test.ts` 10: 33 Formen × 16 Anfänge × 11 Enden, mit Gegenprobe.
+
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
 
 Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während
@@ -256,7 +259,7 @@ Drei weitere Fälle (Befund PB, 22.12.2026):
   werden zerlegt (`LANGE_ANGABE` in `tor-dicht.ts`), kurze Teile („Bo“, „A7“) bleiben dabei. Scheitert die Maske
   trotzdem, geht nichts hinaus, und es erscheint nur ein fester Satz (`stumm`, `fehlerSatz` in `bruecke.ts`). Probe `copilot-telefon.test.ts` 8.
 - Grenzen, lesbar: „0 43 21 98 76 54“, „0 171 2345678“, „[0171] …“, zwei Leerzeichen oder „//“ nach der Vorwahl, Vollbreite- und arabische Ziffern, die zweite Nummer hinter „oder -55“,
-  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter „-“ oder einem Buchstaben.
+  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter einem Großbuchstaben.
   Unnötig verdeckt, kommt richtig zurück: „Pos. 010 020 030 040“, „Kapitel 01-05 06-10“, „Nr.0815/4711“, „12 000 000 Euro“ (die gepinnte Maske selbst).
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
