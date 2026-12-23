@@ -214,3 +214,6 @@ familienbuero/sprachkern.herkunft.json
 familienbuero/maske/
 familienbuero/wpp-maske/
 familienbuero/maske.herkunft.json
+
+# Familienbüro Pro: byte-gleiche alte Fassung der Masken-Regeln, nur als Vergleich für copilot-alt-neu.test.ts.
+test/unit/alt/

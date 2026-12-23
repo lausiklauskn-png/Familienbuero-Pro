@@ -611,7 +611,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - **0.1.19, Nachzug von Workflow PDF Pro 1.0.33** (am 23.12.2026 mit dem Kandidaten `09b8c0f` durchgespielt, nichts davon gepinnt). Am Tag selbst, nur vom Main-Commit:
   1. `node bin/wpp-nachziehen.mjs` nimmt Textkern, „Text ändern“ und Geradeziehen von selbst mit (`AB_1033`), dann den Kern über `node bin/wfpdf-nachziehen.mjs`.
   2. `wpp-bausteine.test.ts`: Prüfsummen der von HS-WPP freigegebenen Fassung von `pro-pdf-rein.js` und `native-pdf-rein.js` eintragen (Freigabe, nicht nur abschreiben).
-  3. Maske: Zweig `claude/fb-0119-maske-fremd` hereinholen, dazu `pro-copilot-vorbereiten.mjs` und `pro-copilot-fremd.mjs` nach `familienbuero/wpp-maske/`, Pin setzen.
+  3. Maske: Zweig `claude/fb-0119-maske-fremd` hereinholen, dazu `pro-copilot-vorbereiten.mjs` und `pro-copilot-fremd.mjs` nach `familienbuero/wpp-maske/`, Pin setzen. `copilot-alt-neu.test.ts` vergleicht
+     12 000 Zufallstexte mit den Regeln von 0.1.18 (`test/unit/alt/`): kein Wort darf neu lesbar sein.
   4. Alle Proben, dazu `ocr-schriften-probe.mjs` (15), volle CI, Durchsicht HS-WPP.
      **Fehlertexte der Maske nie anzeigen oder protokollieren.** Zeilen zu Absätzen bleiben `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.

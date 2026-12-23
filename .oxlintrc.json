@@ -8,6 +8,7 @@
     "**/*.snap",
     "**/node_modules/**",
     "public/sdkjs/**",
+    "test/unit/alt/**",
     "familienbuero/workflow-pdf/**",
     "familienbuero/wpp/**",
     "familienbuero/maske/**",
