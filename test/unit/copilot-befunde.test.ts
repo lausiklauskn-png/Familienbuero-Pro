@@ -231,6 +231,25 @@ describe('Nummern ohne das große Suchmuster', () => {
   }, 60000);
 });
 
+describe('Der Nachname hinter einem bekannten Vornamen', () => {
+  it('„von der Heide“ geht mit verdeckt hinaus, eine Sache hinter „von“ nicht', () => {
+    for (const t of ['Ida von der Heide kommt.', 'Ida van Dyk kommt.', 'Ida zu Holstein-Beispiel kommt.'])
+      expect(hinaus(t, ['Ida']), t).toMatch(/^⟦ICH-1⟧ ⟦NAME-1⟧ kommt\.$/);
+    expect(hinaus('Frau Ida\nvon der Heide')).not.toMatch(/Ida|Heide/);
+    for (const [t, soll] of [
+      ['Ida von der Krankenkasse', '⟦ICH-1⟧ von der Krankenkasse'],
+      ['Post an Ida vom Montag', 'Post an ⟦ICH-1⟧ vom Montag'],
+      ['Ida von der Stadt Husum', '⟦ICH-1⟧ von der Stadt Husum'],
+    ])
+      expect(hinaus(t, ['Ida'])).toBe(soll);
+  });
+  it('Sätze mit „ – “ und „ / “ sind keine Tabelle', () => {
+    const t =
+      'Der Termin – wie besprochen – gilt weiter.\nMontag / Dienstag passt.\nPreis · Menge · Einheit\nSchrauben · 12 · Stück';
+    expect(hinaus(t)).toBe(t);
+  });
+});
+
 describe('Eine Anrede ist kein Name', () => {
   it('„Herr“ wird nicht gemerkt: sonst wäre der nächste Text mit „Herr“ gesperrt', () => {
     const t = tor(),

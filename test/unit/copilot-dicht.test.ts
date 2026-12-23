@@ -883,30 +883,79 @@ describe('Das Netz kommt in der App an (Befund HS-WPP, 23.12.2026)', () => {
   ];
   /** Dieselbe Maske, aber das Netz bekommt das Wissen aus dem Dokument mit. */
   const ohneNetz = (): MaskeTeile => ({ ...echt, tor: (profil, frei) => echt.tor(profil, frei), netz: undefined });
-  const kopiert = async (zeilen: string[], maske?: MaskeTeile) => {
-    const { b } = await welt({ zeilen, maske });
+  const kopiert = async (zeilen: string[]) => {
+    const { b } = await welt({ zeilen });
     const r = await b.kopie.auftrag('Bitte prüfen.', true, true, () => true);
     return r.ok ? r.text : '';
   };
-  it('Dokument offen und markiert, „Kopieren und einfügen“; Gegenprobe ohne eigenes Wissen des Netzes', async () => {
+  it('Dokument offen und markiert, „Kopieren und einfügen“', async () => {
     for (const [zeilen, geheim] of FAELLE) {
       const mit = await kopiert(zeilen);
       expect(mit).toContain('⟦');
       expect(mit, zeilen.join(' | ')).not.toMatch(geheim);
-      expect(await kopiert(zeilen, ohneNetz()), zeilen.join(' | ')).toMatch(geheim);
     }
+  });
+  it('der Ort steht im Dokument, die Anschrift in der Frage; Gegenprobe: weiß das Netz davon, wird sie lesbar', async () => {
+    const geht = async (maske?: MaskeTeile) => {
+      const { g, roh } = await welt({ zeilen: ['Wohnort: Husum'], maske });
+      await g.fragen('Oke Koch\nDorf 7\n25813 Husum', { sprache: async () => true, freigabe: async () => true });
+      return roh.join('\n');
+    };
+    expect(await geht()).not.toMatch(/Dorf 7|25813/);
+    expect(await geht(ohneNetz())).toMatch(/Dorf 7/);
   });
   it('über zwei Nachrichten', async () => {
     for (const [eins, zwei, geheim] of [
       ['Wohnort: Husum', 'Oke Koch\nDorf 7\n25813 Husum', /Dorf 7|25813/],
       ['Dear Mr Sandmoor', 'Sandmoor zahlt.', /Sandmoor/],
     ] as const) {
-      const { g, roh } = await welt({ zeilen: ['Leer.'] });
       const ja = { sprache: async () => true, freigabe: async () => true };
-      await g.fragen(eins, ja);
-      await g.fragen(zwei, ja);
-      expect(roh).toHaveLength(2);
-      expect(roh.join('\n'), zwei).not.toMatch(geheim);
+      const gesendet = async () => {
+        const { g, roh } = await welt({ zeilen: ['Leer.'] });
+        await g.fragen(eins, ja);
+        await g.fragen(zwei, ja);
+        expect(roh).toHaveLength(2);
+        return roh.join('\n');
+      };
+      expect(await gesendet(), zwei).not.toMatch(geheim);
     }
+  });
+});
+
+describe('Suchtreffer und Vorlesen ohne Zusammenhang (Fund der Privaten Akte, 23.12.2026)', () => {
+  const ja = { sprache: async () => true, freigabe: async () => true };
+  const liest = async (zeilen: string[], name: string, input: unknown) => {
+    const { g, roh } = await welt({ zeilen, folge: [ruft(name, input)] });
+    await g.fragen('Was steht da?', ja);
+    expect(roh).toHaveLength(2);
+    return JSON.stringify((JSON.parse(roh[1]) as { messages: unknown[] }).messages.at(-1));
+  };
+  it.each([' · ', ' – ', ' - ', ' / ', ' | ', ';', '\t'])(
+    'Personentabelle mit „%s“: ein Treffer verrät nichts',
+    async (s) => {
+      const zeilen = [
+        ['Name', 'Geburtsdatum', 'Verein'].join(s),
+        ['Ida Mooskamp', '03.05.1980', 'Turnen'].join(s),
+        ['Jorin Osterloh', '12.11.1975', 'Chor'].join(s),
+      ];
+      const t = await liest(zeilen, 'suchen', { suche: 'Chor', art: 'wort' });
+      expect(t).toContain('Chor');
+      expect(t).not.toMatch(/Jorin|Osterloh|1975/);
+      expect(await liest(zeilen, 'dokument_lesen', {})).not.toMatch(/Ida|Mooskamp|Jorin|Osterloh|1975|1980/);
+    },
+  );
+  it('Anschrift über mehrere Absätze: gesucht und vorgelesen verdeckt; Gegenprobe: der Treffer allein verrät sie der Maske nicht', async () => {
+    const zeilen = ['Oke Koch', 'Osterende 3 b', '25813 Husum', 'Frau Tina Muster', 'Osterende 3 b', '25813 Husum'];
+    for (const [w, i] of [
+      ['suchen', { suche: 'Osterende', art: 'wort' }],
+      ['dokument_lesen', {}],
+    ] as const) {
+      const t = await liest(zeilen, w, i);
+      expect(t, w).toContain('⟦ADRESSE-1⟧');
+      expect(t, w).not.toMatch(/Osterende 3|25813/);
+    }
+    expect(echt.tor({ personen: [], stellen: [], feste: [] }, []).verdecken('Osterende 3 b', {}).text).toContain(
+      'Osterende',
+    );
   });
 });

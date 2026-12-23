@@ -270,7 +270,8 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   // verstanden, stünde der Name selbst im gesendeten Text.
   const nurWertUndArt = (wert: string, art: string) => merke(wert, art);
   t = dateiNamen(nummernFinden(t, nurWertUndArt), nurWertUndArt);
-  const je = new Map(begriffe.map((b) => [schluessel(b.wert), b]));
+  // Steht eine Angabe zweimal da, gilt die erste: die aus dem Profil trägt den festen Platzhalter.
+  const je = new Map([...begriffe].reverse().map((b) => [schluessel(b.wert), b]));
   /** Nur suchen, was überhaupt vorkommt: eine Mitgliederliste bringt schnell tausend Begriffe mit. */
   const kommtVor = (x: string) => {
     const klein = x.toLocaleLowerCase('de');
@@ -437,6 +438,13 @@ function vereinen(
   return fertig + text.slice(ab);
 }
 
+/** „⟦NAME-1⟧ von der Heide“: ist nur der Vorname bekannt, gehört der Nachname dahinter mit verdeckt. */
+const NAME_WEITER =
+  /(⟦(?:NAME|PERSON|ICH|FAMILIE|KONTAKT)-\d+⟧[ \t]*[ \n])((?:von|vom|van|zu|de|del|della|di|da|du|ten|ter)(?: (?:der|den|dem|zu|la|und zu))? \p{Lu}[\p{L}'’]+(?:-\p{Lu}[\p{L}'’]+)*)(?![\p{L}\p{N}⟧])/gu;
+/** Dahinter steht eine Sache, kein Name („von der Stadt“, „vom Montag“). */
+const KEIN_ADEL =
+  / (?:Stadt|Gemeinde|Bank|Firma|Kasse|Schule|Kita|Behörde|Polizei|Post|Praxis|Klinik|Arbeit|Seite|Hause|Beginn|Anfang|Ende|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Ostern|Weihnachten|Pfingsten|\p{L}*(?:kasse|versicherung|verwaltung|gesellschaft|werke?|amt|verein|ung|heit|keit|tion|GmbH|AG))$/u;
+
 export function dicht(
   tor: Tor,
   vorher: (text: string) => string = entschaerfen,
@@ -474,7 +482,10 @@ export function dicht(
     );
     // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
     for (const [k, w] of Object.entries(karte)) karte[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
-    return { r, karte, neu, text: vor.zurueck(mitStrassen, (token) => token) };
+    const text = vor
+      .zurueck(mitStrassen, (token) => token)
+      .replace(NAME_WEITER, (m, davor: string, rest: string) => (KEIN_ADEL.test(rest) ? m : davor + neu('NAME', rest)));
+    return { r, karte, neu, text };
   }
   return {
     ...tor,

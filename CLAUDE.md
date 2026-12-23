@@ -257,6 +257,8 @@ Keine Zwischenfassung (Entscheidung HS5).
   geht nicht hinaus. **Neue Funde nie an das Netz geben**, dann kann nichts neu lesbar werden.
 - Vergleich `copilot-alt-neu.test.ts`: Zufallstexte gegen 0.1.18, am Tor und durch die ganze Brücke (Dokument markiert, drei Nachrichten, Kopieren), Ziel 0 neu lesbar. Von Hand mehr:
   `ZAHL=4000 SAAT=5 npx vitest run …` (rund 8 Minuten).
+- **Zusammenhang (Fund PA):** Suchtreffer kommen ohne Nachbarzeilen, beim Vorlesen steht „[Absatz 3]“ zwischen Straße und Ort. Darum lernt `namenImDokument` am Gerät aus dem ganzen Dokument auch Anschriften
+  und Geburtstage. Personentabellen auch mit „ · “, „ – “, „ / “ (`TRENNER`, nur mit Kopfzeile); „⟦NAME-1⟧ von der Heide“ geht ganz verdeckt hinaus (`NAME_WEITER`). Ohne Kopfzeile bleibt eine solche Zeile lesbar.
 - Werte hinter einer Beschriftung enden vor kleingeschriebenem Satz, Betrag und Datum. „Mit KI übersetzen“ lernt das ganze Dokument einmal (100 Seiten rund 11 s). `nummernEinsetzen` ersetzt für reine
   Nummern das Suchmuster des Bausteins `werteVerdecken`, dessen Übersetzung je Nummer rund 170 ms kostete; Probe vergleicht beide.
 - Je Befund eine Probe in `copilot-befunde.test.ts`. Der Co-Pilot fragt jetzt auch bei Sprachen ohne Maskenregeln (einmal je Gespräch); lassen sich „Meine Angaben“ nicht öffnen, geht nichts hinaus.
@@ -659,6 +661,7 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
+- **0.1.20 (Klaus 23.12.2026):** Impressum, Datenschutz, Haftungsausschluss und Lizenz nur noch in den Einstellungen, keine Fußzeile dafür, mit höchstens zwei Tipps erreichbar. Mit Probe.
 - **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).

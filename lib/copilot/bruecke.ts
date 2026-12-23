@@ -530,7 +530,7 @@ export function bruecke(u: Umgebung) {
     const sicht = m.profil.maske(await profilHolen(m));
     const { teile, ganz } = dokumentText();
     const neu = [
-      ...namenImDokument(teile, m.tor(sicht, []).verdecken),
+      ...namenImDokument(teile, m.tor(sicht, []).verdecken, true),
       ...sicher(() => [
         ...angabenAusTabelle(teile),
         ...angabenAusText(ganz),
@@ -558,6 +558,9 @@ export function bruecke(u: Umgebung) {
   function namenImDokument(
     teile: Teil[],
     verdecken: (text: string, map: Record<string, string>) => { map: Record<string, string> },
+    /** Auch Anschriften und Geburtstage: beim Vorlesen steht „[Absatz 3]“ zwischen Straße und Ort, ein Suchtreffer kommt ganz ohne seine
+     *  Nachbarzeilen (Fund der Privaten Akte, 23.12.2026). Nicht für das Netz, das lernte nur Namen. */
+    alles = false,
   ): string[] {
     return sicher(() => {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
@@ -568,13 +571,20 @@ export function bruecke(u: Umgebung) {
         if (stueck) map = { ...map, ...verdecken(stueck, map).map };
         stueck = '';
       };
-      for (const z of new Set(teile.map((t) => t.text))) {
+      // Zellen je Wert einmal. Absätze alle: fehlte die zweite „25813 Husum“, bliebe die Straße darüber lesbar.
+      const zellen = teile.length > 0 && /^[A-Z]{1,3}\d+$/.test(teile[0].ort),
+        texte = teile.map((t) => t.text);
+      for (const z of alles && !zellen ? texte : new Set(texte)) {
         if (stueck.length + z.length > NAMEN_STUECK) rechnen();
         stueck += `${z}\n`;
       }
       rechnen();
       return Object.entries(map)
-        .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
+        .filter(
+          ([token, wert]) =>
+            (alles ? /^⟦(?:NAME|PERSON|ADRESSE|ORT|GEBURTSDATUM)-\d+⟧$/ : /^⟦(?:NAME|PERSON)-\d+⟧$/).test(token) &&
+            !wert.includes('⟦'),
+        )
         .map(([, wert]) => wert);
     });
   }

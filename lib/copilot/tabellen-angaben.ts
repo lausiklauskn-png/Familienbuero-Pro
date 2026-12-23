@@ -139,6 +139,10 @@ const TRENNER: Array<{ da: RegExp; teilen: (zeile: string, spalten: number) => s
   { da: /\t/, teilen: (z) => z.split('\t'), streng: false },
   { da: /;/, teilen: (z) => z.split(';'), streng: false },
   { da: /\|/, teilen: (z) => z.replace(/^\s*\||\|\s*$/g, '').split('|'), streng: false },
+  // „Name · Geburtsdatum · Ort“, „Name – …“, „Name / …“ (Fund der Privaten Akte, 23.12.2026): nur mit Leerzeichen daneben.
+  { da: / [·•∙] /, teilen: (z) => z.split(/ [·•∙] /), streng: true },
+  { da: / [–—-] /, teilen: (z) => z.split(/ [–—-] /), streng: true },
+  { da: / \/ /, teilen: (z) => z.split(/ \/ /), streng: true },
   { da: /\S {2,}\S/, teilen: (z) => z.trim().split(/ {2,}/), streng: true },
   {
     da: /,/,
