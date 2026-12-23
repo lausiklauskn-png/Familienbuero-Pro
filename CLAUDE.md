@@ -241,8 +241,8 @@ Keine Zwischenfassung (Entscheidung HS5).
 - Gerechnet wird in `lib/copilot/ki-maske.ts` mit dem Tor des Co-Piloten: erst das ganze Dokument lernen, dann jeden Absatz einzeln verdecken. Einträge mit persönlicher Beschriftung gehen ganz
   verdeckt hinaus. „darf die KI sehen“ gilt hier nicht. In einer Sprache ohne Regeln wird gefragt.
 - Einstieg über Vite (`ki-maske-klon.ts`); die feste Adresse `dist/fb-ki-maske.js` schreibt `bin/ki-maske-adresse.mjs`.
-- **„Mit KI erkennen“ schickt Seiten als Bild, unverdeckt.** Ein Bild lässt sich nicht verdecken; ab Kern 1.2.14 sagt die App das und fragt bei jedem Auftrag.
-- Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 15 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
+- **„Mit KI erkennen“ schickt Seiten als Bild, unverdeckt.** Ein Bild lässt sich nicht verdecken; ab Kern 1.2.14 sagt die App das und fragt bei jedem Auftrag. Bleibt so im Familienbüro (HS5, 23.12.2026).
+- Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 18 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
 
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
 
