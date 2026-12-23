@@ -488,14 +488,17 @@ async function schutz(w = 1280, h = 800) {
     const eid = await import1(eigen, 'Eigen.pdf');
     r.eigen = await bleibt(eid, eigen);
     // Gegenproben: ohne die Angabe „unberuehrt“ würde dieselbe Datei umgeschrieben, und nach einer Änderung wird sie es
-    r.eigenOhne = (await window.WFPPdfRein.bytes(eigen, L, { seiten: 2 })).geaendert;
+    // Als Beleg zählt eine lose Seite; ab Fassung 9 genügt ein loser Strom ohne Inhalt nicht mehr.
+    const mitRest = async (n) => {
+      const d = await L.PDFDocument.load(await frueher(await blatt(n)));
+      d.removePage(1);
+      return frueher(d);
+    };
+    r.eigenOhne = (await window.WFPPdfRein.bytes(await mitRest(3), L, { seiten: 2 })).geaendert;
     const ed = await DB.get('docs', eid);
     ed.updatedAt = new Date(Date.parse(ed.createdAt) + 60000).toISOString();
     await DB.put('docs', ed);
-    const andere = await import1(
-      await frueher(await blatt(2, (d) => d.context.register(d.context.stream('lose, anders')))),
-      'G.pdf',
-    );
+    const andere = await import1(await mitRest(3), 'G.pdf');
     const ad = await DB.get('docs', andere);
     ad.updatedAt = new Date(Date.parse(ad.createdAt) + 60000).toISOString();
     await DB.put('docs', ad);
@@ -531,6 +534,10 @@ async function schutz(w = 1280, h = 800) {
       d.context.trailerInfo.Encrypt = d.context.register(d.context.obj({ Filter: 'Standard', V: 1, R: 2, P: -4 }));
     });
     r.hinweise = toasts.filter((t) => t.includes('nicht weitergeben')).length;
+    // Ab Fassung 9 meldet beim Lesen nicht mehr der Baustein, sondern der Kern: Marke am Dokument, Frage vor dem Weitergeben.
+    r.fassung = window.WFPPdfRein.FASSUNG;
+    r.marken = 0;
+    for (const x of [r.sig, r.krypt]) if ((await DB.get('docs', x.id)).pdfRest?.grund === x.grund) r.marken++;
     // D angehängte Änderung eines fremden Programms: die frühere Fassung der Seite steckt noch darin
     const teile = [];
     let text = '%PDF-1.4\n';
@@ -591,7 +598,7 @@ async function schutz(w = 1280, h = 800) {
   });
   soll(e.fremd, 'fremde Datei bleibt Byte für Byte gleich, gelesen und in der Ablage');
   soll(e.eigen, 'seit dem Einlesen nie geänderte eigene Datei bleibt Byte für Byte gleich');
-  soll(e.eigenOhne, 'Gegenprobe: ohne die Angabe „unberührt“ würde sie umgeschrieben');
+  soll(e.eigenOhne, 'Gegenprobe: ohne die Angabe „unberührt“ würde eine Datei mit Rest umgeschrieben');
   soll(e.geaendertUmgeschrieben, 'Gegenprobe: eine später geänderte Datei wird aufgeräumt');
   soll(
     e.sig.gelassen && e.sig.grund === 'unterschrieben',
@@ -601,7 +608,10 @@ async function schutz(w = 1280, h = 800) {
     e.krypt.gelassen && e.krypt.grund === 'verschluesselt',
     `verschlüsselte Datei mit Rest: unverändert, vermerkt (${e.krypt.grund})`,
   );
-  soll(e.hinweise === 2, `Hinweis je Datei genau einmal, auch bei mehrmaligem Lesen (${e.hinweise} für 2 Dateien)`);
+  soll(
+    e.marken === 2 && e.hinweise === (e.fassung >= 9 ? 0 : 2),
+    `je Datei ein dauerhafter Vermerk (${e.marken}), Hinweis beim Lesen je Datei höchstens einmal (${e.hinweise}, Fassung ${e.fassung})`,
+  );
   soll(
     e.ang.gelassen && e.ang.grund === 'angehaengt',
     `angehängte frühere Fassung: unverändert, vermerkt (${e.ang.grund})`,

@@ -162,7 +162,7 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   const map = { ...map0 },
     eigene: string[] = [];
   const merke = (wert: string, art: string, fest?: string) => {
-    let token = fest && (map[fest] ?? wert) === wert ? fest : undefined;
+    let token = fest && /^⟦[^⟦⟧\n]+⟧$/.test(fest) && (map[fest] ?? wert) === wert ? fest : undefined;
     if (token) map[token] = wert;
     token ??= Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === wert);
     for (let n = 1; !token; n++) if (!(`⟦${art}-${n}⟧` in map)) map[(token = `⟦${art}-${n}⟧`)] = wert;
@@ -193,7 +193,10 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
       : stehenLassen(m),
   );
   t = telefoneVerdecken(t, (m) => merke(m, 'TELEFON'));
-  t = dateiNamen(nummernFinden(t, merke), merke);
+  // Nur Wert und Art weiterreichen: ab Workflow PDF Pro 1.0.33 kommt als Drittes die Schreibweise mit Leerzeichen. Als fester Platzhalter
+  // verstanden, stünde der Name selbst im gesendeten Text.
+  const nurWertUndArt = (wert: string, art: string) => merke(wert, art);
+  t = dateiNamen(nummernFinden(t, nurWertUndArt), nurWertUndArt);
   const je = new Map(begriffe.map((b) => [schluessel(b.wert), b]));
   /** Nur suchen, was überhaupt vorkommt: eine Mitgliederliste bringt schnell tausend Begriffe mit. */
   const kommtVor = (x: string) => {

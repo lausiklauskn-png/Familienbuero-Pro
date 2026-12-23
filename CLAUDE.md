@@ -211,6 +211,16 @@ Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan
 - Proben: `im-dokument.test.ts` 7, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 20 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
   `ocr-korrektur-probe.mjs` 46. Am Gerät und an echten Scans ungeprüft.
 
+## Schriften gescannter Zeilen (für 0.1.19, wirkt erst mit Workflow PDF Pro 1.0.33)
+
+`lib/pdf-import/textkern.ts` fragt den Textkern des PDF-Teils (`schriftErkennen`) nach Schriftart, Größe, Fett und Kursiv jeder gelesenen Zeile; das Seitenbild kommt dafür in eine
+einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern, bleibt es bei Arial, das Lesen hängt nie daran. Rund 2 s mehr je Seite.
+
+- Gemessen am Kandidaten `09b8c0f`: 19 von 24 erfundenen Zeilen ganz richtig. Fett und kursiv zugleich erkennt er noch nicht (1.0.34).
+- Web-App ohne Netz: der Offline-Vorrat nimmt keine `.ttf` auf, dann bleibt es bei Arial.
+- Fließtext: eine ganz fette oder kursive Zeile steht für sich.
+- Proben `textkern.test.ts` 5, Browser `ocr-schriften-probe.mjs` 15 (echter Lesekern, Gegenprobe ohne Textkern). Nicht am Gerät, nicht an echten Scans.
+
 ## Maske: „Beschriftung: Wert“ und fremde Sprachen (Messung 22.12.2026, für 0.1.19)
 
 - „Name: Jorin Mooskamp“ als einfache Zeile blieb bis 0.1.18 lesbar, Beschriftungen galten nur in Tabellen. `ausBeschriftung` in `tabellen-angaben.ts` liest sie jetzt auch dort, mehrere
@@ -596,9 +606,12 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Offen
 
-- **0.1.19, Textkern:** aus WPP 1.0.33, erst nach dessen Veröffentlichung pinnen; er nimmt auch die unnötige Frage bei „ausfüllbar“ weg. **Fehlertexte der Maske nie anzeigen oder protokollieren.**
-- **0.1.19, Schriften der gelesenen Zeilen:** Schriftart, Größe, Fett/Kursiv über `WFPTextAendern.zeilen(…)` des Textkerns, nicht selbst bauen. Zeilen zu Absätzen als reine
-  Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
+- **0.1.19, Nachzug von Workflow PDF Pro 1.0.33** (am 23.12.2026 mit dem Kandidaten `09b8c0f` durchgespielt, nichts davon gepinnt). Am Tag selbst, nur vom Main-Commit:
+  1. `node bin/wpp-nachziehen.mjs` nimmt Textkern, „Text ändern“ und Geradeziehen von selbst mit (`AB_1033`), dann den Kern über `node bin/wfpdf-nachziehen.mjs`.
+  2. `wpp-bausteine.test.ts`: Prüfsummen der von HS-WPP freigegebenen Fassung von `pro-pdf-rein.js` und `native-pdf-rein.js` eintragen (Freigabe, nicht nur abschreiben).
+  3. Maske: Zweig `claude/fb-0119-maske-fremd` hereinholen, dazu `pro-copilot-vorbereiten.mjs` und `pro-copilot-fremd.mjs` nach `familienbuero/wpp-maske/`, Pin setzen.
+  4. Alle Proben, dazu `ocr-schriften-probe.mjs` (15), volle CI, Durchsicht HS-WPP.
+     **Fehlertexte der Maske nie anzeigen oder protokollieren.** Zeilen zu Absätzen bleiben `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.

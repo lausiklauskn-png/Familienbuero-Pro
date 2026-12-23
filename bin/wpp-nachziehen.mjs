@@ -21,15 +21,40 @@ import { createHash } from 'node:crypto';
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/wpp';
 export const PINS = 'familienbuero/wpp.herkunft.json';
+/**
+ * Kommen mit Workflow PDF Pro 1.0.33 dazu: der Textkern (auch für die Schriften gelesener Scans im Schreibprogramm,
+ * lib/pdf-import/textkern.ts), „Text ändern“ und das Geradeziehen im Seitenraster. Solange der Pin älter ist, fehlen sie ohne
+ * Fehler; der erste volle Nachzug von 1.0.33 nimmt sie auf, danach gelten sie wie jede andere Datei.
+ */
+export const AB_1033 = [
+  'pro-text-aendern.css',
+  'textkern/text-kern.js',
+  'textkern/text-bild.js',
+  'textkern/text-aendern.js',
+  'textkern/text-umgebung.js',
+  'pro-text-aendern.js',
+  'native-scan-gerade.js',
+  'native-seiten-gerade.js',
+  'textkern/HERKUNFT.json',
+  'textkern/SCHNITTSTELLE.md',
+  ...['LiberationSans', 'LiberationSerif', 'LiberationMono', 'Carlito'].flatMap((f) =>
+    ['Regular', 'Bold', 'Italic', 'BoldItalic'].map((s) => `textkern/schriften/${f}-${s}.ttf`),
+  ),
+  'textkern/schriften/OFL-Liberation.txt',
+  'textkern/schriften/OFL-Carlito.txt',
+];
+const gepinnt = JSON.parse(readFileSync(join(WURZEL, PINS), 'utf8')).dateien;
+const jetzt = (namen) => namen.filter((n) => !AB_1033.includes(n) || gepinnt[n]);
 /** Reihenfolge wie in tools/native/prepare-web.mjs von Workflow PDF Pro. */
-export const STILE = [
+const ALLE_STILE = [
   'pro-bedienung.css',
   'pro-markieren.css',
   'pro-zusammen.css',
+  'pro-text-aendern.css',
   'native-dokument.css',
   'native-einstellungen.css',
 ];
-export const SKRIPTE = [
+const ALLE_SKRIPTE = [
   'native-texte.js',
   'pro-bedienung.js',
   'native-ocr.js',
@@ -38,11 +63,21 @@ export const SKRIPTE = [
   'pro-zusammen.js',
   'pro-pdf-rein.js',
   'native-pdf-rein.js',
+  'textkern/text-kern.js',
+  'textkern/text-bild.js',
+  'textkern/text-aendern.js',
+  'textkern/text-umgebung.js',
+  'pro-text-aendern.js',
   'native-dokument.js',
+  'native-scan-gerade.js',
+  'native-seiten-gerade.js',
   'native-einstellungen.js',
 ];
 const BEIGABEN = ['schriften/NotoSansArabic-Regular.ttf', 'schriften/OFL-NotoSansArabic.txt'];
-export const DATEIEN = [...STILE, ...SKRIPTE, ...BEIGABEN];
+const ALLE = [...new Set([...ALLE_STILE, ...ALLE_SKRIPTE, ...BEIGABEN, ...AB_1033])];
+export const STILE = jetzt(ALLE_STILE);
+export const SKRIPTE = jetzt(ALLE_SKRIPTE);
+export const DATEIEN = jetzt(ALLE);
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const pinsLesen = (wurzel) => JSON.parse(readFileSync(join(wurzel, PINS), 'utf8'));
@@ -80,7 +115,13 @@ function nachziehen(quelle) {
   const git = (...a) => execFileSync('git', a, { cwd: quelle, encoding: 'utf8' }).trim();
   if (!existsSync(join(quelle, 'native/native-dokument.js'))) throw new Error('kein Workflow-PDF-Pro-Klon: ' + quelle);
   if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('Quelle hat nicht eingecheckte Änderungen');
-  const inhalt = new Map(DATEIEN.map((n) => [n, readFileSync(join(quelle, 'native', n))]));
+  // Ein Teil von 1.0.33 allein wäre halb: entweder alle neuen Dateien oder keine.
+  const neu = AB_1033.filter((n) => existsSync(join(quelle, 'native', n)));
+  if (neu.length && neu.length !== AB_1033.length)
+    throw new Error('in der Quelle fehlen: ' + AB_1033.filter((n) => !neu.includes(n)).join(', '));
+  const inhalt = new Map(
+    ALLE.filter((n) => !AB_1033.includes(n) || neu.length).map((n) => [n, readFileSync(join(quelle, 'native', n))]),
+  );
   const ziel = join(WURZEL, ZIEL);
   rmSync(ziel, { recursive: true, force: true });
   const dateien = {};
@@ -136,7 +177,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.exit(0);
     }
     const p = nachziehen(quelle);
-    console.log(`Workflow PDF Pro ${p.fassung} @ ${p.commit.slice(0, 7)}: ${DATEIEN.length} Dateien → ${ZIEL}/`);
+    console.log(
+      `Workflow PDF Pro ${p.fassung} @ ${p.commit.slice(0, 7)}: ${Object.keys(p.dateien).length} Dateien → ${ZIEL}/`,
+    );
     console.log('Jetzt: node bin/wfpdf-nachziehen.mjs (setzt die Adressen in index.html neu).');
   }
 }

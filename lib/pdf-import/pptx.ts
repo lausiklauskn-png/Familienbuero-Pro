@@ -17,7 +17,12 @@ const NS =
 const BEZUG = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PAKET = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
-const SCHRIFT: Record<Stueck['schrift'], string> = { serif: 'Times New Roman', sans: 'Arial', mono: 'Courier New' };
+const SCHRIFT: Record<Stueck['schrift'], string> = {
+  serif: 'Times New Roman',
+  sans: 'Arial',
+  mono: 'Courier New',
+  calibri: 'Calibri',
+};
 
 const xml = (text: string): string =>
   text.replace(/[<>&"]/g, (z) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[z] as string);

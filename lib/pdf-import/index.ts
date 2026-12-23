@@ -1,3 +1,4 @@
+import { schriftenBestimmen } from './textkern';
 import { getLanguage, withLocale } from '@ranuts/shared/i18n';
 import { isNativeShell } from '../offline-worker-control';
 import { FARBEN, farbeFuer, gemerkteFarbe } from '../onlyoffice/farbpalette';
@@ -196,7 +197,7 @@ async function bauen(datei: File, art: ImportArt, ziel: Ziel, mitOcr = ocrAn(), 
     const seiten = await pdfLesen(pdf, {
       bilder: ziel === 'folien' || art === 'seitengetreu',
       fortschritt: balken.zeigen,
-      ...(mitOcr ? { ocr: { erkennen: ocr.seiteErkennen } } : {}),
+      ...(mitOcr ? { ocr: { erkennen: ocr.seiteErkennen, schriften: schriftenBestimmen } } : {}),
     });
     const offen = seiten.filter((s) => s.ohneText && !s.erkannt).length;
     // Für Proben (wie `__wfpdfScanText` im Klon): was gelesen wurde, übersteht das Neuladen des Editors.
@@ -332,7 +333,8 @@ export async function nachtraeglichLesen(
           const stand = offen.geaendert ? await offen.jetzt() : offen.datei;
           const r = await dokumentNachlesen(
             new Uint8Array(await stand.arrayBuffer()),
-            (bild, breite, hoehe) => seiteAusBild(bild, breite, hoehe, ocr.seiteErkennen),
+            (bild, breite, hoehe) =>
+              seiteAusBild(bild, breite, hoehe, { erkennen: ocr.seiteErkennen, schriften: schriftenBestimmen }),
             anzeige.zeigen,
           );
           if (r.gescheitert) melden(OCR_GESCHEITERT);

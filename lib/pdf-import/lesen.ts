@@ -27,6 +27,8 @@ export interface LeseWahl {
    */
   ocr?: {
     erkennen: (leinwand: HTMLCanvasElement) => Promise<OcrErgebnis>;
+    /** Schriftart, Größe, Fett und Kursiv der gelesenen Zeilen (Textkern, `textkern.ts`); ohne bleibt es bei Arial. */
+    schriften?: (leinwand: HTMLCanvasElement, massstab: number, stuecke: Stueck[]) => Promise<void>;
     /** Seite `n` von `von` wird gerade erkannt. */
     fortschritt?: (n: number, von: number) => void;
   };
@@ -89,7 +91,9 @@ async function erkennenDazu(
       geradeZiehen(leinwand, ergebnis.winkel);
       stueckeDrehen(stuecke, ergebnis.winkel, { breite: leinwand.width / massstab, hoehe: leinwand.height / massstab });
     }
-    stuecke.push(...ohneDoppelte(stueckeAusOcr(ergebnis, massstab), stuecke));
+    const neu = ohneDoppelte(stueckeAusOcr(ergebnis, massstab), stuecke);
+    await wahl.schriften?.(leinwand, massstab, neu);
+    stuecke.push(...neu);
     return true;
   } catch (fehler) {
     console.warn('Texterkennung', fehler);
@@ -223,7 +227,7 @@ export async function seiteAusBild(
   daten: Uint8Array,
   breite: number,
   hoehe: number,
-  erkennen: NonNullable<LeseWahl['ocr']>['erkennen'],
+  ocr: NonNullable<LeseWahl['ocr']>,
 ): Promise<Seite | null> {
   const bild = await createImageBitmap(new Blob([new Uint8Array(daten)]));
   const leinwand = document.createElement('canvas');
@@ -235,7 +239,7 @@ export async function seiteAusBild(
     flaeche.drawImage(bild, 0, 0);
     const massstab = leinwand.width / breite;
     const stuecke: Stueck[] = [];
-    if (!(await erkennenDazu({ erkennen }, leinwand, massstab, stuecke))) return null;
+    if (!(await erkennenDazu(ocr, leinwand, massstab, stuecke))) return null;
     textAusBild(flaeche, stuecke, massstab);
     const zeilen = zeilenAus(stuecke);
     weitenSetzen(zeilen);

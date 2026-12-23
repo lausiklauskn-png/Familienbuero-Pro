@@ -13,6 +13,7 @@ const SCHRIFT: Record<Stueck['schrift'], string> = {
   serif: 'Times New Roman',
   sans: 'Arial',
   mono: 'Courier New',
+  calibri: 'Calibri',
 };
 
 const xml = (text: string): string =>
@@ -60,7 +61,7 @@ function koerperFliesstext(seiten: Seite[]): string {
   return absaetzeAus(seiten)
     .map((a) => {
       const abstand = a.ueberschrift ? '<w:spacing w:before="240" w:after="120"/>' : '<w:spacing w:after="160"/>';
-      return `<w:p><w:pPr>${a.ueberschrift ? '<w:keepNext/>' : ''}${abstand}</w:pPr>${laeufe(a.text, lauf(a.schrift, a.groesse, a.ueberschrift))}</w:p>`;
+      return `<w:p><w:pPr>${a.ueberschrift ? '<w:keepNext/>' : ''}${abstand}</w:pPr>${laeufe(a.text, lauf(a.schrift, a.groesse, a.ueberschrift || a.fett, a.kursiv))}</w:p>`;
     })
     .join('');
 }

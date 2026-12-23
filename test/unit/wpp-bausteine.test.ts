@@ -72,7 +72,8 @@ describe('Bausteine aus Workflow PDF Pro', () => {
       for (const m of text.matchAll(/indexedDB\s*\.\s*open\(\s*([^,)]+)/g)) {
         const wert = /^'[^']+'$/.test(m[1])
           ? m[1].slice(1, -1)
-          : text.match(new RegExp(`\\b${m[1].trim()} = '([^']+)'`))?.[1];
+          : // Ab 1.0.33 darf eine Hülle den Namen vorgeben: `(…).striche || 'WPPStricheNotstand1'`.
+            text.match(new RegExp(`\\b${m[1].trim()} = (?:[^;'\\n]*\\|\\| *)?'([^']+)'`))?.[1];
         expect(wert, `${n}: Name der Datenbank nicht gefunden (${m[1]})`).toBeTruthy();
         datenbanken.push(wert!);
       }
