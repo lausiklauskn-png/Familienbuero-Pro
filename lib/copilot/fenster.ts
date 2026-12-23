@@ -113,6 +113,7 @@ export function fenster(o: FensterLage) {
     profil: null as null | {
       da: boolean;
       zu?: boolean;
+      kopie?: boolean;
       zeilen: Array<ProfilZeile & { frei: boolean }>;
       frei: string[];
     },
@@ -297,11 +298,12 @@ export function fenster(o: FensterLage) {
       if (!p?.da)
         return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(OHNE_MASKE)}</p>${fertig}</div>`;
       if (p.zu)
-        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-neu">Verwerfen und neu eintragen</button></div>${fertig}</div>`;
+        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-nochmal">Erneut versuchen</button><button class="cp-pille" data-c="profil-neu">Beiseitelegen und neu eintragen</button></div><span class="cp-meld" role="status">${esc(Z.meld)}</span>${fertig}</div>`;
       const frei = p.frei.filter(
         (f) => !p.zeilen.some((z) => z.anzeige.trim().toLowerCase() === f.trim().toLowerCase()),
       );
       return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · was die Maske immer verdeckt</h5>
+        ${p.kopie ? '<p style="margin:0">Deine früheren Angaben lassen sich wieder lesen.</p><div class="cp-kn"><button class="cp-k" data-c="profil-zurueck">Zurückholen</button></div>' : ''}
         ${
           p.zeilen.length
             ? p.zeilen
@@ -855,8 +857,25 @@ export function fenster(o: FensterLage) {
       Z.schluessel = await K.schluessel.stand();
       return zeichnen();
     }
+    if (c === 'profil-nochmal') {
+      Z.profil = await K.profil.lesen();
+      Z.meld = Z.profil.zu ? 'Noch nicht lesbar.' : '';
+      return zeichnen();
+    }
+    if (c === 'profil-zurueck') {
+      const r = await K.profil.zurueckholen();
+      Z.meld = r.ok ? '' : r.grund;
+      Z.profil = await K.profil.lesen();
+      return zeichnen();
+    }
     if (c === 'profil-neu') {
-      K.profil.neuAnfangen();
+      if (
+        !win.confirm(
+          'Mit leeren Angaben neu anfangen? Die alten bleiben auf diesem Gerät liegen. Lassen sie sich später wieder lesen, kannst du sie hier zurückholen.',
+        )
+      )
+        return;
+      Z.meld = K.profil.neuAnfangen() ? '' : 'Das ging nicht. Es wurde nichts geändert.';
       Z.profil = await K.profil.lesen();
       return zeichnen();
     }

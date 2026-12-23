@@ -459,10 +459,47 @@ describe('Wer ist wer?, Freigaben, Kopierweg, Profil', () => {
     expect(await w.b.kopie.auftrag('Hallo', true)).toEqual({ ok: false, grund: PROFIL_ZU });
     expect(await w.b.profil.lesen()).toMatchObject({ da: true, zu: true, zeilen: [] });
     expect(await w.b.profil.anlegen('ich', 'Ida Osterloh', [])).toEqual({ ok: false, grund: PROFIL_ZU });
-    // Gegenprobe: verworfen auf Tipp, dann geht es weiter.
-    w.b.profil.neuAnfangen();
+    // Gegenprobe: beiseitegelegt, dann geht es weiter.
+    expect(w.b.profil.neuAnfangen()).toBe(true);
     expect(await w.b.profil.anlegen('ich', 'Ida Osterloh', [])).toEqual({ ok: true });
     expect((await g.fragen('Hallo')).ende).toBe('fertig');
+  });
+  it('Beiseitegelegtes geht nie verloren: es kommt zurück, sobald es sich lesen lässt, ohne Doppelte', async () => {
+    const w = welt();
+    const namen = async () => (await w.b.profil.lesen()).zeilen.map((z) => z.anzeige);
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', ['Musterweg 12']);
+    await w.b.profil.anlegen('familie', 'Ida Osterloh', []);
+    const echt = w.speicher.getItem('fb-ki-geraet-v1')!;
+    // Das Geheimnis fehlt nur vorübergehend: kommt es zurück, ist alles wieder da.
+    w.speicher.removeItem('fb-ki-geraet-v1');
+    expect((await w.b.profil.lesen()).zu).toBe(true);
+    w.speicher.setItem('fb-ki-geraet-v1', echt);
+    expect(await namen()).toEqual(['Erik Beispielmann', 'Ida Osterloh']);
+    // Beiseitegelegt bleibt die Kopie verschlossen liegen; ein zweites Mal Beiseitelegen löscht nichts.
+    w.speicher.setItem('fb-ki-geraet-v1', JSON.stringify('b'.repeat(64)));
+    expect(w.b.profil.neuAnfangen()).toBe(true);
+    expect(w.b.profil.neuAnfangen()).toBe(true);
+    expect(w.speicher.alles()).not.toContain('Beispielmann');
+    expect(await w.b.profil.lesen()).toMatchObject({ kopie: false, zeilen: [] });
+    expect((await w.b.profil.zurueckholen()).ok).toBe(false);
+    // Ab hier passt das Geheimnis wieder.
+    w.speicher.setItem('fb-ki-geraet-v1', echt);
+    await w.b.profil.anlegen('familie', 'Ida Osterloh', []);
+    expect((await w.b.profil.lesen()).kopie).toBe(true);
+    expect(await w.b.profil.zurueckholen()).toEqual({ ok: true });
+    expect(await namen()).toEqual(['Ida Osterloh', 'Erik Beispielmann']);
+    expect((await w.b.profil.lesen()).kopie).toBe(false);
+  });
+  it('lässt sich keine Kopie ablegen, bleibt alles, wie es ist', async () => {
+    const speicher = lager();
+    const setItem = (k: string, v: string) => {
+      if (k === 'fb-ki-profil-kopie-v1') throw new Error('voll');
+      speicher.setItem(k, v);
+    };
+    const w = welt({ speicher: { ...speicher, setItem } });
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', []);
+    expect(w.b.profil.neuAnfangen()).toBe(false);
+    expect((await w.b.profil.lesen()).zeilen).toHaveLength(1);
   });
   it('fragt in einer Sprache ohne Maskenregeln, einmal je Gespräch; ohne Ja geht nichts hinaus', async () => {
     const satz = 'Geachte heer, de rekening van deze maand is nog niet betaald en wij wachten op het geld van uw bank.';

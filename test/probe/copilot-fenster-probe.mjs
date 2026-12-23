@@ -326,6 +326,52 @@ try {
     !(await p.evaluate(() => JSON.stringify({ ...localStorage }))).includes('Beispielmann'),
     'Profil liegt verschlossen',
   );
+
+  // Nicht lesbar: erst erneut versuchen, beiseitelegen nur nach Rückfrage, und nichts geht verloren.
+  const echt = await p.evaluate(() => localStorage.getItem('fb-ki-geraet-v1'));
+  const geheimnis = (w) => p.evaluate((x) => localStorage.setItem('fb-ki-geraet-v1', x), w);
+  const tafelNeu = async () => {
+    await p.click('[data-c="t-profil"]');
+    await p.click('[data-c="t-profil"]');
+    await p.waitForSelector('[data-tafel="profil"]');
+  };
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  soll(
+    /lassen sich nicht lesen/.test(await p.textContent('[data-tafel="profil"]')),
+    'Angaben nicht lesbar: es steht da',
+  );
+  soll(!/Tresor/.test(await p.textContent('[data-tafel="profil"]')), 'Angaben: die App verspricht keinen Tresor');
+  if (BILDER) await p.screenshot({ path: `${BILDER}/angaben-nicht-lesbar-1280x800.png` });
+  await p.click('[data-c="profil-nochmal"]');
+  await p.waitForFunction(() => /Noch nicht lesbar/.test(document.querySelector('[data-tafel="profil"]').textContent));
+  await geheimnis(echt);
+  await p.click('[data-c="profil-nochmal"]');
+  await p.waitForSelector('[data-profil]');
+  soll(true, 'Erneut versuchen: die Angaben sind wieder da');
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  let gefragt = '';
+  p.once('dialog', (d) => ((gefragt = d.message()), d.dismiss()));
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForTimeout(300);
+  soll(/bleiben auf diesem Gerät/.test(gefragt), 'Beiseitelegen: Rückfrage');
+  soll(!!(await p.$('[data-c="profil-neu"]')), 'mit „Abbrechen“ ändert sich nichts');
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForSelector('[data-cform="profil"]');
+  soll(
+    !(await p.$('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
+    'danach leer, noch nichts zum Zurückholen',
+  );
+  await geheimnis(echt);
+  await tafelNeu();
+  await p.click('[data-c="profil-zurueck"]');
+  await p.waitForSelector('[data-profil]');
+  soll(
+    /Erik Beispielmann/.test(await p.textContent('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
+    'Zurückholen: die alten Angaben sind wieder da',
+  );
   if (BILDER) await p.screenshot({ path: `${BILDER}/copilot-tablet.png` });
   await p.close();
   await ctx.close();

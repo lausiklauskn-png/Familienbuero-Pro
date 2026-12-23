@@ -37,7 +37,7 @@ import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
 import { fremdeAngaben } from './fremd';
 import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fremd.mjs';
-import { GERAET, PROFIL, PROFIL_ZU, ProfilZu, profilLesen } from './profil-lesen';
+import { GERAET, PROFIL, PROFIL_KOPIE, PROFIL_ZU, ProfilZu, kopienLesen, oeffnen, profilLesen } from './profil-lesen';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -378,12 +378,25 @@ export function bruecke(u: Umgebung) {
     if (!hex) return false;
     return schreiben(PROFIL, await zu(hex, 'geraet', 'profil', m.profil.alsText(p)));
   }
+  /** Die erste beiseitegelegte Fassung, die sich (wieder) öffnen lässt. */
+  async function kopieFinden(m: MaskeTeile): Promise<{ roh: string; zeilen: ProfilZeile[] } | null> {
+    for (const roh of kopienLesen(u.speicher))
+      try {
+        const p = await oeffnen(u.speicher, m, roh);
+        if (p) return { roh, zeilen: m.profil.zeilen(p) };
+      } catch {
+        // Bleibt liegen, bis sie sich öffnen lässt.
+      }
+    return null;
+  }
   const profil = {
     /** Die Einträge und was davon freigegeben ist. `da: false`, solange die Maske fehlt. */
     async lesen(): Promise<{
       da: boolean;
       /** Gespeichert, aber nicht zu öffnen. */
       zu?: boolean;
+      /** Beiseitegelegte Angaben lassen sich wieder öffnen. */
+      kopie?: boolean;
       zeilen: Array<ProfilZeile & { frei: boolean }>;
       frei: string[];
     }> {
@@ -397,7 +410,12 @@ export function bruecke(u: Umgebung) {
         return { da: true, zu: true, zeilen: [], frei };
       }
       const zeilen = p ? m.profil.zeilen(p) : [];
-      return { da: true, zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })), frei };
+      return {
+        da: true,
+        kopie: Boolean(await kopieFinden(m)),
+        zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })),
+        frei,
+      };
     },
     async anlegen(
       art: ProfilArt,
@@ -422,8 +440,44 @@ export function bruecke(u: Umgebung) {
         ? { ok: true }
         : { ok: false, grund: 'Das Profil ließ sich nicht ablegen.' };
     },
-    /** Nicht mehr lesbare Angaben verwerfen und leer anfangen; nur auf Tipp der Person. */
-    neuAnfangen: () => schreiben(PROFIL, null),
+    /** Nicht lesbare Angaben beiseitelegen und leer anfangen; nur nach einem Ja der Person. Gelöscht wird nichts: erst wenn die Kopie
+     *  liegt, wird der Platz frei. */
+    neuAnfangen(): boolean {
+      const roh = u.speicher.getItem(PROFIL);
+      if (roh === null || roh === 'null') return true;
+      const kopien = kopienLesen(u.speicher);
+      if (!kopien.includes(roh) && !schreiben(PROFIL_KOPIE, [roh, ...kopien])) return false;
+      return kopienLesen(u.speicher).includes(roh) && schreiben(PROFIL, null);
+    },
+    /** Beiseitegelegte Angaben zurückholen: sie kommen zu den jetzigen dazu, Gleiches nicht doppelt. */
+    async zurueckholen(): Promise<{ ok: true } | { ok: false; grund: string }> {
+      const m = await u.maske();
+      if (!m) return { ok: false, grund: OHNE_MASKE };
+      try {
+        const alt = await kopieFinden(m);
+        if (!alt) return { ok: false, grund: PROFIL_ZU };
+        let p = (await profilHolen(m)) ?? (await m.profil.neu());
+        for (const z of alt.zeilen) {
+          const da = m.profil
+            .zeilen(p)
+            .some(
+              (x) =>
+                x.art === z.art &&
+                gleich(x.anzeige, z.anzeige) &&
+                z.schreibweisen.every((s) => x.schreibweisen.some((y) => gleich(s, y))),
+            );
+          if (!da) p = m.profil.anlegen(p, z.art, z.anzeige, z.schreibweisen);
+        }
+        if (!(await profilSichern(m, p))) return { ok: false, grund: 'Das Profil ließ sich nicht ablegen.' };
+        schreiben(
+          PROFIL_KOPIE,
+          kopienLesen(u.speicher).filter((x) => x !== alt.roh),
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, grund: e instanceof ProfilZu ? PROFIL_ZU : 'Das Profil ließ sich nicht ablegen.' };
+      }
+    },
     async entfernen(id: string): Promise<boolean> {
       const m = await u.maske();
       if (!m) return false;

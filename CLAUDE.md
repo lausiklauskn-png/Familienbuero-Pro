@@ -254,6 +254,8 @@ Keine Zwischenfassung (Entscheidung HS5).
   **zweimal** hin, mit und ohne diese Funde, und verdeckt die **Vereinigung** (`stellen`, `vereinen`). **Neue Funde immer als `dazu` hineingeben, nie in den zweiten Blick**, dann kann nichts neu lesbar werden.
 - Netz `copilot-alt-neu.test.ts`: Zufallstexte gegen den eingefrorenen Masken-Stand 0.1.18 (`test/unit/alt/`), Ziel 0 neu lesbar. Von Hand mehr: `ZAHL=10000 SAAT=5 npx vitest run …`.
 - Je Befund eine Probe in `copilot-befunde.test.ts`. Der Co-Pilot fragt jetzt auch bei Sprachen ohne Maskenregeln (einmal je Gespräch); lassen sich „Meine Angaben“ nicht öffnen, geht nichts hinaus.
+  Dann: „Erneut versuchen“, oder nach Rückfrage beiseitelegen (`fb-ki-profil-kopie-v1`, verschlossen, nie gelöscht); wird die Kopie wieder lesbar, lässt sie sich zurückholen. Die Angaben liegen **nicht
+  im Tresor**, das Geheimnis liegt im selben Speicher: nirgends anderes behaupten.
 - Offen, wie in 0.1.18: „An Ida Brink, …“ mitten in der Zeile und „Eheleute Mara und Malte …“ hinter anderem Text können lesbar bleiben (kommt mit der gemeinsamen Maske).
 
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
