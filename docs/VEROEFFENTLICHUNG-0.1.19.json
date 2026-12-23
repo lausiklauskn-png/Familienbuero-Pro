@@ -1,0 +1,79 @@
+{
+  "version": "0.1.19",
+  "build": 119,
+  "source": {
+    "android": "7d8d5441030179eda6e91ad687864d409f90138f",
+    "windows": "7d8d5441030179eda6e91ad687864d409f90138f",
+    "pwa": "7d8d5441030179eda6e91ad687864d409f90138f"
+  },
+  "pullRequest": [67],
+  "recordedUtc": "2026-12-23T09:40:00Z",
+  "freigabe": "Vollfreigabe Klaus, 22.12.2026, laut Hauptsitzung HS5; zusammengeführt und ausgelöst von HS5.",
+  "inhalt": "Android, Windows und Web-App. Frühere Scans aus dem Dokument heraus lesen, Schriftart gelesener Zeilen. Datenschutz: „Mit KI übersetzen“ im PDF-Teil nur noch verdeckt; die Maske kennt Beschriftungen, russische und englische Angaben, und das Tor der 0.1.18 läuft als Netz mit. Diktat und Mikrofon enden sicher. PDF-Teil: Kern Workflow PDF 1.2.16, Bausteine aus Workflow PDF Pro 1.0.33.",
+  "releases": [
+    {
+      "tag": "android-v0.1.19",
+      "run": 51297223817,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.19.apk",
+          "bytes": 258000626,
+          "sha256": "4bab6781ef9e581b6146a42000a220a0070ae43ca1636f6d722608115a1cc29c",
+          "versionCode": 119,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: laut Hauptsitzung HS5. Größe, Prüfsumme, .sha256-Datei, Version, Zertifikat und Stand hier an den Angaben des Releases verglichen."
+        }
+      ],
+      "updateServer": "https://family-projekt.de/updates/familienbuero/Familienbuero-Pro-0.1.19.apk (laut Lauf abgelegt)"
+    },
+    {
+      "tag": "windows-v0.1.19",
+      "run": 51297227241,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-Windows-0.1.19-x64-setup.exe",
+          "bytes": 220524439,
+          "sha256": "ae79b0381e618543b63c99bf978c826b903cf9e5b33569c18fb255146b6492a9",
+          "anonymousDownload": true,
+          "codeSigniert": false,
+          "geprueftVon": "Download ohne Anmeldung: laut Hauptsitzung HS5. Größe, Prüfsumme und Stand hier an den Angaben des Releases verglichen."
+        }
+      ]
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 51299886519,
+      "conclusion": "success",
+      "note": "Von Hand gestartet (HS5), weil der Lauf beim Zusammenführen ausblieb: Die Squash-Nachricht von #67 enthielt den Überspring-Vermerk. Geprüft sind Lauf und Auslieferung aus 7d8d544 (Fassung 0.1.19); Paket und Seite selbst sind aus dieser Sitzung nicht abrufbar."
+    }
+  ],
+  "vorabGeprueft": {
+    "ciPullRequest": 51291444246,
+    "androidTestbau": 51291436306,
+    "einzeltests": 7600,
+    "browserProben": "PDF 95/12/72/32/18, OCR 34/46/20/15, Co-Pilot 33/34/48/13, Sprache 35/25, Arbeitsplatz 30, Hüllen-Worker 9, je 0 rot",
+    "unabhaengigeDurchsichten": "Maske von HS-WPP freigegeben (fa12f664, inhaltsgleich mit 7d8d544). Diktat, Oberfläche und gebaute App dort nicht geprüft.",
+    "nichtWiederholt": "Windows-Wechsel und „Genau“ im echten WebView2 zuletzt an 0.1.17 und 0.1.18"
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Windows-Rechner von Klaus",
+    "echtes Mikrofon und Androids Erkennungsdienst",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse"
+  ],
+  "bekannteLuecken": [
+    "Co-Pilot: Ein Name mitten im Satz ohne Anrede, Beschriftung oder Profil bleibt lesbar",
+    "Co-Pilot: Personenzeilen mit „ · “, „ – “ oder „ / “ ohne Kopfzeile bleiben lesbar",
+    "Co-Pilot: einige seltene Schreibweisen von Telefonnummern bleiben lesbar (Liste in CLAUDE.md)",
+    "Maske verdeckt an einigen Stellen zu viel und ist bei sehr langen Namenslisten langsam (Liste für 0.1.20 in CLAUDE.md)",
+    "Früher importierte Folien und Fließtexte ohne gemerktes Original müssen neu importiert werden",
+    "Schon geteilte PDFs und alte Sicherungen ändern sich nicht"
+  ],
+  "naechsteFreieFassung": "0.1.20"
+}

@@ -317,6 +317,12 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
 unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
 
+## Veröffentlichung 0.1.19 – Android, Windows, Web-App (23.12.2026)
+
+Von main `7d8d544` (#67): `android-v0.1.19` (Lauf 51297223817, APK 258 000 626 B, SHA-256 `4bab6781…c29c`, versionCode 119), `windows-v0.1.19` (Lauf 51297227241, Setup
+220 524 439 B, SHA-256 `ae79b038…92a9`), Pages (Lauf 51299886519). Nachweis `docs/VEROEFFENTLICHUNG-0.1.19.json` – **nicht erneut ausgeben; nächste Fassung 0.1.20.**
+⚠ Pages musste HS5 von Hand starten: In der Squash-Nachricht stand der Vermerk, mit dem GitHub Läufe überspringt (aus Zwischen-Commits). **Ihn in keinem Commit mehr verwenden.**
+
 ## Veröffentlichung 0.1.18 – Android, Windows, Web-App (22.12.2026)
 
 Von main `b2ce74a` (#66): `android-v0.1.18` (Lauf 51168980004, APK 254 273 432 B, SHA-256 `79692189…f577`, versionCode 118), `windows-v0.1.18` (Lauf 51171238916, Setup
@@ -662,6 +668,9 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 ## Offen
 
 - **0.1.20 (Klaus 23.12.2026):** Impressum, Datenschutz, Haftungsausschluss und Lizenz nur noch in den Einstellungen, keine Fußzeile dafür, mit höchstens zwei Tipps erreichbar. Mit Probe.
+- **0.1.20, Maske (HS-WPP, 23.12.2026):** 1. Text-Tabellen mit „ – “ oder „ / “ enden nicht an der Leerzeile, danach wird normaler Text verdeckt. 2. „Wohnort: Essen“ verdeckt auch „das Essen“,
+  „Am Markt“ auch „der Markt“ (Groß/klein und ganze Wendung beachten). 3. Zu viel bei „Koch vom Verein“, „zu Protokoll“, „von Tisch 5“. 4. Tempo: 1.000 Mitglieder 9,3 s statt 1,0 s, eine Namenskette mit
+  52.000 Zeichen über 100 s (0.1.18: rund 10 s je Durchgang).
 - **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
