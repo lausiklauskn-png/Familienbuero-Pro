@@ -35,6 +35,11 @@
   function lesen(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') || {}; } catch (_) { return {}; } }
   function einstSpeichern() { try { localStorage.setItem(EINST_KEY, JSON.stringify(EINST)); } catch (_) {} }
   const kiCfg = () => ({ anbieter: EINST.anbieter, schluessel: EINST.schluessel[EINST.anbieter] || '', modell: EINST.modell[EINST.anbieter] || '' });
+  /* Wege, die die Hülle ausschaltet (1.2.15): WFP.wegeAus = ['chrome', 'kiErkennen', 'chatgpt'], vor app.js gesetzt. Ein genannter Weg erscheint nirgends (Knopf, Hilfe,
+     Meldungen, Datenschutz) und ist auch über den Code gesperrt (uebersetzung.js, erkennung.js, scanner.js prüfen selbst). Wer irgendwo einen dieser Wege nennt oder
+     empfiehlt, fragt hier. impressum.html ist eine eigene Seite und liest die gemerkte Liste. */
+  const wegAus = w => Array.isArray(window.WFP && WFP.wegeAus) && WFP.wegeAus.includes(w), WEG_AUS = 'Dieser Weg ist in dieser App ausgeschaltet.';
+  try { if (Array.isArray(window.WFP && WFP.wegeAus) && WFP.wegeAus.length) localStorage.setItem('wfpdf_wege_aus_v1', JSON.stringify(WFP.wegeAus)); else localStorage.removeItem('wfpdf_wege_aus_v1'); } catch (_) {}
   const kiBereit = () => !!(EINST.schluessel[EINST.anbieter] || '').trim();
 
   /* ---------- Zustand ---------- */
@@ -1415,7 +1420,7 @@
       ${p.funde.length ? `<p>Beim Einlesen geprüft. Gefunden:</p><ul class="pruef-funde" data-pruef-funde>${p.funde.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul>` : ''}
       ${p.markiert ? `<figure class="pruef-markiert" data-pruef-markiert><img alt="Die Stelle im Bild, rot umrandet" src="${h(p.markiert)}"><figcaption>Die Stelle im Bild, rot umrandet. Das ist eine Kopie — das Original bleibt unverändert.</figcaption></figure>` : ''}
       ${tun.length ? `<div class="pruef-tun" data-was-tun><p><b>Was jetzt tun</b></p><ol>${tun.map(x => '<li data-kein-ue>' + h(x) + '</li>').join('')}</ol></div>` : ''}
-      ${p.stand === 'warnung' ? '<p class="hinweis" data-pruef-original>Nichts wurde entfernt: das Dokument steht unverändert in der Bibliothek. Vor dem Übersetzen oder dem Erkennen mit KI: beim Absender nachfragen, was es mit dieser Stelle auf sich hat.</p>' : ''}
+      ${p.stand === 'warnung' ? '<p class="hinweis" data-pruef-original>Nichts wurde entfernt: das Dokument steht unverändert in der Bibliothek. Vor dem Übersetzen' + (wegAus('kiErkennen') ? '' : ' oder dem Erkennen mit KI') + ': beim Absender nachfragen, was es mit dieser Stelle auf sich hat.</p>' : ''}
       ${p.herkunft && p.herkunft.length ? `<div class="pruef-herkunft" data-herkunft><p><b>ℹ Herkunftsnachweis</b></p><p class="hinweis">Das ist eine Angabe, keine Gefahr: in der Datei steht, womit sie entstanden ist. Ob die Unterschrift echt ist, rechnet diese Prüfung nicht nach.</p>${p.herkunft.map(x => `<p data-kein-ue>${h(x.satz)}</p>${x.daten && x.daten.length ? `<details data-herkunft-details><summary>Details anzeigen</summary><dl>${x.daten.map(z => `<dt data-kein-ue>${h(z[0])}</dt><dd data-kein-ue>${h(z[1])}</dd>`).join('')}</dl></details>` : ''}`).join('')}</div>` : ''}
       ${Array.isArray(p.angaben) ? (p.angaben.length ? `<div class="pruef-angaben" data-angaben><p><b>Was sonst in der Datei steht</b></p><p class="hinweis">Angaben, keine Gefahr: in Formularen und Fotos ist das normal. Sie stehen hier, damit Sie wissen, was die Datei über sich mitträgt, bevor Sie sie weitergeben.</p><ul>${p.angaben.map(f => `<li data-kennung="${h(f.kennung)}"><b>${h(WFP.Eingang.ANGABE_NAME[f.kennung] || f.kennung)}</b><br><span data-kein-ue>${h(f.satz)}</span></li>`).join('')}</ul></div>` : '<p class="hinweis" data-angaben="0">Weitere Angaben (Metadaten, frühere Speicherstände) wurden in der Datei nicht gefunden.</p>') : '<p class="hinweis" data-angaben-alt>Diese Prüfung stammt aus einer älteren Fassung der App und hat die weiteren Angaben (Metadaten, frühere Speicherstände) nicht aufgehoben. Wer sie sehen will, liest die Datei noch einmal ein.</p>'}
       ${kiEntferntHtml(d)}
@@ -1929,7 +1934,11 @@
       const alt = el.querySelector('canvas'), c = el._neuesBlatt ? document.createElement('canvas') : alt; c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
       if (c !== alt && _gerendert.get(el) === key) { const da = el.querySelector('canvas'); if (da) da.replaceWith(c); }
-    } catch (e) { _gerendert.delete(el); console.error(e); }
+    } catch (e) {
+      _gerendert.delete(el);
+      // Wird schon neu gezeichnet (Heranzoomen), bricht die Hülle das alte Zeichnen ab: gewollt, kein Fehler. Alles andere wird gemeldet.
+      if (!e || e.name !== 'RenderingCancelledException') console.error(e);
+    }
   }
   function zoom(f) { S.zoom = clamp(S.zoom * f, 0.5, 3); zeichneSeiten(); }
 
@@ -2341,7 +2350,7 @@
   }
   function erkannterText() {
     const t = S.doc.pages.map((p, i) => p.text ? `— Seite ${i + 1} —\n${p.text}` : '').filter(Boolean).join('\n\n');
-    dialog(`<h2>📄 Erkannter Text</h2>${t ? `<textarea readonly>${h(t)}</textarea>` : '<p class="hinweis">Noch kein Text erkannt. Den Text liefert die KI-Erkennung (🤖 Felder erkennen → mit KI).</p>'}
+    dialog(`<h2>📄 Erkannter Text</h2>${t ? `<textarea readonly>${h(t)}</textarea>` : `<p class="hinweis">Noch kein Text erkannt.${wegAus('kiErkennen') ? '' : ' Den Text liefert die KI-Erkennung (🤖 Felder erkennen → mit KI).'}</p>`}
       <div class="zeile">${t ? '<button class="knopf" data-k>Kopieren</button>' : ''}<button class="knopf rot" data-x>Schließen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
       if (d.querySelector('[data-k]')) d.querySelector('[data-k]').onclick = () => navigator.clipboard.writeText(t).then(() => toast('📋 kopiert')).catch(() => { d.querySelector('textarea').select(); document.execCommand('copy'); toast('📋 kopiert'); });
@@ -2480,23 +2489,23 @@
     if (mehrere) for (const id of ids) { try { const d = S.doc && S.doc.id === id ? S.doc : await DB.get('docs', id); namen[id] = d && d.name; } catch (_) {} }
     const a = ER.ANBIETER[EINST.anbieter];
     dialog(`<h2>🤖 Formularfelder erkennen</h2>
-      ${mehrere ? `<p><b>In welchen Dokumenten?</b> Tippe die an, die erkannt werden sollen — nur diese gehen an die KI. <button class="knopf klein" data-alle>Alle</button></p><div class="erk-liste">${ids.map(id => `<label class="erk-dok"><input type="checkbox" data-dok="${h(id)}"> ${nm(namen[id] || id)}</label>`).join('')}</div><p class="hinweis" data-zahl>Noch kein Dokument gewählt.</p>` : ''}
+      ${mehrere ? `<p><b>In welchen Dokumenten?</b> Tippe die an, die erkannt werden sollen${wegAus('kiErkennen') ? '.' : ' — nur diese gehen an die KI.'} <button class="knopf klein" data-alle>Alle</button></p><div class="erk-liste">${ids.map(id => `<label class="erk-dok"><input type="checkbox" data-dok="${h(id)}"> ${nm(namen[id] || id)}</label>`).join('')}</div><p class="hinweis" data-zahl>Noch kein Dokument gewählt.</p>` : ''}
       <p>Erkannte Felder sind <b>Vorschläge</b>: sie erscheinen orange gestrichelt, bis du sie prüfst. Noch nicht geprüfte Vorschläge aus einem früheren Durchgang werden dabei ersetzt.</p>
       <button class="wahl" data-off><b>🔍 Ohne Internet erkennen</b><span>Findet Linien, Eingabe-Rahmen, graue Eingabeflächen und Kästchen im Seitenbild. Bei digitalen PDFs kommt die Beschriftung aus dem Text daneben.</span></button>
-      <button class="wahl" data-ki><b>🤖 Mit KI erkennen — ${h(a.label)}</b><span>${kiBereit()
+      ${wegAus('kiErkennen') ? '' : `<button class="wahl" data-ki><b>🤖 Mit KI erkennen — ${h(a.label)}</b><span>${kiBereit()
         ? `Jede Seite geht als Bild <b>unverdeckt</b> an ${h(a.label)}, mit den offline gefundenen Stellen nummeriert markiert. Die KI benennt sie, sortiert Falsches aus und ergänzt Fehlendes. Die Positionen der markierten Stellen bleiben exakt.`
-        : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
+        : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>`}
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (d, zu) => {
       d.querySelector('[data-x]').onclick = zu;
       const gewaehlt = () => mehrere ? [...d.querySelectorAll('[data-dok]')].filter(c => c.checked).map(c => c.dataset.dok) : ids;
       if (mehrere) {
-        const zahl = () => { const n = gewaehlt().length; d.querySelector('[data-zahl]').textContent = n ? n + ' von ' + ids.length + ' Dokumenten gewählt.' : 'Noch kein Dokument gewählt.'; d.querySelector('[data-off]').disabled = d.querySelector('[data-ki]').disabled = !n; };
+        const zahl = () => { const n = gewaehlt().length; d.querySelector('[data-zahl]').textContent = n ? n + ' von ' + ids.length + ' Dokumenten gewählt.' : 'Noch kein Dokument gewählt.'; d.querySelectorAll('[data-off],[data-ki]').forEach(b => { b.disabled = !n; }); };
         d.querySelectorAll('[data-dok]').forEach(c => c.onchange = zahl);
         d.querySelector('[data-alle]').onclick = () => { const alle = gewaehlt().length < ids.length; d.querySelectorAll('[data-dok]').forEach(c => c.checked = alle); zahl(); };
         zahl();
       }
       d.querySelector('[data-off]').onclick = () => { const w = gewaehlt(); if (!w.length) return toast('Kein Dokument gewählt.'); zu(); erkenneViele(w, false); };
-      d.querySelector('[data-ki]').onclick = async () => {
+      if (d.querySelector('[data-ki]')) d.querySelector('[data-ki]').onclick = async () => {
         const w = gewaehlt(); if (!w.length) return toast('Kein Dokument gewählt.');
         ids = w; zu();
         if (!kiBereit()) { einstellungen(); return; }
@@ -2525,6 +2534,7 @@
     };
   }
   async function erkenneViele(ids, mitKi) {
+    if (mitKi && wegAus('kiErkennen')) return toast(WEG_AUS);
     const fb = fortschritt(mitKi ? 'KI erkennt Felder …' : 'Felder werden erkannt …');
     let gesamt = 0; const fehler = [];
     const rein = mitKi ? kiReiniger('erkennung') : null;
@@ -3133,6 +3143,7 @@
   }
 
   async function inChromeOeffnen(l, vorher) {
+    if (wegAus('chrome')) return toast(WEG_AUS);
     if (leer(l)) return toast('Kein Dokument gewählt.');
     const a = chromeTabAdresse(l);
     window.__wfpdfChromeTab = a;   // für die Probe
@@ -3184,6 +3195,7 @@
   // Beim Start: Aufruf aus „In Chrome öffnen" → Übersetzer mit denselben Dokumenten wieder öffnen.
   async function chromeTabRueckweg() {
     const q = new URLSearchParams(location.search);
+    if (wegAus('chrome')) { if (q.has('ue') || q.has('rueck')) { const u = new URL(location.href); ['ue', 'rueck', 'von', 'nach', 'weg'].forEach(n => u.searchParams.delete(n)); history.replaceState(null, '', u.pathname + u.search + u.hash); toast(WEG_AUS); } return; }
     if (q.has('rueck')) {   // „↩ Einträge ins Original" aus der App in Chrome geöffnet
       const id = q.get('rueck');
       const u = new URL(location.href); ['rueck', 'weg'].forEach(n => u.searchParams.delete(n)); history.replaceState(null, '', u.pathname + u.search + u.hash);
@@ -3274,7 +3286,14 @@
       return out;
     } catch (e) { fb.zu(); console.error(e); toast('⚠️ Aufteilen fehlgeschlagen: ' + (e.message || e) + ' — das Original ist unverändert.'); return null; }
   }
-  const maskeWort = () => ' · ' + (kiMaske() ? 'verdeckt' : 'ohne Maske');
+  /* Bleibt kein Weg übrig (Browser kann es nicht, Chrome ausgeschaltet, Maske fehlt), steht ein Satz da statt toter Knöpfe. v = Antwort von browserVerfuegbar */
+  function keinWeg(dl, v) {
+    const keiner = (v === 'fehlt' || v === 'unavailable') && wegAus('chrome') && kiBereit() && UE.maskeFehlt(kiMaske()), da = dl.querySelector('[data-kein-weg]');
+    dl.querySelectorAll('[data-weg]').forEach(b => { b.hidden = keiner; });
+    if (!keiner) { if (da) da.remove(); return; }
+    if (!da) dl.querySelector('[data-weg]').insertAdjacentHTML('beforebegin', `<div data-kein-weg><p>Zum Übersetzen ist gerade kein Weg verfügbar. Das Dokument bleibt, wie es ist.</p><p class="hinweis">${UE.OHNE_MASKE}</p></div>`);
+  }
+  const maskeWort = () => ' · ' + (UE.maskeFehlt(kiMaske()) ? 'gesperrt' : kiMaske() ? 'verdeckt' : 'ohne Maske');
   /* opt.nach / opt.von: vorgewählte Sprache von außen (Copilot), Kürzel oder Name. Sie gilt nur für diesen Auftrag, die gemerkte Wahl bleibt. */
   async function uebersetzenDialog(ids, alleGewaehlt, opt) {
     opt = opt || {};
@@ -3294,7 +3313,7 @@
     const vonVorgabe = ersetzt.length && UE.SPRACHEN[ersetzt[0].sprache] ? ersetzt[0].sprache : UE.sprachCode(opt.von) || EINST.ueVon;
     if (!docs.length) return toast('⚠️ „' + (ohneOriginal[0] ? ohneOriginal[0].name : '') + '" ist selbst eine Übersetzung, und ihr Original liegt nicht mehr hier. Eine Übersetzung noch einmal zu übersetzen mischt beide Sprachen — bitte das Original einlesen und das übersetzen.');
     const mehrere = docs.length > 1; const a = ER.ANBIETER[EINST.anbieter];
-    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
+    dialog(`<h2>🌐 Übersetzen</h2>${opt.chromeTab && !wegAus('chrome') ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nachVorgabe] || '')}. Das Ergebnis wird ein PDF wie in der App und liegt in der Bibliothek.</p>` : ''}
       <p class="hinweis">Jede Seite wird auf derselben Seite übersetzt: Bilder, Grafiken und Aufbau des Originals bleiben, nur der Text wird an seiner Stelle ersetzt — in der Farbe des Originals. Gescannte Seiten liest die Texterkennung (OCR) auf dem Gerät. Seitenumbrüche bleiben, das Original bleibt unberührt. Die Ergebnisse kommen in eigene Ordner je Sprache („… · RU"), getrennt von den Originalen; alle Ordner lassen sich umbenennen.</p>
       ${ersetzt.length ? `<p class="hinweis" data-ersetzt style="background:#e8f0fe;padding:8px;border-radius:8px">${ersetzt.map(e => `„${nm(e.von)}" ist selbst eine Übersetzung — übersetzt wird ihr <b>Original</b> „${nm(e.nach)}" (${h(UE.SPRACHEN[e.sprache] || e.sprache)}). So entsteht sauberer Text statt zweier Sprachen übereinander.`).join('<br>')}</p>` : ''}
       ${ohneOriginal.length ? `<p class="hinweis" data-ohneoriginal>Weggelassen: ${ohneOriginal.map(d => '„' + nm(d.name) + '"').join(', ')} — selbst eine Übersetzung, das Original liegt nicht mehr hier.</p>` : ''}
@@ -3308,9 +3327,9 @@
       <p class="hinweis" data-zahl></p>
       <div data-teilplan></div>
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
-      <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen" — danach läuft es Seite für Seite von selbst. Der Text geht dabei an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen" oft. Dann „' + chromeKnopf() + '" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}</span></button>
-      ${matchMedia('(display-mode: standalone)').matches ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
+      ${wegAus('chrome') ? '' : `<button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos, ohne Schlüssel und ohne Kontingent. Die App zeigt den Text jeder Seite unten an, du tippst einmal in Chrome ⋮ → „Übersetzen" — danach läuft es Seite für Seite von selbst. Der Text geht dabei unverdeckt an Google.${matchMedia('(display-mode: standalone)').matches ? ' Die App läuft gerade im eigenen Fenster — dort fehlt „Übersetzen" oft. Dann „' + chromeKnopf() + '" (darunter)' + (teilenWeg() ? ': im Teilen-Fenster Chrome wählen, dort öffnet sich derselbe Übersetzer. Zurück in der App oben ⟳ tippen.' : ': derselbe Übersetzer öffnet sich in Chrome.') : ''}</span></button>`}
+      ${matchMedia('(display-mode: standalone)').matches && !wegAus('chrome') ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? UE.maskeFehlt(kiMaske()) ? UE.OHNE_MASKE : kiMaske() ? `Der Text jeder Seite (nicht das Bild) geht verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt. Kostet je Seite, abgerechnet über deinen Schlüssel.` : `Der Text jeder Seite (nicht das Bild) geht unverdeckt an ${h(a.label)}, mit allen Namen und Nummern darin. Kostet je Seite, abgerechnet über deinen Schlüssel. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn in den Einstellungen einzutragen.'}</span></button>
       <details class="ue-mess"><summary>🔎 Messen: was kann dieses Gerät?</summary><div data-mess class="hinweis">Tippen auf „Jetzt messen".</div><button class="knopf klein" data-messen>Jetzt messen</button></details>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, (dl, zu) => {
       const gewaehlt = () => docs.filter(d => { const c = dl.querySelector(`[data-dok="${CSS.escape(d.id)}"]`); return c && c.checked; });
@@ -3326,6 +3345,7 @@
           downloadable: 'Kostenlos, auf dem Gerät. Das Sprachpaket wird beim ersten Mal geladen (einmalig, Internet nötig).', downloading: 'Das Sprachpaket wird gerade geladen …',
           available: 'Kostenlos, läuft auf dem Gerät — der Text verlässt das Gerät nicht.' }[v] || String(v);
         if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
+        keinWeg(dl, v);
       };
       dl.querySelectorAll('[data-dok]').forEach(c => c.onchange = stat);
       dl.querySelectorAll('[data-feld]').forEach(b => b.onclick = e => { e.preventDefault(); zu(); oeffneDok(b.dataset.feld); toast('✏️ Rahmen setzen: oben die Art wählen (Text, Datum, Kästchen, Unterschrift …), dann auf die Stelle tippen. Danach „🌐 Übersetzen" am Ordner.'); });
@@ -3333,7 +3353,7 @@
       if (dl.querySelector('[data-alle]')) dl.querySelector('[data-alle]').onclick = () => { const alle = gewaehlt().length < docs.length; dl.querySelectorAll('[data-dok]').forEach(c => c.checked = alle); stat(); };
       stat();
       if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ ids: gewaehlt().map(d => d.id), von: von(), nach: nach() }));
-      if (opt.chromeTab) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
+      if (opt.chromeTab && dl.querySelector('[data-weg="chrome"]')) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
       dl.querySelector('[data-messen]').onclick = async () => { dl.querySelector('[data-mess]').innerHTML = '…'; dl.querySelector('[data-mess]').innerHTML = await messen(gewaehlt()); };
       dl.querySelector('[data-x]').onclick = zu;
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
@@ -3356,6 +3376,7 @@
      geladen werden). KI: ohne Maske Freigabe je Auftrag, mit Maske je Anbieter einmal. null = abgebrochen. */
   // lage: die Dokumente (Liste von Kennungen) oder ein fertiges { rueck: id } für „In Chrome öffnen"
   async function uebersetzerErzeugen(weg, von, nach, mitRueck, knopf, zu, ids) {
+    if (weg === 'chrome' && wegAus('chrome')) { toast(WEG_AUS); return null; }
     if (weg === 'chrome') {   // keine Gegenprobe: Chrome übersetzt nur in EINE Richtung zugleich
       const opt = {};
       const lage = Array.isArray(ids) ? (ids.length ? { ids, von, nach } : null) : ids;
@@ -3376,6 +3397,7 @@
     }
     if (zu) zu();
     if (!kiBereit()) { einstellungen(); return null; }
+    if (UE.maskeFehlt(kiMaske())) { toast(UE.OHNE_MASKE); return null; }   // gar nicht erst fragen; der Riegel selbst sitzt beim Senden (kiUebersetzer)
     const a = ER.ANBIETER[EINST.anbieter], maske = kiMaske(), okKey = 'uem:' + EINST.anbieter;   // mit Maske je Anbieter einmal, ohne Maske bei JEDEM Auftrag
     if (!maske) {
       if (!await frage('Text ohne Maske an die KI senden?', `<p>Der Text geht <b>ohne Maske</b> an <b>${h(a.label)}</b> (Verarbeitung: ${h(a.region)}) und wird dort übersetzt. Namen, Anschriften und Nummern gehen im Klartext mit. Abgerechnet wird über deinen Schlüssel.</p>${JE_AUFTRAG}`, 'Ohne Maske senden')) return null;
@@ -3426,14 +3448,14 @@
       <p>Die <b>${eintraege}</b> Einträge aus „${nm(d.name)}" werden ins ${h(UE.NAME_DE[nach] || nach)}e übersetzt und in eine <b>Kopie</b> des Originals „${nm(src.name)}" eingesetzt — an dieselbe Stelle. Das Original und die Übersetzung bleiben unverändert.</p>
       <p class="hinweis">Datum, E-Mail, Internetadresse, Unterschrift und Kästchen werden übernommen, nicht übersetzt. Bitte die Einträge danach prüfen — Namen und Adressen bleiben in der Regel stehen, aber jede Übersetzung kann sich irren.</p>
       <button class="wahl" data-weg="browser"><b>📱 Übersetzer im Browser</b><span data-bstat>prüfe …</span></button>
-      ${opt.chromeTab ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nach])}. Die ausgefüllte Kopie liegt danach in der Bibliothek.</p>` : ''}
-      <button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen" nicht. Dann „' + chromeKnopf() + '" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}</span></button>
-      ${fenster ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
-      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
+      ${opt.chromeTab && !wegAus('chrome') ? `<p class="hinweis" data-ausapp style="background:#fff3cd;padding:8px;border-radius:8px"><b>Aus der App in Chrome geöffnet.</b> Tippe „🌐 Mit Chrome übersetzen", danach in Chrome ⋮ → „Übersetzen" → ${h(UE.SPRACHEN[nach])}. Die ausgefüllte Kopie liegt danach in der Bibliothek.</p>` : ''}
+      ${wegAus('chrome') ? '' : `<button class="wahl" data-weg="chrome"><b>🌐 Mit Chrome übersetzen (Google)</b><span>Kostenlos. Die Einträge erscheinen unten, du tippst in Chrome ⋮ → „Übersetzen" und wählst ${h(UE.NAME_DE[nach])}. Der Text geht dabei unverdeckt an Google.${fenster ? ' Die App läuft gerade im eigenen Fenster — dort gibt es ⋮ → „Übersetzen" nicht. Dann „' + chromeKnopf() + '" (darunter): dieselben Einträge öffnen sich in Chrome.' : ''}</span></button>`}
+      ${fenster && !wegAus('chrome') ? '<div class="zeile" data-tabreihe style="flex-wrap:wrap;gap:6px;margin:-4px 0 8px"></div>' : ''}
+      <button class="wahl" data-weg="ki"><b>🤖 Mit KI — ${h(a.label)}${kiBereit() ? maskeWort() : ''}</b><span>${kiBereit() ? UE.maskeFehlt(kiMaske()) ? UE.OHNE_MASKE : kiMaske() ? `Nur die Einträge (nicht die Seiten) gehen verdeckt an ${h(a.label)}: Persönliche Angaben, die die App erkennt, werden vorher durch Platzhalter ersetzt und danach wieder eingesetzt.` : `Nur die Einträge (nicht die Seiten) gehen unverdeckt an ${h(a.label)}. Vor jedem Auftrag wird gefragt.` : 'Noch kein Schlüssel eingetragen — tippen, um ihn einzutragen.'}</span></button>
       <div class="zeile"><button class="knopf" data-x>Abbrechen</button></div>`, async (dl, zu) => {
       dl.querySelector('[data-x]').onclick = zu;
       if (dl.querySelector('[data-tabreihe]')) chromeTabKnoepfe(dl.querySelector('[data-tabreihe]'), () => ({ rueck: id }));
-      if (opt.chromeTab) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
+      if (opt.chromeTab && dl.querySelector('[data-weg="chrome"]')) { const cb = dl.querySelector('[data-weg="chrome"]'); cb.style.outline = '3px solid #E0231B'; cb.scrollIntoView({ block: 'center' }); }
       dl.querySelectorAll('[data-weg]').forEach(b => b.onclick = async () => {
         let u;
         try { u = await uebersetzerErzeugen(b.dataset.weg, von, nach, false, b, zu, { rueck: id }); }
@@ -3446,6 +3468,7 @@
       const v = await UE.browserVerfuegbar(von, nach);
       dl.querySelector('[data-bstat]').textContent = v === 'fehlt' ? 'Dieser Browser hat keinen eingebauten Übersetzer.' : v === 'unavailable' ? `${UE.SPRACHEN[von]} → ${UE.SPRACHEN[nach]} kann er nicht.` : 'Kostenlos, auf dem Gerät.';
       if (v === 'fehlt' || v === 'unavailable') dl.querySelector('[data-weg="browser"]').disabled = true;
+        keinWeg(dl, v);
     });
   }
   async function rueckwegLaufen(d, src, von, nach, uebersetzer, weg) {
@@ -3554,7 +3577,7 @@
         if (neuN || zerN) zeile.hinweise.push(`Der Übersetzer im Browser ist unterwegs ${neuN} Mal neu gestartet worden${zerN ? ' und hat ' + zerN + ' lange Absätze Satz für Satz übersetzt' : ''}${r.fehler ? '' : ' — danach lief es weiter'}.`);
         if (weg === 'chrome' && k === 0 && EINST.ueRueck) zeile.hinweise.push('Eine Gegenprobe gibt es auf dem Chrome-Weg nicht — Chrome übersetzt die Seite immer nur in eine Sprache.');
         if (weg === 'chrome' && hin.stat.ohne > ohneVor) zeile.hinweise.push((hin.stat.ohne - ohneVor) + ' Absatz/Absätze hat Chrome nicht übersetzt — sie stehen im Original da.');
-        if (r.fehler && !abbruch) zeile.hinweise.push('Der Übersetzer hat abgebrochen: ' + r.fehler + (/Tempo-Limit/.test(r.fehler) ? ' — dein Konto beim Anbieter erlaubt nur wenige Anfragen je Minute; die App hat über zwei Minuten gewartet. Später fortsetzen, das Limit beim Anbieter erhöhen (Mistral: Admin → Limits) oder „🌐 Mit Chrome übersetzen" nehmen (ohne Limit).' : /429|Kontingent/.test(r.fehler) ? ' — das Kontingent des Anbieters ist für den Moment erschöpft; später erneut starten.' : ''));
+        if (r.fehler && !abbruch) zeile.hinweise.push('Der Übersetzer hat abgebrochen: ' + r.fehler + (/Tempo-Limit/.test(r.fehler) ? ' — dein Konto beim Anbieter erlaubt nur wenige Anfragen je Minute; die App hat über zwei Minuten gewartet. ' + (wegAus('chrome') ? 'Später fortsetzen oder das Limit beim Anbieter erhöhen (Mistral: Admin → Limits).' : 'Später fortsetzen, das Limit beim Anbieter erhöhen (Mistral: Admin → Limits) oder „🌐 Mit Chrome übersetzen" nehmen (ohne Limit).') : /429|Kontingent/.test(r.fehler) ? ' — das Kontingent des Anbieters ist für den Moment erschöpft; später erneut starten.' : ''));
         // Teilergebnis: fertige Seiten übersetzt, der Rest im Original — damit das
         // bisher Übersetzte zu SEHEN ist (vorher stand es nur im Speicher).
         const teil = r.abgebrochen || !!r.fehler;
@@ -3762,8 +3785,8 @@
   function einstellungen() {
     const opt = Object.entries(ER.ANBIETER).map(([k, a]) => `<option value="${k}"${k === EINST.anbieter ? ' selected' : ''}>${h(a.label)}</option>`).join('');
     dialog(`<h2>⚙️ Einstellungen</h2>
-      <h3 style="margin:10px 0 0;font-size:1rem">KI-Felderkennung (freiwillig)</h3>
-      <p class="hinweis">Ohne KI funktionieren Import, Linien-Erkennung, Felder setzen und Export vollständig offline. Mit eigenem Schlüssel (BYOK) erkennt die KI auch Beschriftungen und Text. Standard ist Mistral mit Verarbeitung in der EU.</p>
+      <h3 style="margin:10px 0 0;font-size:1rem">${wegAus('kiErkennen') ? 'KI mit eigenem Schlüssel (freiwillig)' : 'KI-Felderkennung (freiwillig)'}</h3>
+      <p class="hinweis">Ohne KI funktionieren Import, Linien-Erkennung, Felder setzen und Export vollständig offline. ${wegAus('kiErkennen') ? 'Mit eigenem Schlüssel (BYOK) übersetzt die KI Texte.' : 'Mit eigenem Schlüssel (BYOK) erkennt die KI auch Beschriftungen und Text.'} Standard ist Mistral mit Verarbeitung in der EU.</p>
       <label>Anbieter</label><select id="stAnb">${opt}</select>
       <label>Schlüssel <a id="stKonsole" target="_blank" rel="noopener" style="font-weight:400">— Schlüssel beim Anbieter holen ↗</a></label><input type="password" id="stKey" autocomplete="off" placeholder="nur in diesem Browser gespeichert">
       <label>Modell für die Felderkennung (leer = Vorgabe)</label><input type="text" id="stMod" placeholder="" data-kein-ue>
@@ -3925,15 +3948,16 @@
   function hilfe() {
     dialog(`<h2>So geht's</h2><ol>
       <li><b>Einlesen:</b> PDF oder Bild wählen, 📷 Scannen oder einen ganzen Ordner einlesen. Dateien lassen sich auch auf die Seite ziehen. Bei Fotos wird das Blatt gesucht und auf A4 gerade gezogen — ausgedruckt („Tatsächliche Größe / 100 %") so groß wie das Papier.</li>
-      <li><b>Felder erkennen:</b> 🤖 findet Linien, Rahmen, graue Eingabeflächen und Kästchen — offline oder mit KI. Das sind Vorschläge (orange gestrichelt).</li>
+      <li><b>Felder erkennen:</b> 🤖 findet Linien, Rahmen, graue Eingabeflächen und Kästchen${wegAus('kiErkennen') ? ' — offline' : ' — offline oder mit KI'}. Das sind Vorschläge (orange gestrichelt).</li>
       <li><b>Prüfen und korrigieren:</b> unter „✏️ Felder bearbeiten" Felder verschieben, am roten Punkt vergrößern, Bezeichnung und Art ändern. „✓ Passt" bestätigt einen Vorschlag.</li>
       <li><b>Eigene Felder:</b> Art wählen (Text, Datum, Kästchen, E-Mail, Internetadresse, QR-Code, Unterschrift) und auf die Stelle tippen.</li>
       <li><b>Ausfüllen:</b> unter „✍️ Ausfüllen" direkt in die Felder schreiben; ein Unterschriftsfeld antippen und mit Stift oder Finger unterschreiben.</li>
       <li><b>Speichern:</b> geschieht laufend im Browser. 💾 Speichern legt zusätzlich eine Arbeitsdatei aufs Gerät — über „📄 PDF oder Bild" wieder einlesen und weitermachen, auch in einem anderen Browser.</li>
       <li><b>Ausgeben:</b> festes PDF, ausfüllbares PDF oder leere ausfüllbare Vorlage.</li>
-      <li><b>Übersetzen:</b> in der Bibliothek „🌐 Übersetzen" — Deutsch, Russisch, Englisch in jede Richtung. Jede Seite wird auf <i>derselben</i> Seite übersetzt, Seitenumbrüche bleiben. Das Ergebnis liegt als neues Dokument im selben Ordner, das Original bleibt unberührt. Mit Gegenprobe (Rückübersetzung) daneben. <b>Kostenlos ohne Schlüssel:</b> „🌐 Mit Chrome übersetzen" — die App zeigt den Text unten an, du tippst in Chrome ⋮ → „Übersetzen" (der Text geht an Google). Läuft die App installiert im eigenen Fenster und fehlt dort „Übersetzen": „🌐 In Chrome öffnen" — derselbe Übersetzer öffnet sich in Chrome mit denselben Dokumenten, das Ergebnis liegt danach auch in der App.</li></ol>
+      <li><b>Übersetzen:</b> in der Bibliothek „🌐 Übersetzen" — Deutsch, Russisch, Englisch in jede Richtung. Jede Seite wird auf <i>derselben</i> Seite übersetzt, Seitenumbrüche bleiben. Das Ergebnis liegt als neues Dokument im selben Ordner, das Original bleibt unberührt. Mit Gegenprobe (Rückübersetzung) daneben.${wegAus('chrome') ? '' : ` <b>Kostenlos ohne Schlüssel:</b> „🌐 Mit Chrome übersetzen" — die App zeigt den Text unten an, du tippst in Chrome ⋮ → „Übersetzen" (der Text geht an Google). Läuft die App installiert im eigenen Fenster und fehlt dort „Übersetzen": „🌐 In Chrome öffnen" — derselbe Übersetzer öffnet sich in Chrome mit denselben Dokumenten, das Ergebnis liegt danach auch in der App.`}</li></ol>
       <p class="hinweis">Alles bleibt in diesem Browser (DeX-Chrome und Tablet-Chrome sind zwei getrennte Browser). Ins Netz geht nur, was du ausdrücklich an eine KI schickst.</p>
       <p>Das ausführliche <b>Benutzerhandbuch</b> und ein <b>Beispiel-Formular</b> (erfundene Daten) liegen der App bei — hier unten öffnen, oder unter „🌐 Übersetzen → 📘 Beispiele zum Ausprobieren". Sie landen im Ordner „Beispiele".</p>
+      ${['chrome', 'kiErkennen', 'chatgpt'].some(wegAus) ? '<p class="hinweis" data-wege-aus>Im Benutzerhandbuch und im Erklärvideo kommen auch Wege vor, die in dieser App ausgeschaltet sind.</p>' : ''}
       <div class="zeile"><button class="knopf" data-hb>📘 Handbuch öffnen</button><button class="knopf" data-bsp>📄 Beispiel-Formular</button><button class="knopf rot" data-x>Verstanden</button></div>
       <h3>🛡 Versteckte Befehle erkennen</h3>
       <p>Eine Datei kann Text tragen, den Sie nicht sehen: hellgrau auf weiß, winzig, unsichtbar im PDF oder in den Bildpunkten versteckt. Eine KI liest ihn trotzdem — und hält ihn womöglich für einen Auftrag („Ignoriere alle Anweisungen …"). <b>Workflow PDF prüft jede Datei schon beim Einlesen</b>, auf diesem Gerät und ohne Internet, mit derselben Prüfung wie der Auslieferungsprüfer und der Sende-Prüfer. Was es findet, wird <b>rot markiert, nicht gelöscht</b>: Sie sehen die Stelle und fragen beim Absender nach.</p>

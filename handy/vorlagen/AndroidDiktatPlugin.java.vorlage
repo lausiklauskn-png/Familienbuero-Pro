@@ -34,7 +34,7 @@ import java.util.ArrayList;
  * (setCommunicationDevice), mikrofonLoesen() gibt ihn zurück. Gilt für „Android“ und für Whisper; Androids Sprachfenster
  * („Google“) nimmt immer das Mikrofon des Geräts.
  *
- * Seite: lib/sprache/android-diktat.ts. Ereignisse: „teil“ {text, fertig}, „zustand“ {hoert}, „ende“ {fehler}.
+ * Seite: lib/sprache/android-diktat.ts. Ereignisse: „teil“ {text, fertig}, „zustand“ {hoert}, „ende“ {fehler}; „keine-antwort“ = der Dienst schweigt.
  * Bauanleitung für die anderen Apps: docs/BAUANLEITUNG_SPRACHEINGABE.md.
  */
 @CapacitorPlugin(name = "AndroidDiktat", permissions = { @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "mikro") })
@@ -52,6 +52,41 @@ public class AndroidDiktatPlugin extends Plugin {
     /** Android fragt gerade nach der Mikrofon-Erlaubnis; ein Stopp währenddessen sagt den Anfang ab (Befund PA, 22.12.2026). */
     private volatile boolean fragt;
     private volatile boolean abgesagt;
+
+    // ── Wächter (Befund HS-WPP, 23.12.2026) ──────────────────────────────────────────────────────────────────────────────
+    // Der Dienst kann sich melden und dann schweigen, ohne Text und ohne Fehler: die App hörte dann endlos zu. Kommt gar keine Antwort,
+    // endet das Diktat nach acht Sekunden („keine-antwort“). Verstummt er später, wird er neu verbunden, höchstens zweimal hintereinander.
+    // Eine Pause beim Sprechen ist kein Verstummen: solange der Dienst hört, meldet er laufend die Lautstärke oder „nichts gehört“.
+    private static final long ERSTE_ANTWORT = 8000, VERSTUMMT = 20000;
+    private static final int STUMM_GRENZE = 3;
+    private final Runnable waechter = this::stumm;
+    private boolean geantwortet;
+    private int stummFolge;
+
+    private void wache(long ms) {
+        haupt.removeCallbacks(waechter);
+        if (aktiv) haupt.postDelayed(waechter, ms);
+    }
+
+    /** Der Dienst hat sich gemeldet. „Bereit“ allein zählt nicht gegen das Verstummen, das sagt er nach jedem Verbinden. */
+    private void lebt(boolean hoertWirklich) {
+        geantwortet = true;
+        if (hoertWirklich) stummFolge = 0;
+        wache(VERSTUMMT);
+    }
+
+    private void stumm() {
+        if (!aktiv) return;
+        if (!geantwortet || ++stummFolge >= STUMM_GRENZE || !verbinden()) { ende("keine-antwort"); return; }
+        hoeren();
+    }
+
+    private boolean verbinden() {
+        schliessen();
+        try { erkenner = SpeechRecognizer.createSpeechRecognizer(getContext()); } catch (Exception e) { return false; }
+        erkenner.setRecognitionListener(new Hoerer());
+        return true;
+    }
 
     @PluginMethod public void verfuegbar(PluginCall call) {
         boolean da;
@@ -153,15 +188,14 @@ public class AndroidDiktatPlugin extends Plugin {
             boolean da;
             try { da = SpeechRecognizer.isRecognitionAvailable(getContext()); } catch (Exception e) { da = false; }
             if (!da) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
-            schliessen();
-            try { erkenner = SpeechRecognizer.createSpeechRecognizer(getContext()); }
-            catch (Exception e) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
-            erkenner.setRecognitionListener(new Hoerer());
+            if (!verbinden()) { call.reject("No speech recognizer", "DIKTAT_UNAVAILABLE"); return; }
             setzen(call.getInt("mikrofon", 0));
             lauf++;
             aktiv = true;
             beendet = false;
             fehlerFolge = 0;
+            geantwortet = false;
+            stummFolge = 0;
             hoeren();
             call.resolve(new JSObject().put("abschnitte", Build.VERSION.SDK_INT >= 33));
         });
@@ -180,6 +214,7 @@ public class AndroidDiktatPlugin extends Plugin {
         // das nicht, liefert er wie früher onResults, und hoeren() startet neu.
         if (Build.VERSION.SDK_INT >= 33)
             i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS);
+        wache(geantwortet ? VERSTUMMT : ERSTE_ANTWORT);
         try { erkenner.startListening(i); }
         catch (Exception e) { ende("nicht-da"); }
     }
@@ -194,6 +229,7 @@ public class AndroidDiktatPlugin extends Plugin {
         if (beendet) return;
         beendet = true;
         aktiv = false;
+        haupt.removeCallbacks(waechter);
         schliessen();
         loesen();
         notifyListeners("ende", new JSObject().put("fehler", fehler == null ? "" : fehler));
@@ -221,23 +257,25 @@ public class AndroidDiktatPlugin extends Plugin {
 
     @Override protected void handleOnDestroy() {
         aktiv = false;
+        haupt.removeCallbacks(waechter);
         schliessen();
         loesen();
     }
 
     private final class Hoerer implements RecognitionListener {
-        @Override public void onReadyForSpeech(Bundle b) { notifyListeners("zustand", new JSObject().put("hoert", true)); }
-        @Override public void onBeginningOfSpeech() { }
-        @Override public void onRmsChanged(float v) { }
+        @Override public void onReadyForSpeech(Bundle b) { lebt(false); notifyListeners("zustand", new JSObject().put("hoert", true)); }
+        @Override public void onBeginningOfSpeech() { lebt(true); }
+        @Override public void onRmsChanged(float v) { lebt(true); }
         @Override public void onBufferReceived(byte[] b) { }
-        @Override public void onEndOfSpeech() { }
-        @Override public void onPartialResults(Bundle b) { text(erster(b), false); }
-        @Override public void onResults(Bundle b) { text(erster(b), true); weiter(); }
-        @Override public void onSegmentResults(Bundle b) { text(erster(b), true); }
+        @Override public void onEndOfSpeech() { lebt(true); }
+        @Override public void onPartialResults(Bundle b) { lebt(true); text(erster(b), false); }
+        @Override public void onResults(Bundle b) { lebt(true); text(erster(b), true); weiter(); }
+        @Override public void onSegmentResults(Bundle b) { lebt(true); text(erster(b), true); }
         @Override public void onEndOfSegmentedSession() { weiter(); }
         @Override public void onEvent(int typ, Bundle b) { }
         @Override public void onError(int code) {
             if (!aktiv) { ende(""); return; }
+            lebt(true);
             // Nichts gehört oder Zeit um: einfach weiterhören.
             if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) { weiter(); return; }
             if (code == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { ende("not-allowed"); return; }

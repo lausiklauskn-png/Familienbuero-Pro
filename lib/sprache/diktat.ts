@@ -22,7 +22,7 @@ export type Phase = '' | 'hoert' | 'laedt' | 'erkennt';
 export interface DiktatHandlungen {
   beiText(text: string): void;
   beiPhase(p: Phase): void;
-  /** fehler: Kennung (not-allowed, audio-capture, nicht-da, geraet …); leer = normal beendet. */
+  /** fehler: Kennung (not-allowed, audio-capture, nicht-da, keine-antwort, no-speech, geraet …); leer = normal beendet. */
   beiEnde(fehler?: string): void;
 }
 
@@ -33,6 +33,8 @@ export function diktatMoeglich(win: Window = window): boolean {
 }
 
 let hintergrund = false;
+/** So lange darf ein Diktat ohne ein Wort enden, ohne dass die App „Nichts gehört“ sagt. */
+const STILL_GRENZE = 3000;
 
 /**
  * Diktat starten und sofort einen Halt in der Hand haben. Bis das Mikrofon offen ist, vergeht Zeit (Stand lesen, Android fragt nach der
@@ -42,15 +44,21 @@ export function diktatStarten(sprache: string, h: DiktatHandlungen, win: Window 
   let abgesagt = false;
   let beendet = false;
   let sitzung: { stopp(): void } | null = null;
+  let gehoert = false;
+  const ab = Date.now();
   const ende = (fehler?: string): void => {
     if (beendet) return;
     beendet = true;
-    h.beiEnde(fehler);
+    // Zugehört und nichts bekommen: das wird gesagt. Ein gleich wieder beendetes Diktat bleibt still.
+    h.beiEnde(fehler || (sitzung && !gehoert && Date.now() - ab > STILL_GRENZE ? 'no-speech' : undefined));
   };
   diktieren(
     sprache,
     {
-      beiText: (t) => h.beiText(t),
+      beiText: (t) => {
+        gehoert = true;
+        h.beiText(t);
+      },
       beiPhase: (p) => {
         if (!beendet) h.beiPhase(p);
       },
@@ -85,8 +93,33 @@ export async function diktieren(
   const s = await standLesen();
   if (abgesagt()) return nichts;
   const weg = wegJetzt(sprache, s, win);
-  if (weg === 'android')
-    return androidHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win, androidMikrofon());
+  if (weg === 'android') {
+    // Antwortet Androids Erkennung nicht (Befund HS-WPP, 23.12.2026: Dienst da, aber stumm), übernimmt das Sprachfenster des Systems.
+    let gehoert = false;
+    let halt = false;
+    let jetzt = androidHoeren(
+      sprache,
+      {
+        beiText: (t) => {
+          gehoert = true;
+          h.beiText(t);
+        },
+        beiEnde: (f) => {
+          if ((f === 'keine-antwort' || f === 'nicht-da') && !gehoert && !halt && googleMoeglich(win))
+            jetzt = googleHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win);
+          else h.beiEnde(f);
+        },
+      },
+      win,
+      androidMikrofon(),
+    );
+    return {
+      stopp() {
+        halt = true;
+        jetzt.stopp();
+      },
+    };
+  }
   if (weg === 'google') return googleHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win);
   mikrofonVorschalten(win);
   // Android-App mit gewähltem Bluetooth-/USB-Mikrofon: für die Dauer des Diktats dorthin leiten.

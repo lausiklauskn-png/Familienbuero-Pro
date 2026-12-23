@@ -19,6 +19,7 @@
 //   6. Handy-Ränder (22.12.2026): FensterRaender byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/fenster/, Pin HERKUNFT.json) samt Einzeltest;
 //      eine Zeile nach super.onCreate. Capacitors eigener Abstand ist dafür aus (SystemBars.insetsHandling in capacitor.config.json).
 //      Dazu TastaturHilfe (23.12.2026): verbindet die Bildschirmtastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist.
+//      TastenStreifen: Android 15 mit dunklem System zeigt die Handy-Tasten sonst kaum sichtbar.
 //   7. AndroidDiktatPluginTest: das Diktat-Plugin auf nachgestelltem Android (Robolectric, nur für Tests, nicht in der APK).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
@@ -193,7 +194,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this);
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
         if (bridge != null) tastaturHilfe = new de.familyprojekt.fenster.TastaturHilfe(this, bridge.getWebView());
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration neu) {
+        super.onConfigurationChanged(neu);
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
     }
 }
 `;

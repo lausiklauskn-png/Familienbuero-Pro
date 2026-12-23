@@ -63,6 +63,8 @@ const FEHLER: Record<string, [string, string]> = {
     'No microphone access. Please allow it in the device settings.',
   ],
   'audio-capture': ['Kein Mikrofon gefunden.', 'No microphone found.'],
+  'keine-antwort': ['Die Spracheingabe antwortet nicht.', 'Speech input is not responding.'],
+  'no-speech': ['Nichts gehört.', 'Nothing heard.'],
   'nicht-da': ['Spracheingabe gibt es hier nicht.', 'Speech input is not available here.'],
   network: [
     'Google ist nicht erreichbar. Netz prüfen oder „Auf dem Gerät“ wählen.',

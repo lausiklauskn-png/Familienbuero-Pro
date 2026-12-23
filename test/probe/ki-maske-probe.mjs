@@ -136,10 +136,11 @@ soll(zu.zahl === 0 && !zu.neu, `Maske lädt nicht: gesperrt, keine Anfrage (${zu
   soll(!z.laeuft && /nicht vollständig geladen/.test(z.text), `Brücke fehlt: der PDF-Teil startet nicht („${z.text}“)`);
   await pg.close();
 }
-// „Mit KI erkennen“ schickt Seiten als Bild, das geht nur unverdeckt (Entscheidung HS5, 23.12.2026: bleibt im Familienbüro). Knopf und
-// Rückfrage sagen es, gefragt wird bei jedem Auftrag, auch nach einem Ja. Ohne Ja geht nichts hinaus.
-{
-  const pg = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
+// „Mit KI erkennen“ schickte ganze Seiten als Bild, das lässt sich nicht verdecken: im Familienbüro aus (WFP.wegeAus). Weder Knopf noch
+// Programmweg, und der Datenschutz nennt ihn nicht. Gegenprobe ohne die Zeile in der Brücke: Knopf und Anfrage sind da.
+for (const aus of [true, false]) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
+  const pg = await c.newPage();
   let zahl = 0;
   await pg.route(/api\.(mistral|anthropic|openai)\./, async (r) => {
     zahl++;
@@ -151,44 +152,57 @@ soll(zu.zahl === 0 && !zu.neu, `Maske lädt nicht: gesperrt, keine Anfrage (${zu
       body: JSON.stringify({ choices: [{ message: { content: inhalt }, finish_reason: 'stop' }] }),
     });
   });
+  if (!aus)
+    await pg.route('**/fb-wfpdf-bruecke.js*', async (r) => {
+      const a = await r.fetch();
+      await r.fulfill({ response: a, body: (await a.text()).replace(/W\.WFP\.wegeAus = \[[^\]]*\];/, '') });
+    });
   await pg.addInitScript(() => localStorage.setItem('fb_wpp_ocr_v1', 'aus'));
   await pg.goto(URL_);
   await pg.waitForFunction(() => window.__wfpdf && window.PDFLib && window.pdfjsLib, null, { timeout: 30000 });
-  const id = await pg.evaluate(async () => {
+  const r = await pg.evaluate(async () => {
     const d = await window.PDFLib.PDFDocument.create();
     d.addPage([595, 842]).drawText('Name: ____________', { x: 60, y: 700, size: 14 });
     const E = window.__wfpdf.EINST;
     E.anbieter = 'mistral';
     E.schluessel.mistral = 'probe-schluessel-erfunden';
     const datei = new File([await d.save()], 'Formular.pdf', { type: 'application/pdf' });
-    return (await window.__wfpdf.importDateien([datei], null, { still: true }))[0].id;
+    const id = (await window.__wfpdf.importDateien([datei], null, { still: true }))[0].id;
+    void window.__wfpdf.dlg.erkennenDialog([id]);
+    await new Promise((g) => setTimeout(g, 800));
+    return { knopf: !!document.querySelector('#modals [data-ki]'), dialog: !!document.querySelector('#modals .dlg') };
   });
-  const auftrag = async (ja) => {
-    await pg.evaluate((id) => void window.__wfpdf.dlg.erkennenDialog([id]), id);
-    const knopf = await pg.textContent('#modals [data-ki]');
+  if (r.knopf) {
     await pg.click('#modals [data-ki]');
-    const da = await pg.waitForSelector('#modals [data-j]', { timeout: 5000 }).catch(() => null);
-    const frage = da
-      ? await pg.evaluate(() => document.querySelector('#modals [data-j]').closest('.dlg').textContent)
-      : '';
-    if (da) await pg.click(ja ? '#modals [data-j]' : '#modals [data-n]');
+    await pg.waitForSelector('#modals [data-j]', { timeout: 5000 });
+    await pg.click('#modals [data-j]');
     await pg.waitForTimeout(3500);
-    return { knopf, frage };
-  };
-  const nein = await auftrag(false);
-  soll(
-    /unverdeckt/.test(nein.knopf) && /unverdeckt/.test(nein.frage),
-    'Erkennen: Knopf und Rückfrage sagen „unverdeckt“',
-  );
-  soll(zahl === 0, `Erkennen: ohne Ja geht nichts hinaus (${zahl})`);
-  const eins = await auftrag(true);
-  const nachEins = zahl;
-  const zwei = await auftrag(false);
-  soll(
-    nachEins > 0 && !!eins.frage && !!zwei.frage && zahl === nachEins,
-    `Erkennen: auch nach einem Ja fragt der nächste Auftrag (${nachEins})`,
-  );
-  await pg.close();
+  }
+  if (aus)
+    soll(r.dialog && !r.knopf && zahl === 0, `Erkennen: kein Weg über die KI (Knopf ${r.knopf}, ${zahl} Anfragen)`);
+  else soll(r.knopf && zahl > 0, `Gegenprobe ohne wegeAus: Knopf und Anfrage sind da (${zahl})`);
+  if (aus) {
+    await pg.goto(new URL('impressum.html', URL_).href);
+    const t = await pg.evaluate(() => document.body.innerText);
+    soll(
+      /durch Platzhalter/.test(t) && !/KI-Felderkennung|Klartext/.test(t),
+      'Datenschutz: nennt die Maske, nicht das Erkennen mit KI',
+    );
+    if (process.env.FOTOS) {
+      await pg.evaluate(() =>
+        [...document.querySelectorAll('h3')].find((x) => /4a/.test(x.textContent)).scrollIntoView(),
+      );
+      for (const [w, h] of [
+        [1280, 800],
+        [360, 740],
+      ]) {
+        await pg.setViewportSize({ width: w, height: h });
+        await pg.waitForTimeout(200);
+        await pg.screenshot({ path: `${process.env.FOTOS}/datenschutz-${w}x${h}.png` });
+      }
+    }
+  }
+  await c.close();
 }
 await browser.close();
 console.log(`\n${gruen} grün, ${rot} rot`);

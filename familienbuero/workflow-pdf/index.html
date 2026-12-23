@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script src="../fb-wfpdf-bruecke.js?v=8" onerror="document.documentElement.textContent='Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.';window.stop()"></script>
+<script src="../fb-wfpdf-bruecke.js?v=9" onerror="document.documentElement.textContent='Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.';window.stop()"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Workfloh PDF — Formulare einlesen, Felder setzen, als PDF ausgeben</title>
 <meta name="description" content="Workflow PDF: PDFs oder fotografierte Papierformulare einlesen, Formularfelder per KI erkennen lassen oder selbst setzen und als festes oder ausfüllbares PDF ausgeben. Offline, ohne Konto.">
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.2.14" data-cache="workfloh-pdf-v131">
+<meta name="wfp-version" content="1.2.15" data-cache="workfloh-pdf-v132">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -164,27 +164,27 @@
 <script defer src="assets/suche.js?v=3"></script>
 <script defer src="assets/bedeutung.js?v=2"></script>
 <script defer src="assets/zip.js?v=1"></script>
-<script defer src="assets/erkennung.js?v=6"></script>
+<script defer src="assets/erkennung.js?v=7"></script>
 <script defer src="assets/blatt.js?v=1"></script>
 <script defer src="assets/scan-bild.js?v=7"></script>
 <script defer src="assets/lesekern/seite-putzen.js?v=3"></script>
 <script defer src="assets/lesekern/paddle-leser.js?v=3"></script>
 <script defer src="../fb-wpp-anschluss.js?v=1"></script>
 <script defer src="assets/lesekern-anschluss.js?v=1"></script>
-<script defer src="assets/scanner.js?v=14"></script>
+<script defer src="assets/scanner.js?v=15"></script>
 <script defer src="assets/export.js?v=9"></script>
 <script defer src="assets/seitenbild.js?v=1"></script>
 <script defer src="assets/html-export.js?v=4"></script>
-<script defer src="assets/uebersetzung.js?v=15"></script>
+<script defer src="assets/uebersetzung.js?v=16"></script>
 <!-- Strichgrafiken (Pro-Umbau 5) VOR sprache.js: ihr Beobachter läuft vor dem der Übersetzung -->
 <script defer src="assets/strich.js?v=1"></script>
-<script defer src="assets/sprache-texte.js?v=63"></script>
+<script defer src="assets/sprache-texte.js?v=64"></script>
 <script defer src="assets/sprache.js?v=4"></script>
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=2"></script>
 <script defer src="assets/briefkopf-ansicht.js?v=2"></script>
 <script defer src="assets/bildbeschreibung.js?v=4"></script>
-<script defer src="assets/schieber.js?v=1"></script>
+<script defer src="assets/schieber.js?v=2"></script>
 <script defer src="assets/eingang.js?v=9"></script>
 <script defer src="assets/reinigung.js?v=1"></script>
 <script defer src="assets/schluesseltresor.js?v=1"></script>
@@ -209,12 +209,12 @@
 <script defer src="native/native-seiten-gerade.js?v=31ec0610b8"></script>
 <script defer src="native/native-einstellungen.js?v=ca9b855070"></script>
 <script defer src="../fb-wpp-einstellungen.js?v=1"></script>
-<script defer src="assets/app.js?v=92"></script>
+<script defer src="assets/app.js?v=93"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- PDFs ohne Reste (1.2.9): Baustein aus Workflow-PDF-Pro, byte-gleich, und sein Anschluss — direkt nach pdf-lib, vor jedem Speichern -->
-<script defer src="assets/pro-pdf-rein.js?v=1"></script>
-<script defer src="assets/pdf-rein-anschluss.js?v=2"></script>
+<script defer src="assets/pro-pdf-rein.js?v=2"></script>
+<script defer src="assets/pdf-rein-anschluss.js?v=3"></script>
 <!-- SBKIM-Knoten (2026-10-13): Lampen, Siegel, Mycel-Blase. Die Module lädt sbkim-init.js erst nach dem Laden in einer Leerlauf-Pause; beim Laden geht nichts ins Netz. -->
 <!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->
 </body>

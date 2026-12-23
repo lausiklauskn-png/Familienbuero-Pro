@@ -1,11 +1,13 @@
 {
-  "hinweis": "FensterRaender und TastaturHilfe byte-gleich aus Workflow-PDF-Pro (gemeinsam für alle Pro-Apps); nie von Hand ändern, nur neu kopieren und die Prüfsummen ersetzen. Eingesetzt von handy/plugins-einbauen.mjs, dazu SystemBars.insetsHandling = disable in handy/capacitor.config.json.",
+  "hinweis": "FensterRaender, TastaturHilfe und TastenStreifen byte-gleich aus Workflow-PDF-Pro (gemeinsam für alle Pro-Apps); nie von Hand ändern, nur neu kopieren und die Prüfsummen ersetzen. Eingesetzt von handy/plugins-einbauen.mjs, dazu SystemBars.insetsHandling = disable in handy/capacitor.config.json.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro android/app/src/{main,test}/java/de/familyprojekt/fenster/",
   "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
   "dateien": {
     "FensterRaender.java": "64dca4481cfa50cc65c6c484a08bfc61fd1197e6ef81e9fcee22977ae511b2e7",
     "FensterRaenderTest.java": "853bf8214e784cb55d95dfdf0bdeed8ca901df81a3fe70d499fee26e8ed9c2dc",
     "TastaturHilfe.java": "e483bb93507e512cbf71c4ff836f41fc1860831f6dc72d743a95b4cc07970b59",
-    "TastaturHilfeTest.java": "1fcd290150328f19d97b59fba30157ee9e40844e86babeb6452287800de4afe5"
+    "TastaturHilfeTest.java": "1fcd290150328f19d97b59fba30157ee9e40844e86babeb6452287800de4afe5",
+    "TastenStreifen.java": "99bb4af8b73cb0879c811026da8d226f4cf4124e756b1bd20add3ac2bb58673d",
+    "TastenStreifenTest.java": "5a9ed4a438bffb84cf29b72f1e9464f1d6041c07a89da43297965440afb2489c"
   }
 }

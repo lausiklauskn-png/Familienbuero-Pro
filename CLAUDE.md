@@ -170,7 +170,8 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
   (vorher 0 von 8 nach einem Wechsel). Noch nicht gespeicherte Striche liegen in `WPPStricheNotstand1`; die Brücke macht daraus `FamilienbueroWPPStriche1`. **Jede neue Datenbank eines
   Bausteins gehört in `DBS`** (Probe `wpp-bausteine.test.ts`).
 - **Zwei Fassungen auf einer Seite** (Fund K1, 23.12.2026): `native/pro-pdf-rein.js` muss VOR `assets/pro-pdf-rein.js` und `assets/pdf-rein-anschluss.js` stehen (so seit 0.1.18). Umgekehrt
-  hält der Kern die ältere fest, hört von einem Rest nichts und warnt vor sauberen Dateien. Probe in `pdf-rein-probe.mjs` (94), mit Gegenprobe; endgültig im Kern ab 1.2.15.
+  hält der Kern die ältere fest, hört von einem Rest nichts und warnt vor sauberen Dateien. Behoben im Kern 1.2.15, seitdem geht
+  beides; die Reihenfolge bleibt. Probe in `pdf-rein-probe.mjs` (95), mit Gegenprobe.
 - Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
 - Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
 
@@ -243,7 +244,7 @@ Keine Zwischenfassung (Entscheidung HS5).
 - Gerechnet wird in `lib/copilot/ki-maske.ts` mit dem Tor des Co-Piloten: erst das ganze Dokument lernen, dann jeden Absatz einzeln verdecken. Einträge mit persönlicher Beschriftung gehen ganz
   verdeckt hinaus. „darf die KI sehen“ gilt hier nicht. In einer Sprache ohne Regeln wird gefragt.
 - Einstieg über Vite (`ki-maske-klon.ts`); die feste Adresse `dist/fb-ki-maske.js` schreibt `bin/ki-maske-adresse.mjs`.
-- **„Mit KI erkennen“ schickt Seiten als Bild, unverdeckt.** Ein Bild lässt sich nicht verdecken; ab Kern 1.2.14 sagt die App das und fragt bei jedem Auftrag. Bleibt so im Familienbüro (HS5, 23.12.2026).
+- „Mit KI erkennen“ (Seiten als Bild) ist aus, siehe Abschnitt Kern 1.2.15.
 - Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 18 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
 
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
@@ -260,7 +261,11 @@ Drei weitere Fälle (Befund PB, 22.12.2026):
   im PDF-Teil enden darum sofort und halten an, was dann noch anfängt. Im Testfeld läuft das Einstellen als `vorher` in `aufnehmenSicher`; „Fertig“ gilt auch währenddessen.
 - **Browser mit fest gewähltem Mikrofon:** war schon dicht, auch wenn das Mikrofon des Geräts einspringt; jetzt mit Probe.
 - Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
-  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (4, Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
+  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
+
+**Stummer Dienst (Befund HS-WPP, 23.12.2026, Android 12):** nahm Androids Erkennung den Auftrag an und schwieg, hörte die App endlos zu. Das Plugin hat jetzt einen Wächter: 8 s ohne jede Antwort →
+`keine-antwort`; verstummt er später 20 s lang, wird neu verbunden, beim dritten Mal in Folge Ende. Dann übernimmt das Sprachfenster des Systems, wenn noch kein Wort kam (Editor, Co-Pilot, PDF-Teil).
+Über 3 s ohne ein Wort: „Nichts gehört.“ Unser Plugin nutzt kein `createOnDeviceSpeechRecognizer`. Proben `AndroidDiktatPluginTest` 9 (gegen die alte Fassung 3 rot), `android-diktat.test.ts` 11. Nicht am Gerät.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 
@@ -621,20 +626,22 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
-## Workflow PDF Pro 1.0.33 und Kern 1.2.14 (23.12.2026, für 0.1.19)
+## Workflow PDF Pro 1.0.33 und Kern 1.2.15 (23.12.2026, für 0.1.19)
 
-- Kern von main @ `d5f6c62`: Speicherloch im Lesekern behoben, „Mit KI erkennen“ sagt „unverdeckt“ und fragt bei jedem Auftrag; „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
+- Kern von main @ `82e3d31`: Speicherloch im Lesekern behoben, `kiMaskePflicht` (ohne Maske sperrt auch der Kern), PDF ohne Reste Fassung 9 im Kern. „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
+- **„Mit KI erkennen“ ist im Familienbüro aus** (`WFP.wegeAus = ['kiErkennen']` in der Brücke; HS5 überließ die Wahl): es schickte ganze Seiten als Bild, das lässt sich nicht verdecken, und Felder findet
+  die App auch auf dem Gerät. „Mit Chrome übersetzen“ und „Mit ChatGPT übersetzen“ bleiben, beide sagen „unverdeckt“ und gehen erst auf einen eigenen Tipp.
+- **Datenschutzseite** `workflow-pdf/impressum.html` weicht kontrolliert ab (`patchImpressum` in `bin/wfpdf-nachziehen.mjs`): Maske statt „Klartext“, ohne den ausgeschalteten Weg, eigenes Datum.
 - Bausteine aus Pro main @ `66e0cf5`: `pro-pdf-rein.js` Fassung 9 (`e0ad3d25…`) und `native-pdf-rein.js` (`c900796f…`), Textkern, „Text ändern“, Geradeziehen; dazu die Maskenregeln
   `pro-copilot-vorbereiten.mjs` (`51d0e6ca…`) und `pro-copilot-fremd.mjs` (`0d5813f0…`). Prüfsummen von HS5/HS-WPP freigegeben. `pro-copilot-maske.mjs` nutzt das Familienbüro nicht.
 - **`TastaturHilfe.java`** (byte-gleich, `handy/vorlagen/fenster/`): verbindet die Android-Tastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist. Zwei Stellen in der erzeugten
-  `MainActivity`. Wirkt auf Startseite, Einstellungen, Co-Pilot und PDF-Teil; **im Editor nicht**, dort sieht sie nur dessen Rahmen und greift nicht ein. Probe `huellen.test.ts`, `TastaturHilfeTest` im Android-Bau.
+  `MainActivity`. Dazu `TastenStreifen.java` (Android 15, dunkles System) und `adjustResize` im Manifest (`handy/manifest-anpassen.mjs`). `TastaturHilfe` wirkt auf Startseite, Einstellungen, Co-Pilot und PDF-Teil; **im Editor nicht**, dort sieht sie nur dessen Rahmen und greift nicht ein. Probe `huellen.test.ts`, `TastaturHilfeTest` im Android-Bau.
 - **Fehlertexte der Maske nie anzeigen oder protokollieren.**
-- Proben: `pdf-proben.mjs` pdf-rein 94 · wfpdf-datenverlust 12 · wpp-dokument 72 · wfpdf 32 · ki-maske 18; `ocr-schriften` 15, `ocr-korrektur` 46, `ocr-aeltere` 20. Nicht am Gerät.
+- Proben: `pdf-proben.mjs` pdf-rein 95 · wfpdf-datenverlust 12 · wpp-dokument 72 · wfpdf 32 · ki-maske 18; `ocr-schriften` 15, `ocr-korrektur` 46, `ocr-aeltere` 20. Nicht am Gerät.
 
 ## Offen
 
-- **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen) und
-  `TastenStreifen.java` (Android 15, dunkles System: Tasten kaum zu sehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
+- **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.

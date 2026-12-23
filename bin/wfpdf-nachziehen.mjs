@@ -2,12 +2,13 @@
 // Familienbüro Pro: die App Workflow PDF byte-gleich als eigener Teil nach familienbuero/workflow-pdf/
 // (Klaus 17.11.2026: „Als eigener Teil daneben“). Workflow PDF bleibt ein getrenntes Programm mit eigener
 // Lizenz (LICENSE im Ordner); es ist nicht mit dem Büro-Kern verwoben. Vorbild: tools/wfpdf-app-nachziehen.mjs
-// und tools/wfpdf-app-patch.mjs der Familienakte. Nur index.html bekommt die kontrollierte Abweichung:
+// und tools/wfpdf-app-patch.mjs der Familienakte. Nur index.html und (Punkt 6) impressum.html weichen kontrolliert ab:
 //   1. Brücke (familienbuero/wfpdf/fb-wfpdf-bruecke.js) als ERSTES Skript: eigene Bibliothek, kein Worker.
 //   2. Farben (fb-wfpdf-thema.css) als letztes Stylesheet.
 //   3. Keine eigene Service-Worker-Anmeldung.  4. Kein Mycel-Knoten (sbkim-init.js).
 //   5. Dokumentansicht aus Workflow PDF Pro (familienbuero/wpp/, gepinnt über bin/wpp-nachziehen.mjs): Stile vor den
 //      Farben, Skripte vor app.js; dazu der Anschluss fb-wpp-anschluss.js vor dem Lesekern-Anschluss des Klons.
+//   6. impressum.html: Datenschutz passend zur Maske, ohne den ausgeschalteten Weg „Mit KI erkennen“.
 // Pins (SHA-256 je Datei, Commit): familienbuero/workflow-pdf.herkunft.json.
 // Nur in Workflow-PDF ändern, dann hier nachziehen -- NIE von Hand.
 //   node bin/wfpdf-nachziehen.mjs             # Klon unter ../lausiklauskn-png/workflow-pdf (sonst WFPDF_KLON=…)
@@ -24,7 +25,7 @@ export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
 // Ohne die Brücke fehlten die eigene Datenbank und die Maske vor der KI: dann startet der PDF-Teil nicht.
 export const BRUECKE_ZEILE =
-  '<script src="../fb-wfpdf-bruecke.js?v=8" onerror="document.documentElement.textContent=\'Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.\';window.stop()"></script>';
+  '<script src="../fb-wfpdf-bruecke.js?v=9" onerror="document.documentElement.textContent=\'Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.\';window.stop()"></script>';
 export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=5">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';
@@ -76,6 +77,29 @@ export function patchIndex(html) {
     .replace('</head>', wppStile() + '\n' + THEMA_ZEILE + '\n</head>');
 }
 
+// Datenschutzseite: im Familienbüro geht der Text verdeckt hinaus, und „Mit KI erkennen“ gibt es nicht (wegeAus in der Brücke).
+const KLARTEXT = 'In der Web-Version geht er im Klartext hinaus, gefragt wird bei jedem Auftrag.';
+export const VERDECKT =
+  'Vorher ersetzt die App auf dem Gerät Namen, Anschriften, Nummern und andere persönliche Angaben, die sie erkennt, durch Platzhalter. Was sie nicht erkennt, geht lesbar hinaus. Lässt sich diese Maske nicht laden, wird nichts gesendet. Gefragt wird bei jedem Auftrag.';
+export const WEGE_ZEILE = "<script>window.WFP={wegeAus:['kiErkennen']}</script>";
+const STAND = /Stand: \d{2}\.\d{2}\.\d{4}\./;
+
+/** Wirft wie patchIndex, wenn eine Stelle fehlt. */
+export function patchImpressum(html) {
+  const s = String(html);
+  for (const [name, da] of [
+    ['<meta charset>', s.includes(CHARSET)],
+    ['Satz zum Klartext', s.split(KLARTEXT).length === 2],
+    ['Stand', STAND.test(s)],
+    ['Abschnitt „kiErkennen“', s.includes('data-weg="kiErkennen"') && s.includes('window.WFP.wegeAus')],
+  ])
+    if (!da) throw new Error(`impressum.html: ${name} nicht gefunden`);
+  return s
+    .replace(CHARSET, CHARSET + '\n' + WEGE_ZEILE)
+    .replace(KLARTEXT, VERDECKT)
+    .replace(STAND, 'Stand: 23.12.2026.');
+}
+
 export function istGepatcht(html) {
   const s = String(html);
   return (
@@ -119,6 +143,9 @@ function nachziehen(klon) {
     let out = roh;
     if (rel === 'index.html') {
       out = Buffer.from(patchIndex(roh.toString('utf8')), 'utf8');
+      eintrag.abweichungen[rel] = { quelle: sha(roh) };
+    } else if (rel === 'impressum.html') {
+      out = Buffer.from(patchImpressum(roh.toString('utf8')), 'utf8');
       eintrag.abweichungen[rel] = { quelle: sha(roh) };
     }
     vorbereitet.set(rel, out);
@@ -170,7 +197,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const e = nachziehen(klon);
     const pins = {
       hinweis:
-        'Byte-gleicher Klon von Workflow PDF; nur index.html trägt die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.',
+        'Byte-gleicher Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.',
       ...e,
     };
     writeFileSync(join(WURZEL, PINS), JSON.stringify(pins, null, 2) + '\n');

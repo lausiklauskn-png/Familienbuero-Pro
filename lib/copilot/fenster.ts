@@ -745,7 +745,12 @@ export function fenster(o: FensterLage) {
             diktat = null;
             Z.mikro = false;
             $('cp-mikro')?.classList.remove('an');
-            if (fehler) melden('Die Spracheingabe ging nicht. Bitte noch einmal versuchen oder tippen.');
+            if (fehler)
+              melden(
+                fehler === 'no-speech'
+                  ? 'Nichts gehört.'
+                  : 'Die Spracheingabe ging nicht. Bitte noch einmal versuchen oder tippen.',
+              );
           },
         },
         win,

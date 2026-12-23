@@ -103,7 +103,11 @@
 
   function beobachte(wurzel, selektor) {
     if (!wurzel) return;
-    const suche = () => wurzel.querySelectorAll(selektor).forEach(el => { if (!el._wfsch) an(el); });
+    const meine = new Set();
+    const suche = () => {
+      meine.forEach(el => { if (!el.isConnected) { meine.delete(el); if (el._wfsch) { el._wfsch.stop(); el._wfsch = null; } } });   // ersetzte Leisten loslassen, sonst hält der resize-Zuhörer sie fest
+      wurzel.querySelectorAll(selektor).forEach(el => { if (!el._wfsch) an(el); meine.add(el); });
+    };
     suche();
     if (typeof MutationObserver === 'function') new MutationObserver(suche).observe(wurzel, { childList: true, subtree: true });
   }

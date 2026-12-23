@@ -811,7 +811,7 @@ async function einmalFragen(teilbar, art, doppelt = false) {
  * des Kerns weicht ihr dann. `kern`: die Fassung im Kern künstlich älter; `verkehrt`: erst Kern und Anschluss, dann die neuere (Gegenprobe).
  * Dort vermerkt den Rest noch der Anschluss des Bausteins (native-pdf-rein.js), der Kern selbst ist taub und warnt vor sauberen Dateien.
  */
-async function zweiFassungen(kern, verkehrt = false) {
+async function zweiFassungen(kern, verkehrt = false, haelt = false) {
   const c = await br.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-DE' });
   const pg = await c.newPage();
   if (kern)
@@ -829,6 +829,15 @@ async function zweiFassungen(kern, verkehrt = false) {
       const anschluss = t.match(/<script defer src="assets\/pdf-rein-anschluss\.js[^>]*><\/script>\n/)?.[0];
       if (!neu || !anschluss) throw new Error('Skripte im Klon nicht gefunden');
       await r.fulfill({ response: a, body: t.replace(neu, '').replace(anschluss, anschluss + neu) });
+    });
+  // Wie der Kern bis 1.2.14: der Anschluss bleibt bei der Fassung, die er zuerst gesehen hat.
+  if (haelt)
+    await pg.route('**/assets/pdf-rein-anschluss.js*', async (r) => {
+      const a = await r.fetch();
+      const t = await a.text();
+      const alt = t.replace(/const rein = \(\) => \{.*\};/, 'const rein = () => R;');
+      if (alt === t) throw new Error('Anschluss des Kerns sieht anders aus');
+      await r.fulfill({ response: a, body: alt });
     });
   await pg.addInitScript(() => {
     localStorage.setItem('fb_wpp_ocr_an', '0');
@@ -887,11 +896,11 @@ async function zweiFassungen(kern, verkehrt = false) {
   }
   const hinaus = await pg.evaluate(() => window.__hinaus);
   const wie = `Kern hört „${r.kern}“, Vermerk „${r.vermerk}“, Frage ${frage ? 'ja' : 'nein'}, geteilt ${hinaus}, falsche Warnungen ${r.falsch}`;
-  if (verkehrt) soll(!r.kern && r.falsch > 0, `Gegenprobe: der Kern hält die ältere Fassung fest → ${wie}`);
+  if (haelt) soll(!r.kern && r.falsch > 0, `Gegenprobe: der Kern hält die ältere Fassung fest → ${wie}`);
   else
     soll(
       r.kern === 'rest' && r.vermerk === 'rest' && frage && !hinaus && !r.falsch,
-      `Aufräumen gescheitert, vor dem Teilen wird gefragt (${kern ? 'Kern mit älterer Fassung' : 'wie ausgeliefert'}): ${wie}`,
+      `Aufräumen gescheitert, vor dem Teilen wird gefragt (${kern ? `Kern mit älterer Fassung${verkehrt ? ', die neuere kommt danach' : ''}` : 'wie ausgeliefert'}): ${wie}`,
     );
   await c.close();
 }
@@ -907,7 +916,8 @@ await Promise.all([
   auf('einmal gemeinsam', einmalFragen(false, 'gemeinsam')),
   auf('zwei Fassungen', zweiFassungen()),
   auf('zwei Fassungen, Kern älter', zweiFassungen(6)),
-  auf('zwei Fassungen, Gegenprobe', zweiFassungen(6, true)),
+  auf('zwei Fassungen, umgekehrt', zweiFassungen(6, true)),
+  auf('zwei Fassungen, Gegenprobe', zweiFassungen(6, true, true)),
   auf('einmal Gegenprobe', einmalFragen(true, 'gemeinsam', true)),
 ]);
 await Promise.all([...ARTEN.map((a) => auf(a, lauf(a, true))), auf('weitere', weitere(true))]);

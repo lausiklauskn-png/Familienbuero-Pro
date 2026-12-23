@@ -2,7 +2,7 @@
   "_": "Lesekern „Seiten putzen“ + PaddleOCR („Genau“), byte-gleich aus Workflow-PDF-Pro. Nie in assets/lesekern/ ändern. Probe: tests/herkunft.mjs.",
   "quelle": {
     "repo": "lausiklauskn-png/Workflow-PDF-Pro",
-    "commit": "7b3ac5bb8f18c280e595861504bdd45efe839ad4",
+    "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
     "pfad": "native/lesekern/"
   },
   "ziel": "assets/lesekern/",

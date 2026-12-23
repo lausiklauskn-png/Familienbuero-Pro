@@ -2,7 +2,10 @@ package {appId};
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.ComponentName;
@@ -28,7 +31,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPackageManager;
 import org.robolectric.shadows.ShadowSpeechRecognizer;
 
-/** Familienbüro Pro: das Diktat-Plugin auf nachgestelltem Android (Robolectric, ohne Gerät): Stopp, Nachlauf, Erlaubnis-Frage. */
+/** Familienbüro Pro: das Diktat-Plugin auf nachgestelltem Android (Robolectric, ohne Gerät): Stopp, Nachlauf, Erlaubnis-Frage, stummer Dienst. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33, manifest = Config.NONE)
 public class AndroidDiktatPluginTest {
@@ -125,5 +128,58 @@ public class AndroidDiktatPluginTest {
         erlaubt();
         gehoert("eins");
         assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    private ShadowSpeechRecognizer dienst() { return shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()); }
+
+    @Test public void antwortetDerDienstNieEndetEsMitMeldung() {
+        start();
+        warte(7900);
+        assertEquals(Arrays.asList(), plugin.gemeldet);
+        warte(200);
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+        warte(60000);
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+    }
+
+    @Test public void meldetErSichBereitUndSchweigtDannWirdZweimalNeuVerbunden() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        for (int i = 0; i < 3; i++) {
+            assertEquals(Arrays.asList(), plugin.gemeldet);
+            dienst().triggerOnReadyForSpeech(new Bundle());
+            warte(20100);
+        }
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+        assertTrue(shadowOf(erster).isDestroyed());
+    }
+
+    @Test public void nachDemNeuVerbindenKommtWiederText() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        dienst().triggerOnReadyForSpeech(new Bundle());
+        warte(20100);
+        assertNotSame(erster, ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    /** Gegenprobe: eine lange Sprechpause beendet nichts, solange der Dienst hört. */
+    @Test public void einePauseIstKeinVerstummen() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        dienst().triggerOnReadyForSpeech(new Bundle());
+        for (int i = 0; i < 20; i++) { dienst().triggerOnRmsChanged(0f); warte(15000); }
+        for (int i = 0; i < 10; i++) { dienst().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH); warte(6000); }
+        assertSame(erster, ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    @Test public void nachDemStoppMeldetDerWaechterNichtsMehr() {
+        start();
+        stopp();
+        warte(60000);
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
     }
 }

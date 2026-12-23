@@ -483,6 +483,7 @@
     return best || 'eine andere Schrift';
   }
   function chromeUebersetzer(von, nach, opt) {
+    if (Array.isArray(window.WFP && WFP.wegeAus) && WFP.wegeAus.includes('chrome')) throw new Error('Dieser Weg ist in dieser App ausgeschaltet.');
     opt = opt || {};
     if (_chromeAktiv) { try { _chromeAktiv.zu(); } catch (_) {} }
     const stat = { zeichen: 0, anfragen: 0, ohne: 0, modell: 'Chrome (Google)' };
@@ -593,6 +594,10 @@
   const warte = ms => new Promise(r => setTimeout(r, ms));
   /* Platzhalter eines Texts, gezählt: „⟦NAME-1⟧ ⟦NAME-1⟧“ ist etwas anderes als einmal. Gleich heißt: dieselben, gleich oft; die Reihenfolge darf wechseln. */
   const platzhalter = t => (String(t).match(/⟦[^⟦⟧]*⟧/g) || []).sort().join('');
+  /* Riegel für Hüllen mit Maske (1.2.15): Steht WFP.kiMaskePflicht === true und ist keine brauchbare Maske da (fehlt, nicht geladen, kein verdecken), geht kein Text an
+     eine KI, auch nicht nach einer Bestätigung. Ohne den Schalter (Web-Version, WorkFlohs) ändert sich nichts. */
+  const OHNE_MASKE = 'Die Maske fehlt gerade, deshalb geht kein Text an die KI. Bitte lade die App neu und versuche es noch einmal.';
+  const maskeFehlt = m => !!(window.WFP && WFP.kiMaskePflicht === true) && !(m && typeof m.verdecken === 'function');
   // cfg: { anbieter, schluessel, modell, maske } — Anbieter wie in erkennung.js (ANBIETER).
   /* maske (wahlweise, 1.2.14) = { verdecken: async (texte, info) → { texte, zurueck(antworten) → texte, sperre } }. Ist sie da, geht NUR der verdeckte Text
      hinaus; sperrt sie, wirft sie oder passt ihre Antwort nicht, geht nichts hinaus. info = { zweck: 'seite' | 'gegenprobe' | 'eintraege', dok: Kennung des Originals, von, nach,
@@ -628,6 +633,7 @@
       }
     }
     async function frage1(liste) {
+      if (maskeFehlt(maske)) throw new Error(OHNE_MASKE);   // hier, unmittelbar vor jedem Senden, auch nach langem Warten auf den Anbieter
       const nutz = JSON.stringify({ t: liste });
       stat.zeichen += liste.reduce((n, t) => n + t.length, 0); stat.anfragen++;
       let text;
@@ -694,7 +700,7 @@
         if (!rest) return t; stat.maskeOhne = (stat.maskeOhne || 0) + 1; return texte[i];
       });
     }
-    const fn = async texte => (maske && texte.length ? verdecktSenden(texte) : senden(texte));
+    const fn = async texte => (maske && texte.length && !maskeFehlt(maske) ? verdecktSenden(texte) : senden(texte));
     fn.info = {}; fn.verdeckt = !!maske;
     fn.stat = stat; fn.art = 'ki'; fn.zu = () => {};
     return fn;
@@ -981,5 +987,5 @@
   }
 
   window.WFP = window.WFP || {};
-  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, sprachCode, platzhalter, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
+  window.WFP.Uebersetzung = { zeichenNormal, saetze, teilPlan, TEIL_ZIEL_MB, TEIL_MAX_SEITEN, SPRACHEN, NAME_DE, KI_TEXTMODELL, sprachCode, platzhalter, maskeFehlt, OHNE_MASKE, bloecke, browserDa, browserVerfuegbar, browserUebersetzer, chromeUebersetzer, falscheSchrift, bildZeileTaugt, kreisZurueck, kreisInhalt, gruppieren, chromeAn, kiUebersetzer, lauf, rueck, schriftLaden, pdfBauen, anzeige, farben, ocrStarten };
 })();

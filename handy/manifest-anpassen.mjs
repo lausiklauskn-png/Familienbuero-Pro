@@ -39,7 +39,11 @@ export function umstellungenEintragen(manifest) {
   const da = alt.match(/android:configChanges="([^"]*)"/);
   if (!da) throw new Error('Manifest: configChanges an der MainActivity fehlt – die Vorlage hat sich geändert.');
   const werte = [...new Set([...da[1].split('|').filter(Boolean), ...UMSTELLUNGEN])];
-  const neu = alt.replace(da[0], () => `android:configChanges="${werte.join('|')}"`);
+  // adjustResize: die Tastatur verkleinert das Fenster, statt es zu verschieben oder das Feld zu verdecken.
+  if (/android:windowSoftInputMode="(?!adjustResize")/.test(alt))
+    throw new Error('Manifest: windowSoftInputMode an der MainActivity ist schon anders gesetzt.');
+  const tastatur = alt.includes('windowSoftInputMode') ? '' : ' android:windowSoftInputMode="adjustResize"';
+  const neu = alt.replace(da[0], () => `android:configChanges="${werte.join('|')}"${tastatur}`);
   return manifest.replace(alt, () => neu);
 }
 
@@ -75,5 +79,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const pfad = process.argv[2] || 'android/app/src/main/AndroidManifest.xml';
   const manifest = umstellungenEintragen(oeffnenMitEintragen(readFileSync(pfad, 'utf8')));
   writeFileSync(pfad, manifest);
-  console.log('Manifest: „Öffnen mit“ und alle Umstellungen ohne Neustart eingetragen.');
+  console.log('Manifest: „Öffnen mit“ und alle Umstellungen ohne Neustart und adjustResize eingetragen.');
 }

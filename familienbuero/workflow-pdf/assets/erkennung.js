@@ -277,6 +277,7 @@
   }
 
   async function kiAnfrage(cfg, bildDataUrl, prompt) {
+    if (Array.isArray(window.WFP && WFP.wegeAus) && WFP.wegeAus.includes('kiErkennen')) throw new Error('Dieser Weg ist in dieser App ausgeschaltet.');   // von der Hülle ausgeschaltet
     prompt = prompt || PROMPT;
     const a = ANBIETER[cfg.anbieter]; if (!a) throw new Error('Unbekannter KI-Anbieter');
     const key = (cfg.schluessel || '').trim(); if (!key) throw new Error('Kein Schlüssel für ' + a.label + ' hinterlegt');

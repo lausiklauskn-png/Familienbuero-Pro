@@ -191,6 +191,26 @@
         if (fehler && self.onerror) self.onerror({ error: fehler });
         if (self.onend) self.onend();
       };
+      var imFenster = function () {
+        W.__fbSprachweg = 'fenster';
+        var sp = spracheOk(self.lang);
+        Promise.resolve(
+          FENSTER.listen({ language: sp, prompt: sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now' }),
+        )
+          .then(function (r) {
+            if (zu) return;
+            var t = String((r && r.text) || '').trim();
+            if (t && self.onresult) self.onresult({ resultIndex: 0, results: treffer([{ t: t, fertig: true }]) });
+            ende(t ? '' : 'no-speech');
+          })
+          .catch(function (f) {
+            var c = String((f && (f.code || f.message)) || '');
+            ende(/UNAVAILABLE/.test(c) ? 'audio-capture' : /BUSY/.test(c) ? 'aborted' : 'not-allowed');
+          });
+        lauf.stopp = function () {
+          ende('');
+        };
+      };
       if (weg() === 'android') {
         W.__fbSprachweg = 'android';
         var fertig = [];
@@ -221,7 +241,10 @@
           DIKTAT.addListener('ende', function (d) {
             weg2();
             var f = d && d.fehler;
-            ende(f === 'nicht-da' ? 'audio-capture' : f || '');
+            var stumm = f === 'nicht-da' || f === 'keine-antwort';
+            // Der Dienst schweigt: das Sprachfenster des Systems übernimmt (wie diktieren in lib/sprache/diktat.ts).
+            if (stumm && !zu && !fertig.length && FENSTER) imFenster();
+            else ende(stumm ? 'audio-capture' : f || '');
           }),
         );
         var mik = String(lesenJson('fb-mikrofon', '') || '');
@@ -261,22 +284,7 @@
         };
         return;
       }
-      W.__fbSprachweg = 'fenster';
-      var sp = spracheOk(self.lang);
-      Promise.resolve(FENSTER.listen({ language: sp, prompt: sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now' }))
-        .then(function (r) {
-          if (zu) return;
-          var t = String((r && r.text) || '').trim();
-          if (t && self.onresult) self.onresult({ resultIndex: 0, results: treffer([{ t: t, fertig: true }]) });
-          ende(t ? '' : 'no-speech');
-        })
-        .catch(function (f) {
-          var c = String((f && (f.code || f.message)) || '');
-          ende(/UNAVAILABLE/.test(c) ? 'audio-capture' : /BUSY/.test(c) ? 'aborted' : 'not-allowed');
-        });
-      lauf.stopp = function () {
-        ende('');
-      };
+      imFenster();
     };
     FbErkennung.prototype.stop = function () {
       if (this._lauf && this._lauf.stopp) this._lauf.stopp();
@@ -304,6 +312,8 @@
   var SPERRE = 'Die Maske für Namen und Nummern ließ sich nicht laden. Es geht nichts hinaus.';
   W.WFP = W.WFP || {};
   W.WFP.kiMaskePflicht = true;
+  // „Mit KI erkennen“ schickte ganze Seiten als Bild. Ein Bild lässt sich nicht verdecken; Felder findet die App auch auf dem Gerät.
+  W.WFP.wegeAus = ['kiErkennen'];
   W.WFP.kiMaske = {
     verdecken: function (texte, info) {
       return import(maskenOrt)

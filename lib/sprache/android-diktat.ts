@@ -36,7 +36,7 @@ export interface AndroidHandlungen {
   beiText(text: string): void;
   /** Was gerade gehört wird (noch nicht fertig). */
   beiTeil?(text: string): void;
-  /** Zu Ende (getippt oder Fehler). fehler: not-allowed, audio-capture, network, nicht-da, language-not-supported … */
+  /** Zu Ende (getippt oder Fehler). fehler: not-allowed, audio-capture, network, nicht-da, keine-antwort (Dienst schweigt), language-not-supported … */
   beiEnde(fehler?: string): void;
 }
 
