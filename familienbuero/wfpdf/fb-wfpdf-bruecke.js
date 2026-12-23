@@ -170,6 +170,7 @@
         return r;
       });
     };
+    var diktatDran = 0;
     var FbErkennung = function () {
       this.lang = 'de-DE';
       this.continuous = true;
@@ -189,6 +190,29 @@
         self._lauf = null;
         if (fehler && self.onerror) self.onerror({ error: fehler });
         if (self.onend) self.onend();
+      };
+      var imFenster = function (wechsel) {
+        W.__fbSprachweg = 'fenster';
+        var sp = spracheOk(self.lang);
+        Promise.resolve(
+          FENSTER.listen({
+            language: sp,
+            prompt: (wechsel ? 'Google: ' : '') + (sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now'),
+          }),
+        )
+          .then(function (r) {
+            if (zu) return;
+            var t = String((r && r.text) || '').trim();
+            if (t && self.onresult) self.onresult({ resultIndex: 0, results: treffer([{ t: t, fertig: true }]) });
+            ende(t ? '' : 'no-speech');
+          })
+          .catch(function (f) {
+            var c = String((f && (f.code || f.message)) || '');
+            ende(/UNAVAILABLE/.test(c) ? 'audio-capture' : /BUSY/.test(c) ? 'aborted' : 'not-allowed');
+          });
+        lauf.stopp = function () {
+          ende('');
+        };
       };
       if (weg() === 'android') {
         W.__fbSprachweg = 'android';
@@ -220,25 +244,44 @@
           DIKTAT.addListener('ende', function (d) {
             weg2();
             var f = d && d.fehler;
-            ende(f === 'nicht-da' ? 'audio-capture' : f || '');
+            var stumm = f === 'nicht-da' || f === 'keine-antwort';
+            // Der Dienst schweigt: das Sprachfenster des Systems übernimmt (wie diktieren in lib/sprache/diktat.ts), aber nie, wenn die
+            // Person „Android“ selbst gewählt hat. Dass jetzt Google zuhört, steht im Fenster.
+            var selbst = (lesenJson('fb-spracherkennung', {}) || {}).weg === 'android';
+            if (stumm && !zu && !fertig.length && FENSTER && !selbst) imFenster(true);
+            else ende(stumm ? 'audio-capture' : f || '');
           }),
         );
         var mik = String(lesenJson('fb-mikrofon', '') || '');
         var o = { language: spracheOk(self.lang) };
         if (mik.indexOf('android:') === 0 && Number(mik.slice(8)) > 0) o.mikrofon = Number(mik.slice(8));
         if (self.onstart) self.onstart();
-        Promise.resolve(DIKTAT.start(o)).catch(function (f) {
-          weg2();
-          var c = String((f && f.code) || '');
-          ende(
-            c === 'DIKTAT_NOT_ALLOWED'
-              ? 'not-allowed'
-              : c === 'DIKTAT_BAD_INPUT'
-                ? 'language-not-supported'
-                : 'audio-capture',
-          );
-        });
+        // Ein Stopp, bevor das Plugin läuft (Erlaubnis-Frage, Mikrofon einstellen), ginge dort verloren: hier sofort zu Ende,
+        // und was dann noch anfängt, wird gleich beendet (wie androidHoeren in lib/sprache/android-diktat.ts).
+        var meins = (diktatDran += 1);
+        var laeuft = false;
+        Promise.resolve(DIKTAT.start(o)).then(
+          function () {
+            laeuft = true;
+            if (zu && meins === diktatDran) Promise.resolve(DIKTAT.stop()).catch(function () {});
+          },
+          function (f) {
+            weg2();
+            var c = String((f && f.code) || '');
+            ende(
+              c === 'DIKTAT_NOT_ALLOWED'
+                ? 'not-allowed'
+                : c === 'DIKTAT_BAD_INPUT'
+                  ? 'language-not-supported'
+                  : 'audio-capture',
+            );
+          },
+        );
         lauf.stopp = function () {
+          if (!laeuft) {
+            weg2();
+            ende('');
+          }
           Promise.resolve(DIKTAT.stop()).catch(function () {
             weg2();
             ende('');
@@ -246,22 +289,7 @@
         };
         return;
       }
-      W.__fbSprachweg = 'fenster';
-      var sp = spracheOk(self.lang);
-      Promise.resolve(FENSTER.listen({ language: sp, prompt: sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now' }))
-        .then(function (r) {
-          if (zu) return;
-          var t = String((r && r.text) || '').trim();
-          if (t && self.onresult) self.onresult({ resultIndex: 0, results: treffer([{ t: t, fertig: true }]) });
-          ende(t ? '' : 'no-speech');
-        })
-        .catch(function (f) {
-          var c = String((f && (f.code || f.message)) || '');
-          ende(/UNAVAILABLE/.test(c) ? 'audio-capture' : /BUSY/.test(c) ? 'aborted' : 'not-allowed');
-        });
-      lauf.stopp = function () {
-        ende('');
-      };
+      imFenster();
     };
     FbErkennung.prototype.stop = function () {
       if (this._lauf && this._lauf.stopp) this._lauf.stopp();
@@ -281,6 +309,39 @@
   } catch {
     /* ohne Hülle bleibt die Erkennung des Browsers */
   }
+
+  // 2d. „Mit KI übersetzen“ nur mit Maske (Datenschutz-Fund der Privaten Akte, 23.12.2026; bis 0.1.18 ging der Text im Klartext hinaus).
+  //     Der Kern ab 1.2.14 fragt WFP.kiMaske; gerechnet wird in lib/copilot/ki-maske.ts. Sie steht hier im ersten Skript der Seite, also
+  //     bevor irgendetwas senden kann: lädt die Maske nicht, ist gesperrt. kiMaskePflicht: ohne Maske sperrt auch der Kern (ab 1.2.15).
+  var maskenOrt = new URL('fb-ki-maske.js', document.currentScript.src).href;
+  var SPERRE = 'Die Maske für Namen und Nummern ließ sich nicht laden. Es geht nichts hinaus.';
+  W.WFP = W.WFP || {};
+  W.WFP.kiMaskePflicht = true;
+  // „Mit KI erkennen“ schickte ganze Seiten als Bild. Ein Bild lässt sich nicht verdecken; Felder findet die App auch auf dem Gerät.
+  W.WFP.wegeAus = ['kiErkennen'];
+  W.WFP.kiMaske = {
+    verdecken: function (texte, info) {
+      // Bleibt das Laden hängen, wird nach 30 Sekunden gesperrt statt endlos gewartet.
+      return Promise.race([
+        import(maskenOrt),
+        new Promise(function (_, nein) {
+          setTimeout(nein, 30000);
+        }),
+      ])
+        .then(function (m) {
+          return m.verdecken(texte, info);
+        })
+        .catch(function () {
+          return {
+            texte: [],
+            sperre: SPERRE,
+            zurueck: function () {
+              return Promise.reject(new Error(SPERRE));
+            },
+          };
+        });
+    },
+  };
 
   // 3. Marke und Weg zurück. In der Android-Hülle heißt die Startseite index.html.
   document.documentElement.setAttribute('data-fb-eingebettet', '1');

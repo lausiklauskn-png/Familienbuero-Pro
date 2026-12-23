@@ -97,7 +97,7 @@ const EDITOR_BOOTSTRAP_HTML = [
 // its content changed.) Network-first with `cache: 'no-cache'` is what the HTML branch already
 // does, for exactly the same reason.
 const DEPLOY_COUPLED =
-  /^\/(?:home|landing|app-tokens)\.css$|^\/(?:lang-switch|sw-register|open-local|landing-prefetch|history-recent|theme-presentation)\.js$|^\/ranui-iife\/|^\/libs\/sheetjs\/convert\.worker\.js$/;
+  /^\/(?:home|landing|app-tokens)\.css$|^\/(?:lang-switch|sw-register|open-local|landing-prefetch|history-recent|theme-presentation|fb-ki-maske)\.js$|^\/ranui-iife\/|^\/libs\/sheetjs\/convert\.worker\.js$/;
 
 // The OnlyOffice 9 tree is ~2600 files, but most of that is per-locale help
 // and on-demand font duplication a single session in one language never

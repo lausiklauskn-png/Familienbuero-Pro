@@ -109,6 +109,7 @@ async function ansicht(w, h) {
   await foto(pg, `dokument-${w}x${h}`);
   const m = await pg.evaluate(() => ({
     quer: document.documentElement.scrollWidth - innerWidth,
+    textAendern: !!window.WPPText,
     kern: getComputedStyle(document.querySelector('#sc-ed > .ed-leiste')).display,
     kopf: document.getElementById('wppDokKopf').offsetHeight,
     luecke:
@@ -126,7 +127,9 @@ async function ansicht(w, h) {
   soll(m.quer <= 1, `${w}: kein Querlaufen (${m.quer})`);
   soll(m.kern === 'none' && m.kopf <= 56, `${w}: eine schmale Dokumentzeile (${m.kopf} px), alte Knopfreihe weg`);
   soll(m.luecke <= 4, `${w}: keine leere Zeile zwischen Kopf und Dokument (${Math.round(m.luecke)} px)`);
-  soll(m.gruppen.join() === 'ocr,markieren,ausfuellen,seiten,ausgabe', `${w}: Leiste ohne tote Knöpfe (${m.gruppen})`);
+  // „Text ändern“ kommt mit den Bausteinen aus 1.0.33.
+  const gruppen = ['ocr', ...(m.textAendern ? ['textaendern'] : []), 'markieren', 'ausfuellen', 'seiten', 'ausgabe'];
+  soll(m.gruppen.join() === gruppen.join(), `${w}: Leiste ohne tote Knöpfe (${m.gruppen})`);
   soll(m.klein.length === 0, `${w}: kein Knopf unter 24 px ${m.klein.join(' ')}`);
   soll(blatt.r <= leiste.l, `${w}: die Leiste verdeckt die Seite nicht`);
   for (const g of ['markieren', 'ausfuellen', 'ausgabe']) {
@@ -597,7 +600,13 @@ async function einstellungen() {
 async function tasten() {
   const unterDenTasten = async (w, h, app) => {
     const rand = w < h ? { top: 24, bottom: 48, right: 0 } : { top: 24, bottom: 0, right: 48 };
-    const { c, pg } = await seite({ w, h });
+    // Leiste so tief, wie man sie ziehen kann: seit 1.0.33 öffnen Untermenüs in der Leiste, am Platz ab Werk läge nichts unter den Tasten.
+    const tief = { seite: 'r', oben: 92, stufe: 'schmal' };
+    const { c, pg } = await seite({
+      w,
+      h,
+      speicher: { fb_wpp_werkzeugleiste_v1: JSON.stringify({ breit: tief, schmal: tief }) },
+    });
     const cdp = await c.newCDPSession(pg);
     if (app) {
       await pg.addInitScript(() => (window.Capacitor = { isNativePlatform: () => true, Plugins: {} }));
@@ -662,6 +671,72 @@ async function tasten() {
   }
 }
 
+// „Text ändern“ (Bausteine ab 1.0.33): eine Zeile antippen und umschreiben. Der alte Text ist aus der abgelegten Datei weg, das Original
+// liegt unter dem Namen des Familienbüros. Gegenprobe: scheitert der Kern, wird nichts abgelegt.
+async function textAendern() {
+  for (const [w, h, ohneKern] of [
+    [1280, 800],
+    [360, 740],
+    [1280, 800, true],
+  ]) {
+    const { c, pg } = await seite({ w, h, speicher: { fb_wpp_ocr_v1: 'aus' } });
+    if (!(await pg.evaluate(() => !!window.WPPText))) {
+      await c.close();
+      return;
+    }
+    if (ohneKern) await pg.evaluate(() => (window.WFPTextAendern.aendern = () => Promise.reject(new Error('Probe'))));
+    const id = await anlegen(pg, 'Erfundener Bescheid', 2);
+    await oeffnen(pg, id);
+    await pg.click('#wppWzLeiste [data-gruppe="textaendern"]');
+    await pg.waitForSelector('.wpp-ta-z', { timeout: 15000 });
+    await pg.waitForTimeout(800);
+    const ort = () =>
+      pg.evaluate(() => {
+        const e = [...document.querySelectorAll('.wpp-ta-z')].find((x) =>
+          x.getAttribute('aria-label').endsWith('Erfundene Zeile 3 ohne echten Inhalt'),
+        );
+        e.scrollIntoView({ block: 'center' });
+        const r = e.getBoundingClientRect();
+        return [r.left + Math.min(r.width / 2, 40), r.top + r.height / 2];
+      });
+    await ort();
+    await pg.waitForTimeout(600);
+    await pg.mouse.click(...(await ort()));
+    await pg.waitForSelector('.wpp-ta-feld', { timeout: 10000 });
+    await pg.locator('.wpp-ta-feld').fill('Berichtigte Zeile 3 ohne echten Inhalt');
+    if (!ohneKern) await foto(pg, `text-aendern-${w}x${h}`);
+    await pg.click('[data-ta-ok]');
+    // Fertig, wenn weder gerechnet noch abgelegt wird; das dauert, wenn alle Teile gleichzeitig laufen.
+    // Scheitert der Kern, fragt oder meldet die App; die Eingabe bleibt offen.
+    if (ohneKern) await pg.waitForTimeout(4000);
+    else
+      await pg.waitForFunction(() => !document.querySelector('.wpp-ta-pille') && !window.WPPText.laeuft, null, {
+        timeout: 60000,
+      });
+    await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(async (id) => {
+      const b = await window.WFP.DB.getFile(id);
+      const pdf = await window.pdfjsLib.getDocument({ data: b.slice(0) }).promise;
+      const t = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
+      return {
+        neu: t.includes('Berichtigte Zeile 3'),
+        alt: t.includes('Erfundene Zeile 3 '),
+        nachbar: t.includes('Erfundene Zeile 4 '),
+        original: !!(await window.WFP.DB.get('files', `${id}~vorText`)),
+      };
+    }, id);
+    if (ohneKern) {
+      await foto(pg, 'text-aendern-gescheitert');
+      soll(!r.neu && r.alt, `Gegenprobe Text ändern: scheitert der Kern, bleibt die Datei, wie sie war`);
+    } else
+      soll(
+        r.neu && !r.alt && r.nachbar && r.original,
+        `${w}: Text ändern – neue Zeile in der Datei, alte weg, Nachbarzeile und Original da (${JSON.stringify(r)})`,
+      );
+    await c.close();
+  }
+}
+
 // Die Teile hängen nicht voneinander ab (je eigener Browser-Speicher) und laufen gleichzeitig.
 const teile = {
   a360: () => ansicht(360, 740),
@@ -674,6 +749,7 @@ const teile = {
   ausgabe,
   einstellungen,
   tasten,
+  textAendern,
 };
 const nur = process.env.NUR_TEIL?.split(',');
 await Promise.all(

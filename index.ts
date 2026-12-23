@@ -215,7 +215,13 @@ void (async () => {
     cleaned.searchParams.delete('open');
     window.history.replaceState(null, '', cleaned);
     if (file) {
-      await openLocalFile(file, { historyId: savedParam || undefined }).catch(() => {});
+      await openLocalFile(file, { historyId: savedParam || undefined })
+        .then(async () => {
+          // Familienbüro Pro: nachträglich erkannter Text steht noch in keiner Datei.
+          const { frischGelesen } = await import('./lib/pdf-import');
+          if (frischGelesen(file.name)) (await import('./lib/unsaved-guard')).markDocumentDirty();
+        })
+        .catch(() => {});
       return;
     }
     // Stale deep link (reload, bookmarked URL): nothing pending -- back to the landing.

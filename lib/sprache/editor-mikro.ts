@@ -9,7 +9,7 @@
  * steht in den Einstellungen der Startseite (sprache.html).
  */
 import { DENKT_CSS, denktPlatz } from './denkt';
-import { diktatMoeglich, diktieren, type Phase } from './diktat';
+import { diktatMoeglich, diktatStarten, type Phase } from './diktat';
 import { DIKTAT_SPRACHEN, L, diktatSprache, diktatSpracheSichern, kurzzeichen } from './erkennung';
 
 interface EditorApi {
@@ -63,6 +63,8 @@ const FEHLER: Record<string, [string, string]> = {
     'No microphone access. Please allow it in the device settings.',
   ],
   'audio-capture': ['Kein Mikrofon gefunden.', 'No microphone found.'],
+  'keine-antwort': ['Die Spracheingabe antwortet nicht.', 'Speech input is not responding.'],
+  'no-speech': ['Nichts gehört.', 'Nothing heard.'],
   'nicht-da': ['Spracheingabe gibt es hier nicht.', 'Speech input is not available here.'],
   network: [
     'Google ist nicht erreichbar. Netz prüfen oder „Auf dem Gerät“ wählen.',
@@ -156,7 +158,7 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
 
   let laeuft: { stopp(): void } | null = null;
   let anfang = true;
-  knopf.addEventListener('click', async (ereignis) => {
+  knopf.addEventListener('click', (ereignis) => {
     ereignis.stopPropagation();
     wahl.hidden = true;
     if (laeuft) {
@@ -165,8 +167,7 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
     }
     anfang = true;
     beschriften(true);
-    laeuft = { stopp() {} };
-    const sitzung = await diktieren(
+    laeuft = diktatStarten(
       diktatSprache(),
       {
         beiText: (t) => {
@@ -183,6 +184,10 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
           }
         },
         beiPhase: phaseZeigen,
+        beiWechsel: () =>
+          melden(
+            L('Android antwortet nicht. Jetzt hört Google zu.', 'Android is not responding. Google is listening now.'),
+          ),
         beiEnde: (fehler) => {
           laeuft = null;
           beschriften(false);
@@ -193,7 +198,6 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
       },
       parent,
     );
-    if (laeuft) laeuft = sitzung;
   });
 
   for (const [code, kurz, name] of DIKTAT_SPRACHEN) {

@@ -64,7 +64,7 @@
 /* Kurze Erklärzeile des Chefcode-Bausteins: das ⓘ in der Zeile erklärt dasselbe */
 .dlg.wpp-einst .pro-ue-kurz { display: none; }
 /* Auswahl-Hinweis der Spracherkennung und Lizenzzeile klein */
-.dlg.wpp-einst .wpp-sr-hin, .dlg.wpp-einst .wpp-ocr-lizenz { font-size: .75rem; color: var(--es-leise); line-height: 1.35; }
+.dlg.wpp-einst .wpp-sr-hin { font-size: .75rem; color: var(--es-leise); line-height: 1.35; }
 
 /* Felder und Auswahl: 28 px */
 .dlg.wpp-einst label { margin: .375rem 0 .125rem; font-size: .8125rem; }
@@ -73,6 +73,7 @@
   height: 1.75rem; min-height: 0; padding: 0 .5rem; border: 1px solid var(--es-linie); border-radius: 6px; font-size: .875rem; box-sizing: border-box; }
 .dlg.wpp-einst .wpp-es-rumpf > input, .dlg.wpp-einst .wpp-es-rumpf > select { align-self: stretch; }
 .dlg.wpp-einst input[type=checkbox] { width: 1rem; height: 1rem; margin: 0 .25rem 0 0; vertical-align: -.1875rem; }
+.dlg.wpp-einst label:has(> input[type=checkbox]) { box-sizing: border-box; min-height: 1.75rem; padding-block: .3125rem; }   /* Tippfläche samt Beschriftung ≥ 24 px */
 
 /* Knöpfe: 28 px, Hauptknopf 32 px; so breit wie ihr Inhalt. Passt der Text nicht in die Zeile (breite Schrift), wird der Knopf zweizeilig */
 .dlg.wpp-einst .knopf, .dlg.wpp-einst .pro-knopf, .dlg.wpp-einst .wpp-es-rumpf button:where(:not(.pro-info):not(.wpp-es-tipp)) {
@@ -145,7 +146,7 @@
 /* Handy: Vollbild-Blatt mit Kopfzeile, ‹ Zurück schließt erst den offenen Abschnitt, dann das Blatt */
 @media (max-width: 600px) {
   .wpp-einst-grund { padding: 0; align-items: stretch; }
-  .dlg.wpp-einst { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
+  .dlg.wpp-einst { max-width: none; width: 100%; height: 100%; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
     padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .wpp-es-zurueck { display: inline-flex; }
   .wpp-es-kopf { padding-inline: .5rem; }
@@ -192,9 +193,9 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
 .dlg.wpp-ub[data-wpp-ub="sicherung"] > .zeile:last-child:has(> [data-x]:only-child), .dlg.wpp-ub[data-wpp-ub="sprache"] > .zeile:has(> [data-x]:only-child) { display: none; }
 @media (max-width: 600px) {
   .wpp-ub-grund { padding: 0; align-items: stretch; }
-  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
+  .dlg.wpp-ub { max-width: none; width: 100%; height: 100%; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; overflow: auto;
     padding-top: env(safe-area-inset-top, 0px); }
-  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  dialog.native-vault-dialog.wpp-ub { width: 100%; max-width: none; height: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .wpp-ub-zurueck { display: inline-flex; }
 }
 .wpp-ub[data-wpp-ub-liste] .wpp-ub-zurueck { display: inline-flex; }   /* aus den Einstellungen: ‹ auch am breiten Schirm, denn × schließt alles */
@@ -204,3 +205,9 @@ dialog.native-vault-dialog.wpp-ub { padding: 0 .875rem .875rem; max-width: 36rem
 .wpp-ub-datei-name { flex: 1 1 auto; min-width: 0; font-size: .8125rem; color: var(--es-leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }
 
+/* „Speicher fast voll“ über der Bibliothek: ruhig, wie die Erinnerung des Kerns */
+.wpp-speicher-hinweis .knopf { min-height: 1.75rem; }
+.wpp-speicher-hinweis + #sicherungErinnerung { display: none; }   /* nie zwei Kästen mit „Jetzt sichern“ übereinander */
+
+/* Das rohe Fenster des Kerns ist nie zu sehen: sichtbar erst, wenn native-einstellungen.js es umgebaut hat (html.wpp-es-da = das Modul läuft) */
+html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }

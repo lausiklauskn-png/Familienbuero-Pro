@@ -27,6 +27,8 @@ export interface LeseWahl {
    */
   ocr?: {
     erkennen: (leinwand: HTMLCanvasElement) => Promise<OcrErgebnis>;
+    /** Schriftart, Größe, Fett und Kursiv der gelesenen Zeilen (Textkern, `textkern.ts`); ohne bleibt es bei Arial. */
+    schriften?: (leinwand: HTMLCanvasElement, massstab: number, stuecke: Stueck[]) => Promise<void>;
     /** Seite `n` von `von` wird gerade erkannt. */
     fortschritt?: (n: number, von: number) => void;
   };
@@ -89,7 +91,9 @@ async function erkennenDazu(
       geradeZiehen(leinwand, ergebnis.winkel);
       stueckeDrehen(stuecke, ergebnis.winkel, { breite: leinwand.width / massstab, hoehe: leinwand.height / massstab });
     }
-    stuecke.push(...ohneDoppelte(stueckeAusOcr(ergebnis, massstab), stuecke));
+    const neu = ohneDoppelte(stueckeAusOcr(ergebnis, massstab), stuecke);
+    await wahl.schriften?.(leinwand, massstab, neu);
+    stuecke.push(...neu);
     return true;
   } catch (fehler) {
     console.warn('Texterkennung', fehler);
@@ -214,6 +218,38 @@ const alsJpeg = (leinwand: HTMLCanvasElement): Promise<Uint8Array<ArrayBuffer> |
       0.82,
     );
   });
+
+/**
+ * Eine Seite lesen, von der nur ihr Bild da ist (nachträglich, aus dem offenen Dokument). Derselbe Weg wie beim Import:
+ * erkennen, Schrift im Bild übermalen, Zeilen bilden. `null` = Bild unlesbar oder Erkennung gescheitert.
+ */
+export async function seiteAusBild(
+  daten: Uint8Array,
+  breite: number,
+  hoehe: number,
+  ocr: NonNullable<LeseWahl['ocr']>,
+): Promise<Seite | null> {
+  const bild = await createImageBitmap(new Blob([new Uint8Array(daten)]));
+  const leinwand = document.createElement('canvas');
+  leinwand.width = bild.width;
+  leinwand.height = bild.height;
+  const flaeche = leinwand.getContext('2d', { willReadFrequently: true });
+  try {
+    if (!flaeche) return null;
+    flaeche.drawImage(bild, 0, 0);
+    const massstab = leinwand.width / breite;
+    const stuecke: Stueck[] = [];
+    if (!(await erkennenDazu(ocr, leinwand, massstab, stuecke))) return null;
+    textAusBild(flaeche, stuecke, massstab);
+    const zeilen = zeilenAus(stuecke);
+    weitenSetzen(zeilen);
+    return { breite, hoehe, zeilen, bild: await alsJpeg(leinwand), ohneText: true, erkannt: true };
+  } finally {
+    bild.close();
+    leinwand.width = 0;
+    leinwand.height = 0;
+  }
+}
 
 /** Familienbüro Pro: die Textstücke einer PDF mit ihrer Lage lesen (PDF.js im eigenen Worker). */
 export async function pdfLesen(bytes: Uint8Array, wahl: LeseWahl = {}): Promise<Seite[]> {

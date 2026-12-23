@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { istGepatcht, patchIndex, pruefen } from '../../bin/wfpdf-nachziehen.mjs';
+import { istGepatcht, patchImpressum, patchIndex, pruefen, VERDECKT } from '../../bin/wfpdf-nachziehen.mjs';
 
 const wurzel = resolve(__dirname, '../..');
 const lies = (pfad: string): string => readFileSync(resolve(wurzel, pfad), 'utf8');
@@ -51,6 +51,16 @@ describe('Workflow PDF als eigener Teil', () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it('Datenschutz: beschreibt die Maske, „Mit KI erkennen“ ist aus; fehlt eine Stelle, bricht der Nachzug ab', () => {
+    const seite = lies('familienbuero/workflow-pdf/impressum.html');
+    expect(seite).toContain(VERDECKT);
+    expect(seite).not.toContain('im Klartext hinaus');
+    expect(seite).toContain("window.WFP={wegeAus:['kiErkennen']}");
+    expect(lies('familienbuero/wfpdf/fb-wfpdf-bruecke.js')).toContain("W.WFP.wegeAus = ['kiErkennen'];");
+    // Gegenprobe: eine schon angepasste oder anders gebaute Seite wird nicht still durchgelassen.
+    expect(() => patchImpressum(seite)).toThrow(/Klartext/);
   });
 
   it('bringt das Embedding für die Bedeutungssuche mit, lässt aber den Mycel-Knoten weg', () => {

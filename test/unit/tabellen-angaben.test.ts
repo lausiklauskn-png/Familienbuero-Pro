@@ -131,3 +131,52 @@ describe('Angaben aus Tabellen', () => {
     ).toEqual([]);
   });
 });
+
+describe('„Beschriftung: Wert“ als gewöhnliche Zeile (Messung 22.12.2026: „Name: Jorin Mooskamp“ blieb lesbar)', () => {
+  it('eine, mehrere hintereinander, mit Aufzählung, englisch, mit Satz dahinter', () => {
+    for (const [zeile, soll] of [
+      ['Name: Jorin Mooskamp', ['Jorin Mooskamp']],
+      ['• Name : Jorin Mooskamp', ['Jorin Mooskamp']],
+      ['**Name:** Jorin Mooskamp', ['Jorin Mooskamp']],
+      [
+        'Name: Jorin Mooskamp, Telefon: 04321 987654, Anschrift: Kornmarkt 7',
+        ['Jorin Mooskamp', '04321 987654', 'Kornmarkt 7'],
+      ],
+      ['Name: Jorin Mooskamp; geb.: 03.04.1961', ['Jorin Mooskamp', '03.04.1961']],
+      ['Ansprechpartnerin: Mooskamp, Wiebke', ['Mooskamp, Wiebke', 'Mooskamp', 'Wiebke']],
+      ['Mieter: Jorin Mooskamp wohnt seit 2019 dort.', ['Jorin Mooskamp']],
+      ['Name: Mary Sampleton', ['Mary Sampleton']],
+      ['Anschrift: Straße des 17. Juni 135a. Danke', ['Straße des 17. Juni 135a']],
+      ['Anschrift: Kornmarkt 7. Frist bis 12.03.2027, Betrag 40,00 €', ['Kornmarkt 7']],
+      ['Address: 12 Example Street, London', ['12 Example Street, London', '12 Example Street', 'London']],
+    ] as const)
+      expect(angabenAusText(zeile), zeile).toEqual(soll);
+  });
+  it('Gegenproben: gewöhnliche Zeilen mit Doppelpunkt bleiben lesbar', () => {
+    for (const zeile of [
+      'Betreff: Ihre Rechnung vom Februar',
+      'Miete: 850,00 €, Nebenkosten: 120,00 €',
+      'Uhrzeit: 08:30 bis 09:45',
+      'Kunde: wünscht einen Rückruf',
+      'Vermieter: Hausverwaltung Pustelblume GmbH',
+      'Termin: Montag, Ort: siehe unten: Raum 5',
+      'https://beispiel.example/name:wert',
+    ])
+      expect(
+        angabenAusText(zeile).filter((w) => !w.startsWith('siehe')),
+        zeile,
+      ).toEqual([]);
+  });
+  it('lange Zeilen halten nichts auf', () => {
+    for (const t of [
+      'Name: '.repeat(20000),
+      ':'.repeat(100000),
+      `Name: ${'Mara '.repeat(20000)}`,
+      'Name,'.repeat(20000),
+    ]) {
+      const ab = performance.now();
+      angabenAusText(t);
+      expect(performance.now() - ab, t.slice(0, 12)).toBeLessThan(2000);
+    }
+  });
+});

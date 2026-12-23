@@ -4,11 +4,12 @@
 // Vollbild. Am Kopf ziehen verschiebt es. Hier steht nur die Oberfläche; Kern, Tor, Maske, Werkzeuge und der einzige Netzweg
 // stehen hinter der Brücke (lib/copilot/bruecke.ts). Geändert wird im Dokument nur über G.bestaetigen() – nach dem Tipp an der Karte.
 import { MAX_BILDER, type Bild } from '../kikern/lauf';
-import { diktatMoeglich, diktieren } from '../sprache/diktat';
+import { diktatMoeglich, diktatStarten } from '../sprache/diktat';
 import { diktatSprache } from '../sprache/erkennung';
 import { BILD_ARTEN, bildVorbereiten } from './bild';
 import { OHNE_MASKE, type Bruecke, type Gespraech, type ProfilArt, type ProfilZeile } from './bruecke';
 import type { Programm } from './dokument';
+import { PROFIL_ZU } from './profil-lesen';
 import { COPILOT_STIL } from './stil';
 
 const MERK = 'fb-ki-fenster-v1';
@@ -109,7 +110,14 @@ export function fenster(o: FensterLage) {
     schluessel: null as null | { da: boolean; ende: string; dauerhaft: boolean; fehler?: string },
     meld: '',
     kopie: null as null | { text?: string; meld?: string; gut?: boolean; klar?: string; hinweise?: string[] },
-    profil: null as null | { da: boolean; zeilen: Array<ProfilZeile & { frei: boolean }>; frei: string[] },
+    profil: null as null | {
+      da: boolean;
+      zu?: boolean;
+      kopie?: boolean;
+      alteKopien?: number;
+      zeilen: Array<ProfilZeile & { frei: boolean }>;
+      frei: string[];
+    },
     mikro: false,
     wzAuf: false,
     maskeDa: true,
@@ -290,10 +298,13 @@ export function fenster(o: FensterLage) {
       const p = Z.profil;
       if (!p?.da)
         return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(OHNE_MASKE)}</p>${fertig}</div>`;
+      if (p.zu)
+        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-nochmal">Erneut versuchen</button><button class="cp-pille" data-c="profil-neu">Beiseitelegen und neu eintragen</button>${p.alteKopien ? '<button class="cp-pille" data-c="profil-kopie-weg">Alte Kopie löschen</button>' : ''}</div><span class="cp-meld" role="status">${esc(Z.meld)}</span>${fertig}</div>`;
       const frei = p.frei.filter(
         (f) => !p.zeilen.some((z) => z.anzeige.trim().toLowerCase() === f.trim().toLowerCase()),
       );
       return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · was die Maske immer verdeckt</h5>
+        ${p.alteKopien ? `<p style="margin:0">${p.kopie ? 'Deine früheren Angaben lassen sich wieder lesen.' : 'Frühere Angaben liegen beiseite, sie lassen sich nicht lesen.'}</p><div class="cp-kn">${p.kopie ? '<button class="cp-k" data-c="profil-zurueck">Zurückholen</button>' : ''}<button class="cp-pille" data-c="profil-kopie-weg">Alte Kopie löschen</button></div>` : ''}
         ${
           p.zeilen.length
             ? p.zeilen
@@ -638,7 +649,7 @@ export function fenster(o: FensterLage) {
     if (!G) G = K.gespraech();
     mikroAus();
     if (Z.weg === 'kopie') {
-      const r = await K.kopie.auftrag(text, K.modus.lesen() === 'maske', !Z.ohneOffen);
+      const r = await K.kopie.auftrag(text, K.modus.lesen() === 'maske', !Z.ohneOffen, (frage) => win.confirm(frage));
       Z.tafel = null;
       if (!r.ok) Z.kopie = { meld: r.grund };
       else {
@@ -683,6 +694,7 @@ export function fenster(o: FensterLage) {
           `„${titel}“ sieht nach Gesundheit aus. Darf ${a.name} dieses Dokument für diesen Auftrag lesen?`,
           'Ja, lesen',
         ),
+      sprache: (frage) => fragePerson(frage, 'Trotzdem senden'),
       weiter: (grund, eur) =>
         fragePerson(
           `Die Grenze je ${grund === 'tag' ? 'Tag' : 'Auftrag'} ist erreicht (bisher ${K.euro(eur)}). Weitermachen?`,
@@ -722,7 +734,7 @@ export function fenster(o: FensterLage) {
     Z.mikro = false;
     $('cp-mikro')?.classList.remove('an');
   }
-  async function mikro() {
+  function mikro() {
     if (Z.mikro) return mikroAus();
     if (!diktatMoeglich(win))
       return melden(
@@ -733,7 +745,7 @@ export function fenster(o: FensterLage) {
     Z.mikro = true;
     $('cp-mikro')?.classList.add('an');
     try {
-      diktat = await diktieren(
+      diktat = diktatStarten(
         diktatSprache(),
         {
           beiText: (t) => {
@@ -741,11 +753,17 @@ export function fenster(o: FensterLage) {
             feld.value = stand;
           },
           beiPhase: () => {},
+          beiWechsel: () => melden('Android antwortet nicht. Jetzt hört Google zu.'),
           beiEnde: (fehler) => {
             diktat = null;
             Z.mikro = false;
             $('cp-mikro')?.classList.remove('an');
-            if (fehler) melden('Die Spracheingabe ging nicht. Bitte noch einmal versuchen oder tippen.');
+            if (fehler)
+              melden(
+                fehler === 'no-speech'
+                  ? 'Nichts gehört.'
+                  : 'Die Spracheingabe ging nicht. Bitte noch einmal versuchen oder tippen.',
+              );
           },
         },
         win,
@@ -838,6 +856,37 @@ export function fenster(o: FensterLage) {
     if (c === 'schluessel-weg') {
       K.schluessel.loeschen();
       Z.schluessel = await K.schluessel.stand();
+      return zeichnen();
+    }
+    if (c === 'profil-nochmal') {
+      Z.profil = await K.profil.lesen();
+      Z.meld = Z.profil.zu ? 'Noch nicht lesbar.' : '';
+      return zeichnen();
+    }
+    if (c === 'profil-kopie-weg') {
+      if (
+        !win.confirm('Die beiseitegelegten Angaben endgültig löschen? Sie lassen sich danach nicht mehr zurückholen.')
+      )
+        return;
+      Z.meld = K.profil.kopienLoeschen() ? '' : 'Das ging nicht. Es wurde nichts gelöscht.';
+      Z.profil = await K.profil.lesen();
+      return zeichnen();
+    }
+    if (c === 'profil-zurueck') {
+      const r = await K.profil.zurueckholen();
+      Z.meld = r.ok ? '' : r.grund;
+      Z.profil = await K.profil.lesen();
+      return zeichnen();
+    }
+    if (c === 'profil-neu') {
+      if (
+        !win.confirm(
+          'Mit leeren Angaben neu anfangen? Die alten bleiben auf diesem Gerät liegen. Lassen sie sich später wieder lesen, kannst du sie hier zurückholen.',
+        )
+      )
+        return;
+      Z.meld = K.profil.neuAnfangen() ? '' : 'Das ging nicht. Es wurde nichts geändert.';
+      Z.profil = await K.profil.lesen();
       return zeichnen();
     }
     if (c === 'profil-weg') {

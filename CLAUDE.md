@@ -139,12 +139,12 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
 - **OCR im Klon:** an (ab Werk) legt eine unsichtbare Textschicht in die PDF **in der Bibliothek**; die Fassung davor bleibt als `‹id›~vorOcr`.
   Eigener Schalter, unabhängig vom OCR-Knopf im Editor (`fb-ocr`). Am Handy nur in der Leiste des Dokuments.
 - **Anschluss** `familienbuero/wfpdf/fb-wpp-anschluss.js`: „Genau“ liest eine schlecht gelesene Seite nach; es bleibt der eine Lesekern-Anschluss des
-  Klons. Brücke: „wpp__“ → „fb_wpp__“ (Workflow PDF Pro liegt am selben Ursprung).
+  Klons. Brücke: „wpp**“ → „fb_wpp**“ (Workflow PDF Pro liegt am selben Ursprung).
 - **Einstellungen als eine Liste mit Zustand** (rot „…?“ = offener Schritt, grün ✓ = erledigt, grau = Wahl; Zeile 36 px, nur ein Abschnitt offen,
   gemerkt). Eigene Seite `sprache.html`: `lib/einstellungen-liste.ts` (Arbeitsplatz und Backup · Spracherkennung · Sprache und Mikrofon · Testfeld,
   `fb-einst-offen`), Zustand des Arbeitsplatzes `zustandVon` in `lib/arbeitsplatz/seite.ts` – in der Web-App ist die Wahl freiwillig, dort nie rot.
   PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
-  Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
+  Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro**“ → „fb_pro**“. Proben:
   `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
 - Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 61 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
@@ -169,6 +169,9 @@ Feldwerte. **pdf-lib wird nur in `workflow-pdf/index.html` geladen; jede neue La
 - Bausteine aus Workflow PDF Pro **1.0.32 @ `6f9e518`** (main), voller Nachzug. **Markieren:** kein Strich geht beim schnellen Weiterarbeiten, Dokumentwechsel oder Beenden verloren
   (vorher 0 von 8 nach einem Wechsel). Noch nicht gespeicherte Striche liegen in `WPPStricheNotstand1`; die Brücke macht daraus `FamilienbueroWPPStriche1`. **Jede neue Datenbank eines
   Bausteins gehört in `DBS`** (Probe `wpp-bausteine.test.ts`).
+- **Zwei Fassungen auf einer Seite** (Fund K1, 23.12.2026): `native/pro-pdf-rein.js` muss VOR `assets/pro-pdf-rein.js` und `assets/pdf-rein-anschluss.js` stehen (so seit 0.1.18). Umgekehrt
+  hält der Kern die ältere fest, hört von einem Rest nichts und warnt vor sauberen Dateien. Behoben im Kern 1.2.15, seitdem geht
+  beides; die Reihenfolge bleibt. Probe in `pdf-rein-probe.mjs` (95), mit Gegenprobe.
 - Einzeln nachziehen: `node bin/wpp-nachziehen.mjs --stand <Commit> --nur a.js,b.js` (Pin `einzeln`), danach `bin/wfpdf-nachziehen.mjs`.
 - Proben `pdf-rein-probe.mjs` 74 (darin „Original byte-gleich“ mit Gegenprobe), `wpp-dokument-probe.mjs` 69 (Teil `striche`; gegen die alten Bausteine 4 rot). Am Gerät ungeprüft.
 
@@ -190,7 +193,99 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   `cssTarget` in `vite.config.ts` hält die alte Schreibweise, `bin/einfacher-server.mjs` bricht sonst ab. Offen: der Co-Pilot nutzt `svh`, das WebViews vor Fassung 108 nicht kennen.
 - **Emulator:** `android.yml` mit `emulator=ja` (nie zusammen mit Signieren oder Veröffentlichen) misst `handy/raender-emulator.mjs` an Android 12 und 15: hochkant, quer, freies
   Fenster, Startseite und PDF-Teil; Gegenprobe ohne den Baustein. Bilder stehen verkleinert im Protokoll (Zeilen `BILD`). Nicht gemessen: Tastatur, Editor.
+  Fehlermeldungen anderer Apps blendet die Messung aus (hide_error_dialogs), eigene Abstürze liest sie aus dem Ereignis-Protokoll.
 - Proben `huellen.test.ts`, `wpp-dokument-probe.mjs` 69 (Teil `tasten`, mit Gegenprobe), `copilot-bau-probe.mjs` 33. Am Gerät ungeprüft.
+
+## Ältere Importe aus dem Dokument heraus lesen (Klaus 22.12.2026, für 0.1.19)
+
+Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan starten“. Knopf „OCR“ einschalten (steht er schon auf Grün: aus und wieder an), `nachtraeglichLesen` in
+`lib/pdf-import/index.ts`:
+
+1. **Unverändert und Original gemerkt** → neu bauen, ohne Frage. Das Original liegt jetzt **je Dokument** in `FamilienbueroOCR1`, Schlüssel = SHA-256 der gebauten Datei (höchstens 20 Dokumente
+   oder 200 MB, das älteste geht zuerst; nur für Dokumente mit ungelesenen Seiten, nach dem Lesen weg).
+2. **Sonst aus dem Seitenbild im Dokument** (`im-dokument.ts`): der seitengetreue Import legt hinter jede Seite ein Bild „Seite1“, „Seite2“ …; Name und Lage überstehen das Speichern. Ergänzt werden
+   nur ungelesene Seiten, alles andere bleibt, auch noch nicht gespeicherte Änderungen (`requestSaveDocument`). Kein Original nötig, keine Rückfrage. **Nur das Bild umhängen, nie seinen ganzen
+   Lauf:** der Editor schreibt dort Getipptes in denselben Lauf.
+3. **Fließtext und Folien** haben kein solches Bild: das Original mit demselben Namen, nach einer Rückfrage. Findet sich nichts zu lesen, sagt die App das und
+   rät zum neuen Import (nur bei geöffneten Dateien, ein neues leeres Dokument bleibt still).
+
+- „Geändert“ heißt: seit dem Öffnen je geändert, auch wenn inzwischen gespeichert. Danach gilt das Dokument als ungespeichert (`fb-ocr-ungespeichert`).
+- `zip.ts` entpackt selbst, weil `deflate-raw` in WebViews vor 103 fehlt; jede Datei wird gegen ihre Prüfsumme geprüft.
+- Grenze: Ein Scan mit einem Stempel ab 20 Zeichen gilt im Dokument als gelesen.
+- Proben: `im-dokument.test.ts` 7, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 20 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
+  `ocr-korrektur-probe.mjs` 46. Am Gerät und an echten Scans ungeprüft.
+
+## Schriften gescannter Zeilen (für 0.1.19)
+
+`lib/pdf-import/textkern.ts` fragt den Textkern des PDF-Teils (`schriftErkennen`) nach Schriftart, Größe, Fett und Kursiv jeder gelesenen Zeile; das Seitenbild kommt dafür in eine
+einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern, bleibt es bei Arial, das Lesen hängt nie daran. Rund 2 s mehr je Seite.
+
+- Gemessen am Kandidaten `09b8c0f`: 19 von 24 erfundenen Zeilen ganz richtig. Fett und kursiv zugleich erkennt er noch nicht (1.0.34).
+- Web-App ohne Netz: der Offline-Vorrat nimmt keine `.ttf` auf, dann bleibt es bei Arial.
+- Fließtext: eine ganz fette oder kursive Zeile steht für sich.
+- Proben `textkern.test.ts` 5, Browser `ocr-schriften-probe.mjs` 15 (echter Lesekern, Gegenprobe ohne Textkern). Nicht am Gerät, nicht an echten Scans.
+
+## Maske: „Beschriftung: Wert“ und fremde Sprachen (Messung 22.12.2026, für 0.1.19)
+
+- „Name: Jorin Mooskamp“ als einfache Zeile blieb bis 0.1.18 lesbar, Beschriftungen galten nur in Tabellen. `ausBeschriftung` in `tabellen-angaben.ts` liest sie jetzt auch dort, mehrere
+  hintereinander und englisch („Address: …“); der Wert endet am Satzende. Eine Tabellenzeile zählt höchstens 300 Zellen (20 000 hielten die App über eine Minute an).
+- Behoben mit WPP 1.0.33 (`lib/copilot/fremd.ts`). Ohne Profil blieben in 0.1.18 lesbar: russisch 9 von 11 Angaben (Namen, Anschrift, Geburtsdatum, Pass, Telefon mit 8, ИНН), englisch 6 von 12
+  (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
+- Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
+- **Rufnummer direkt hinter „-“, „/“, „Nr. 4711,“ oder „03.01.2027-“** blieb in 0.1.18 lesbar (Fund HS5 23.12.2026; seine vier Beispiele waren hier schon dicht). `telefon.ts` beginnt jetzt überall
+  außer mitten in einer Zahl und hinter einem Großbuchstaben. Probe `copilot-telefon.test.ts` 10: 33 Formen × 16 Anfänge × 11 Enden, mit Gegenprobe.
+
+## „Mit KI übersetzen“ im PDF-Teil nur mit Maske (Datenschutz, für 0.1.19)
+
+⚠ Fund der Privaten Akte, 23.12.2026, hier an der abgefangenen Anfrage nachgemessen: **bis 0.1.18 ging der Text im Klartext** an den gewählten Anbieter (nur mit eigenem Schlüssel und nach Rückfrage).
+Keine Zwischenfassung (Entscheidung HS5).
+
+- Der Kern ab 1.2.14 fragt `WFP.kiMaske`. Sie steht im **ersten Skript der Seite** (`fb-wfpdf-bruecke.js`, Abschnitt 2d), samt `kiMaskePflicht` für den Kern ab 1.2.15. Lädt die Maske nicht, geht nichts
+  hinaus; fehlt die Brücke, startet der PDF-Teil nicht.
+- Gerechnet wird in `lib/copilot/ki-maske.ts` mit dem Tor des Co-Piloten: erst das ganze Dokument lernen, dann jeden Absatz einzeln verdecken. Einträge mit persönlicher Beschriftung gehen ganz
+  verdeckt hinaus. „darf die KI sehen“ gilt hier nicht. In einer Sprache ohne Regeln wird gefragt.
+- Einstieg über Vite (`ki-maske-klon.ts`); die feste Adresse `dist/fb-ki-maske.js` schreibt `bin/ki-maske-adresse.mjs`.
+- „Mit KI erkennen“ (Seiten als Bild) ist aus, siehe Abschnitt Kern 1.2.16.
+- Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 18 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
+
+### Unabhängige Prüfung durch HS-WPP (23.12.2026, Stand 6f24c28 nicht freigegeben, behoben)
+
+- **Ursache:** Was vorab verdeckt wird (Beschriftung, Fremdsprache, Rufnummer, was das offene Dokument oder eine frühere Nachricht verraten hat), nimmt der gepinnten Maske den Halt für das
+  daneben („Dorf 7“ über „26912 Tönning“).
+- **Das Netz** (`lib/copilot/netz.ts`, Vorschlag HS-WPP): Das ganze Tor der 0.1.18 läuft eingefroren mit (`familienbuero/maske-netz/0.1.18/`, **nie ändern**, Prüfsumme in der Probe), mit genau dem, was
+  es damals gewusst hätte (Profil und alte Regeln, eigenes Gedächtnis je Gespräch). Verdeckt wird die **Vereinigung** (`stellen`, `vereinen` in `tor-dicht.ts`); was das Netz sperrt oder woran es scheitert,
+  geht nicht hinaus. **Neue Funde nie an das Netz geben**, dann kann nichts neu lesbar werden.
+- Vergleich `copilot-alt-neu.test.ts`: Zufallstexte gegen 0.1.18, am Tor und durch die ganze Brücke (Dokument markiert, drei Nachrichten, Kopieren), Ziel 0 neu lesbar. Von Hand mehr:
+  `ZAHL=4000 SAAT=5 npx vitest run …` (rund 8 Minuten).
+- **Zusammenhang (Fund PA):** Suchtreffer kommen ohne Nachbarzeilen, beim Vorlesen steht „[Absatz 3]“ zwischen Straße und Ort. Darum lernt `namenImDokument` am Gerät aus dem ganzen Dokument auch Anschriften
+  und Geburtstage. Personentabellen auch mit „ · “, „ – “, „ / “ (`TRENNER`, nur mit Kopfzeile); „⟦NAME-1⟧ von der Heide“ geht ganz verdeckt hinaus (`NAME_WEITER`). Ohne Kopfzeile bleibt eine solche Zeile lesbar.
+- Werte hinter einer Beschriftung enden vor kleingeschriebenem Satz, Betrag und Datum. „Mit KI übersetzen“ lernt das ganze Dokument einmal (100 Seiten rund 11 s). `nummernEinsetzen` ersetzt für reine
+  Nummern das Suchmuster des Bausteins `werteVerdecken`, dessen Übersetzung je Nummer rund 170 ms kostete; Probe vergleicht beide.
+- Je Befund eine Probe in `copilot-befunde.test.ts`. Der Co-Pilot fragt jetzt auch bei Sprachen ohne Maskenregeln (einmal je Gespräch); lassen sich „Meine Angaben“ nicht öffnen, geht nichts hinaus.
+  Dann: „Erneut versuchen“, oder nach Rückfrage beiseitelegen (`fb-ki-profil-kopie-v1`, verschlossen); wird die Kopie wieder lesbar, lässt sie sich zurückholen, sonst „Alte Kopie löschen“ mit Rückfrage. Ein „alles löschen“ hat das Familienbüro nicht. Die Angaben liegen **nicht
+  im Tresor**, das Geheimnis liegt im selben Speicher: nirgends anderes behaupten.
+- Offen, wie in 0.1.18: „An Ida Brink, …“ mitten in der Zeile und „Eheleute Mara und Malte …“ hinter anderem Text können lesbar bleiben (kommt mit der gemeinsamen Maske).
+
+## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
+
+Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während
+Android nach der Erlaubnis fragte, ging der Stopp im Editor und im Co-Piloten verloren. `lib/sprache/aufnahme-sicher.ts` beendet sofort und schließt ein Mikrofon, das noch aufgeht;
+Editor und Co-Pilot starten **nur über `diktatStarten`** (gibt den Halt sofort zurück), das Testfeld nimmt `aufnehmenSicher`. Sprachkern unverändert; ist er an der Quelle behoben (MR, MX), wird
+die erste Probe in `mikrofon-stopp.test.ts` (17, mit Gegenproben) rot: dann kann der Baustein weg. Browser `editor-mikro-probe.mjs` 25, `sprache-probe.mjs` 35. Echtes Mikrofon ungeprüft.
+
+Drei weitere Fälle (Befund PB, 22.12.2026):
+
+- **Kern scheitert nach dem Öffnen** (kein Tonkanal frei): das Mikrofon blieb an, `aufnehmenSicher` schließt es jetzt.
+- **Android-App:** das Plugin kannte bis 0.1.18 keinen Stopp, bevor es läuft (Erlaubnis-Frage), und fing danach doch an; seit 0.1.19 sagt es den Anfang ab. `androidHoeren` und die Weiche der Brücke
+  im PDF-Teil enden darum sofort und halten an, was dann noch anfängt. Im Testfeld läuft das Einstellen als `vorher` in `aufnehmenSicher`; „Fertig“ gilt auch währenddessen.
+- **Browser mit fest gewähltem Mikrofon:** war schon dicht, auch wenn das Mikrofon des Geräts einspringt; jetzt mit Probe.
+- Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
+  `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
+
+**Stummer Dienst (Befund HS-WPP, 23.12.2026, Android 12):** nahm Androids Erkennung den Auftrag an und schwieg, hörte die App endlos zu. Das Plugin hat jetzt einen Wächter: 4 s ohne jede Antwort →
+`keine-antwort`; verstummt er später 20 s lang, wird neu verbunden, beim dritten Mal in Folge Ende. Dann übernimmt das Sprachfenster des Systems mit dem
+Hinweis „Jetzt hört Google zu“ (Editor, Co-Pilot, PDF-Teil), aber nur, wenn noch kein Wort kam und „Android“ bloß die Vorgabe ist; wer es selbst gewählt hat, bekommt nur die Meldung.
+Über 3 s ohne ein Wort: „Nichts gehört.“ Unser Plugin nutzt kein `createOnDeviceSpeechRecognizer`. Proben `AndroidDiktatPluginTest` 9 (gegen die alte Fassung 3 rot), `android-diktat.test.ts` 11. Nicht am Gerät.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
 
@@ -201,7 +296,7 @@ die Brücke, kommt eine Meldung statt einer fremden Datenbank. Wechsel 0.1.14 �
   werden zerlegt (`LANGE_ANGABE` in `tor-dicht.ts`), kurze Teile („Bo“, „A7“) bleiben dabei. Scheitert die Maske
   trotzdem, geht nichts hinaus, und es erscheint nur ein fester Satz (`stumm`, `fehlerSatz` in `bruecke.ts`). Probe `copilot-telefon.test.ts` 8.
 - Grenzen, lesbar: „0 43 21 98 76 54“, „0 171 2345678“, „[0171] …“, zwei Leerzeichen oder „//“ nach der Vorwahl, Vollbreite- und arabische Ziffern, die zweite Nummer hinter „oder -55“,
-  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter „-“ oder einem Buchstaben.
+  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter einem Großbuchstaben.
   Unnötig verdeckt, kommt richtig zurück: „Pos. 010 020 030 040“, „Kapitel 01-05 06-10“, „Nr.0815/4711“, „12 000 000 Euro“ (die gepinnte Maske selbst).
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
@@ -551,12 +646,23 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
+## Workflow PDF Pro 1.0.33 und Kern 1.2.16 (23.12.2026, für 0.1.19)
+
+- Kern von main @ `31bdc01` (1.2.16 ändert nur Hilfetexte, Datum der Datenschutzseite und das Löschen des Bildmodells). Seit 1.2.15: Speicherloch im Lesekern behoben, `kiMaskePflicht` (ohne Maske sperrt auch der Kern), PDF ohne Reste Fassung 9 im Kern. „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
+- **„Mit KI erkennen“ ist im Familienbüro aus** (`WFP.wegeAus = ['kiErkennen']` in der Brücke; HS5 überließ die Wahl): es schickte ganze Seiten als Bild, das lässt sich nicht verdecken, und Felder findet
+  die App auch auf dem Gerät. „Mit Chrome übersetzen“ und „Mit ChatGPT übersetzen“ bleiben, beide sagen „unverdeckt“ und gehen erst auf einen eigenen Tipp.
+- **Datenschutzseite** `workflow-pdf/impressum.html` weicht kontrolliert ab (`patchImpressum` in `bin/wfpdf-nachziehen.mjs`): Maske statt „Klartext“, ohne den ausgeschalteten Weg, eigenes Datum.
+- Bausteine aus Pro main @ `66e0cf5`: `pro-pdf-rein.js` Fassung 9 (`e0ad3d25…`) und `native-pdf-rein.js` (`c900796f…`), Textkern, „Text ändern“, Geradeziehen; dazu die Maskenregeln
+  `pro-copilot-vorbereiten.mjs` (`51d0e6ca…`) und `pro-copilot-fremd.mjs` (`0d5813f0…`). Prüfsummen von HS5/HS-WPP freigegeben. `pro-copilot-maske.mjs` nutzt das Familienbüro nicht.
+- **`TastaturHilfe.java`** (byte-gleich, `handy/vorlagen/fenster/`): verbindet die Android-Tastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist. Zwei Stellen in der erzeugten
+  `MainActivity`. Dazu `TastenStreifen.java` (Android 15, dunkles System) und `adjustResize` im Manifest (`handy/manifest-anpassen.mjs`). `TastaturHilfe` wirkt auf Startseite, Einstellungen, Co-Pilot und PDF-Teil; **im Editor nicht**, dort sieht sie nur dessen Rahmen und greift nicht ein. Probe `huellen.test.ts`, `TastaturHilfeTest` im Android-Bau.
+- **Fehlertexte der Maske nie anzeigen oder protokollieren.**
+- Proben: `pdf-proben.mjs` pdf-rein 95 · wfpdf-datenverlust 12 · wpp-dokument 72 · wfpdf 32 · ki-maske 18; `ocr-schriften` 15, `ocr-korrektur` 46, `ocr-aeltere` 20. Nicht am Gerät.
+
 ## Offen
 
-- **0.1.19, Textkern:** aus WPP 1.0.33, erst nach dessen Veröffentlichung pinnen; er nimmt auch die unnötige Frage bei „ausfüllbar“ weg. **Fehlertexte der Maske nie anzeigen oder protokollieren.**
-- **0.1.19, OCR für schon importierte Dokumente (Klaus):** der Knopf „OCR“ soll auch ältere Importe ohne neuen Import lesen; heute nur das zuletzt importierte. Unser Teil: Original-PDF je
-  Dokument merken, Lesekern je Seite, Ergebnis an `WFPTextAendern.zeilen(…)` des Textkerns (WPP 1.0.33, erst nach dessen Veröffentlichung pinnen). Schriftart, Größe, Fett/Kursiv
-  von dort, nicht selbst bauen. Zeilen zu Absätzen als reine Funktion ohne App-Abhängigkeit, HS-WPP übernimmt sie später.
+- **0.1.20 (Klaus 23.12.2026):** Impressum, Datenschutz, Haftungsausschluss und Lizenz nur noch in den Einstellungen, keine Fußzeile dafür, mit höchstens zwei Tipps erreichbar. Mit Probe.
+- **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.

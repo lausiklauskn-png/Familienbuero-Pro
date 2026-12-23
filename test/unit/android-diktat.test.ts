@@ -6,7 +6,7 @@ import { einbauen } from '../../handy/plugins-einbauen.mjs';
 import { androidHoeren, androidMoeglich } from '../../lib/sprache/android-diktat';
 import { MIKRO_SPEICHER, androidMikrofon, mikrofone, mikrofonVorschalten } from '../../lib/sprache/mikrofon';
 import { WAHL_SPEICHER, wahl, wegJetzt, type Stand } from '../../lib/sprache/erkennung';
-import { diktieren } from '../../lib/sprache/diktat';
+import { diktatStarten, diktieren } from '../../lib/sprache/diktat';
 
 const warte = () => new Promise((r) => setTimeout(r, 0));
 const w = window as unknown as Record<string, unknown>;
@@ -40,6 +40,8 @@ function gestellt(opt: { startFehler?: string } = {}) {
 }
 
 afterEach(() => {
+  delete w.SpeechRecognition;
+  delete w.webkitSpeechRecognition;
   delete w.Capacitor;
   localStorage.clear();
 });
@@ -95,6 +97,131 @@ describe('Erkennung „Android“', () => {
     expect(P.start).toHaveBeenCalledWith({ language: 'de-DE', mikrofon: 7 });
     P.sende('teil', { text: 'Hallo', fertig: true });
     expect(texte).toEqual(['Hallo']);
+  });
+
+  /** Dazu das Sprachfenster des Systems (Plugin ProSpeech). */
+  const fenster = (antwort: { text?: string }) => {
+    const listen = vi.fn(async () => antwort);
+    (w.Capacitor as { Plugins: Record<string, unknown> }).Plugins.ProSpeech = { listen };
+    return listen;
+  };
+  const h = () => ({ beiText: vi.fn(), beiPhase: vi.fn(), beiEnde: vi.fn(), beiWechsel: vi.fn() });
+
+  it('schweigt der Dienst, übernimmt das Sprachfenster (Befund HS-WPP, 23.12.2026)', async () => {
+    const P = gestellt();
+    const listen = fenster({ text: 'Hallo' });
+    const f = h();
+    await diktieren('de-DE', f);
+    await warte();
+    P.sende('ende', { fehler: 'keine-antwort' });
+    await warte();
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(f.beiText.mock.calls).toEqual([['Hallo']]);
+    expect(f.beiEnde.mock.calls).toEqual([[undefined]]);
+    expect(f.beiWechsel).toHaveBeenCalledTimes(1);
+  });
+  it('wer „Android“ selbst gewählt hat, landet nie von allein bei Google', async () => {
+    localStorage.setItem(WAHL_SPEICHER, JSON.stringify({ weg: 'android' }));
+    const P = gestellt();
+    const listen = fenster({ text: 'x' });
+    const f = h();
+    await diktieren('de-DE', f);
+    await warte();
+    P.sende('ende', { fehler: 'keine-antwort' });
+    await warte();
+    expect([listen.mock.calls.length, f.beiWechsel.mock.calls.length]).toEqual([0, 0]);
+    expect(f.beiEnde.mock.calls).toEqual([['keine-antwort']]);
+  });
+  it('Gegenproben: nach dem ersten Wort, nach „Fertig“, bei anderen Fehlern und ohne Sprachfenster kommt es nicht', async () => {
+    const lauf = async (
+      vorher: (P: ReturnType<typeof gestellt>, s: { stopp(): void }) => void,
+      code: string,
+      mit = true,
+    ) => {
+      const P = gestellt();
+      const listen = mit ? fenster({ text: 'x' }) : vi.fn();
+      if (!mit) {
+        delete w.SpeechRecognition;
+        delete w.webkitSpeechRecognition;
+      }
+      P.stop.mockImplementation(async () => {});
+      const f = h();
+      const s = await diktieren('de-DE', f);
+      await warte();
+      vorher(P, s);
+      P.sende('ende', { fehler: code });
+      await warte();
+      return [listen.mock.calls.length, f.beiEnde.mock.calls[0]?.[0]];
+    };
+    const nichts = () => {};
+    expect(await lauf((P) => P.sende('teil', { text: 'eins', fertig: true }), 'keine-antwort')).toEqual([
+      0,
+      'keine-antwort',
+    ]);
+    expect(await lauf((_, s) => s.stopp(), 'keine-antwort')).toEqual([0, 'keine-antwort']);
+    expect(await lauf(nichts, 'not-allowed')).toEqual([0, 'not-allowed']);
+    expect(await lauf(nichts, 'keine-antwort', false)).toEqual([0, 'keine-antwort']);
+  });
+  it('PDF-Teil: schweigt der Dienst, übernimmt auch dort das Sprachfenster', async () => {
+    const P = gestellt();
+    const listen = fenster({ text: 'Hallo' });
+    const f = { Capacitor: w.Capacitor, localStorage } as unknown as {
+      SpeechRecognition: new () => Record<string, unknown> & { start(): void };
+    };
+    try {
+      new Function('window', readFileSync('familienbuero/wfpdf/fb-wfpdf-bruecke.js', 'utf8'))(f);
+    } catch {
+      // Farben und Rückweg brauchen die ganze Seite; die Weiche steht da schon.
+    }
+    const hoeren = async (vorher: () => void) => {
+      const texte: string[] = [];
+      const r = Object.assign(new f.SpeechRecognition(), {
+        onresult: (e: { results: Array<Array<{ transcript: string }>> }) => texte.push(e.results[0][0].transcript),
+        onerror: (e: { error: string }) => texte.push('!' + e.error),
+        onend: () => texte.push('ende'),
+      });
+      r.start();
+      await warte();
+      vorher();
+      P.sende('ende', { fehler: 'keine-antwort' });
+      await warte();
+      return texte;
+    };
+    expect(await hoeren(() => {})).toEqual(['Hallo', 'ende']);
+    // Gegenprobe: nach dem ersten Wort bleibt es beim Fehler.
+    expect(await hoeren(() => P.sende('teil', { text: 'eins', fertig: true }))).toEqual([
+      'eins',
+      '!audio-capture',
+      'ende',
+    ]);
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(listen).toHaveBeenCalledWith({ language: 'de-DE', prompt: 'Google: Jetzt sprechen' });
+    // Selbst gewählt: kein Wechsel.
+    localStorage.setItem(WAHL_SPEICHER, JSON.stringify({ weg: 'android' }));
+    expect(await hoeren(() => {})).toEqual(['!audio-capture', 'ende']);
+    expect(listen).toHaveBeenCalledTimes(1);
+  });
+  it('„Nichts gehört“ nur nach längerem Zuhören ohne ein Wort', async () => {
+    const uhr = vi.spyOn(Date, 'now');
+    try {
+      const lauf = async (ms: number, wort = false) => {
+        const P = gestellt();
+        const f = h();
+        uhr.mockReturnValue(1000);
+        const d = diktatStarten('de-DE', f);
+        await warte();
+        if (wort) P.sende('teil', { text: 'eins', fertig: true });
+        uhr.mockReturnValue(1000 + ms);
+        d.stopp();
+        await warte();
+        return f.beiEnde.mock.calls;
+      };
+      expect(await lauf(9000)).toEqual([['no-speech']]);
+      expect(await lauf(9000, true)).toEqual([[undefined]]);
+      expect(await lauf(1000)).toEqual([[undefined]]);
+    } finally {
+      uhr.mockRestore();
+    }
   });
 });
 
@@ -157,5 +284,10 @@ describe('Android-Paket: AndroidDiktat', () => {
     expect(d).not.toContain('startActivityForResult');
     expect(d).not.toContain('{appId}');
     expect(r['/p/app/src/main/AndroidManifest.xml']).toContain('android.speech.RecognitionService');
+    // Der Einzeltest des Plugins läuft im Android-Bau mit und kommt nicht in die APK.
+    const test = r[`${java.replace('/main/', '/test/')}/AndroidDiktatPluginTest.java`];
+    expect(test.startsWith(`package ${appId};`)).toBe(true);
+    expect(r['/p/app/build.gradle']).toContain('testImplementation "org.robolectric:robolectric:');
+    expect(r['/p/app/build.gradle']).not.toMatch(/\n\s*implementation "org\.robolectric/);
   });
 });

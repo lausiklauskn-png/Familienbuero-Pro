@@ -82,9 +82,12 @@ describe('Hüllen (Android, Windows)', () => {
       for (const n of [...noetig, ...umstellungen(vorlage)]) expect(werte, n).toContain(n);
       expect(new Set(werte).size).toBe(werte.length);
       expect(eins).toContain('android.intent.action.EDIT');
+      expect(eins).toMatch(/<activity\b[^>]*windowSoftInputMode="adjustResize"[^>]*android:name="\.MainActivity"/);
+      expect(vorlage).not.toContain('windowSoftInputMode');
       // Sonst ist nichts verändert: ohne die beiden Zusätze steht wieder die Vorlage da.
       const ohne = eins
         .replace(/ *<intent-filter android:label[\s\S]*?<\/intent-filter>\n(?= {8}<\/activity>)/, '')
+        .replace(' android:windowSoftInputMode="adjustResize"', '')
         .replace(/configChanges="[^"]*"/, `configChanges="${umstellungen(vorlage).join('|')}"`);
       expect(ohne.replace(/\s+/g, ' ')).toBe(vorlage.replace(/\s+/g, ' '));
       lauf(); // ein zweiter Lauf ändert nichts
@@ -129,7 +132,23 @@ describe('Hüllen (Android, Windows)', () => {
       /super\.onCreate\(savedInstanceState\);\n\s*de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/,
     );
     const pin = JSON.parse(lies('handy/vorlagen/fenster/HERKUNFT.json'));
-    expect(Object.keys(pin.dateien)).toEqual(['FensterRaender.java', 'FensterRaenderTest.java']);
+    expect(Object.keys(pin.dateien)).toEqual([
+      'FensterRaender.java',
+      'FensterRaenderTest.java',
+      'TastaturHilfe.java',
+      'TastaturHilfeTest.java',
+      'TastenStreifen.java',
+      'TastenStreifenTest.java',
+    ]);
+    // Tastatur, die nach dem Antippen mit nichts verbunden ist: angelegt nach dem Start, jede Berührung kommt an und geht weiter.
+    const haupt = r[`${java}/MainActivity.java`];
+    expect(haupt).toMatch(
+      /anInhalt\(this\);\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);\n\s*if \(bridge != null\) tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/,
+    );
+    expect(haupt).toMatch(
+      /super\.onConfigurationChanged\(neu\);\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/,
+    );
+    expect(haupt).toMatch(/tastaturHilfe\.beruehrt\(e\);\n\s*return super\.dispatchTouchEvent\(e\);/);
     for (const [d, sha] of Object.entries(pin.dateien)) {
       const inhalt = r[`/p/app/src/${d.includes('Test') ? 'test' : 'main'}/java/de/familyprojekt/fenster/${d}`];
       expect(createHash('sha256').update(inhalt).digest('hex'), d).toBe(sha);

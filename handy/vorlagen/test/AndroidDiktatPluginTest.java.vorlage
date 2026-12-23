@@ -1,0 +1,186 @@
+package {appId};
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.os.Bundle;
+import android.os.Looper;
+import android.speech.RecognitionService;
+import android.speech.SpeechRecognizer;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.PluginCall;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowPackageManager;
+import org.robolectric.shadows.ShadowSpeechRecognizer;
+
+/** Familienbüro Pro: das Diktat-Plugin auf nachgestelltem Android (Robolectric, ohne Gerät): Stopp, Nachlauf, Erlaubnis-Frage, stummer Dienst. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33, manifest = Config.NONE)
+public class AndroidDiktatPluginTest {
+    private static class Plugin extends AndroidDiktatPlugin {
+        final List<String> gemeldet = new ArrayList<>();
+        PermissionState erlaubnis = PermissionState.GRANTED;
+        PluginCall gefragt;
+
+        @Override public Context getContext() { return RuntimeEnvironment.getApplication(); }
+        @Override public PermissionState getPermissionState(String alias) { return erlaubnis; }
+        @Override protected void requestPermissionForAlias(String alias, PluginCall call, String rueckruf) { gefragt = call; }
+        @Override protected void notifyListeners(String ereignis, JSObject d) {
+            if (ereignis.equals("ende")) gemeldet.add("ende" + d.optString("fehler"));
+            if (ereignis.equals("teil")) gemeldet.add(d.optString("text"));
+        }
+    }
+
+    private static class Aufruf extends PluginCall {
+        Aufruf() { super(null, "AndroidDiktat", "1", "start", new JSObject()); }
+        @Override public void resolve() { }
+        @Override public void resolve(JSObject d) { }
+        @Override public void reject(String text, String code) { throw new AssertionError(code + ": " + text); }
+    }
+
+    private final Plugin plugin = new Plugin();
+
+    @Before public void erkennungsdienst() throws Exception {
+        ShadowPackageManager pm = shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
+        ComponentName dienst = new ComponentName("test.dienst", "test.dienst.Erkennung");
+        pm.addServiceIfNotPresent(dienst);
+        pm.addIntentFilterForService(dienst, new IntentFilter(RecognitionService.SERVICE_INTERFACE));
+    }
+
+    private void warte(long ms) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)); }
+    private void start() { plugin.start(new Aufruf()); warte(1); }
+    private void stopp() { plugin.stop(new Aufruf()); warte(1); }
+
+    private void gehoert(String text) {
+        Bundle b = new Bundle();
+        b.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, new ArrayList<>(Arrays.asList(text)));
+        shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnResults(b);
+    }
+
+    @Test public void derNachlaufEinesStoppsBeendetKeinNeuesDiktat() {
+        start();
+        stopp();
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins", "ende"), plugin.gemeldet);
+        warte(500);
+        start();
+        dienst().triggerOnReadyForSpeech(new Bundle());
+        warte(4000);
+        gehoert("zwei");
+        warte(200);
+        assertEquals(Arrays.asList("eins", "ende", "zwei"), plugin.gemeldet);
+    }
+
+    @Test public void ohneLetztenAbschnittEndetEsNachDreiSekunden() {
+        start();
+        stopp();
+        warte(2500);
+        assertEquals(Arrays.asList(), plugin.gemeldet);
+        warte(600);
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+    }
+
+    private void erlaubt() throws Exception {
+        plugin.erlaubnis = PermissionState.GRANTED;
+        java.lang.reflect.Method m = AndroidDiktatPlugin.class.getDeclaredMethod("nachErlaubnis", PluginCall.class);
+        m.setAccessible(true);
+        m.invoke(plugin, plugin.gefragt);
+        warte(1);
+    }
+
+    @Test public void einStoppWaehrendDerErlaubnisFrageSagtDenAnfangAb() throws Exception {
+        plugin.erlaubnis = PermissionState.PROMPT;
+        start();
+        assertNotNull(plugin.gefragt);
+        stopp();
+        stopp();
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+        erlaubt();
+        assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        warte(4000);
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+        // Das nächste Diktat hört wieder zu.
+        start();
+        gehoert("eins");
+        assertEquals(Arrays.asList("ende", "eins"), plugin.gemeldet);
+    }
+
+    @Test public void ohneStoppHoertEsNachDerErlaubnisZu() throws Exception {
+        plugin.erlaubnis = PermissionState.PROMPT;
+        start();
+        erlaubt();
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    private ShadowSpeechRecognizer dienst() { return shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()); }
+
+    @Test public void antwortetDerDienstNieEndetEsMitMeldung() {
+        start();
+        warte(3900);
+        assertEquals(Arrays.asList(), plugin.gemeldet);
+        warte(200);
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+        warte(60000);
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+    }
+
+    @Test public void meldetErSichBereitUndSchweigtDannWirdZweimalNeuVerbunden() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        for (int i = 0; i < 3; i++) {
+            assertEquals(Arrays.asList(), plugin.gemeldet);
+            dienst().triggerOnReadyForSpeech(new Bundle());
+            warte(20100);
+        }
+        assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);
+        assertTrue(shadowOf(erster).isDestroyed());
+    }
+
+    @Test public void nachDemNeuVerbindenKommtWiederText() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        dienst().triggerOnReadyForSpeech(new Bundle());
+        warte(20100);
+        assertNotSame(erster, ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    /** Gegenprobe: eine lange Sprechpause beendet nichts, solange der Dienst hört. */
+    @Test public void einePauseIstKeinVerstummen() {
+        start();
+        SpeechRecognizer erster = ShadowSpeechRecognizer.getLatestSpeechRecognizer();
+        dienst().triggerOnReadyForSpeech(new Bundle());
+        for (int i = 0; i < 20; i++) { dienst().triggerOnRmsChanged(0f); warte(15000); }
+        for (int i = 0; i < 10; i++) { dienst().triggerOnError(SpeechRecognizer.ERROR_NO_MATCH); warte(6000); }
+        assertSame(erster, ShadowSpeechRecognizer.getLatestSpeechRecognizer());
+        gehoert("eins");
+        assertEquals(Arrays.asList("eins"), plugin.gemeldet);
+    }
+
+    @Test public void nachDemStoppMeldetDerWaechterNichtsMehr() {
+        start();
+        stopp();
+        warte(60000);
+        assertEquals(Arrays.asList("ende"), plugin.gemeldet);
+    }
+}

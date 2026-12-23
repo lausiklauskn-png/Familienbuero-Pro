@@ -1,11 +1,18 @@
 // Familienbüro Pro: Co-Pilot · Telefonnummern ohne „Tel.“ davor (Fund HS-WPP, 22.12.2026). Die gepinnte Maske kennt „0171 2345678“ und
 // „+49 171 2345678“; mit Klammern („+49 (0) 4321 987654“, „(04321) 987654“), mit „ / “ oder am Stück („01712345678“) blieben sie lesbar.
 // Erst eine einfache Reihe aus Ziffern und Trennern, dann wird sie Gruppe für Gruppe angesehen: kein verschachteltes Muster.
-// Eine Zahl davor („Lindenweg 12 (04321) …“) stört nicht, ein Punkt nur hinter einer Zahl („3.0…“), nicht hinter einem Kürzel („Fon.“).
-// Ausgenommen sind Tausendergruppen („12 000 000“, „10 005 000 000“) und Zählungen („5 0 10 20“).
+// Davor darf fast alles stehen, auch ohne Leerzeichen: „melden,0431 …“, „Handy-0171 …“, „am 03.01.2027,0171 …“, „Nr. 4711/0171 …“ (Fund HS5,
+// 23.12.2026: dahinter und am Satzende blieb die Nummer lesbar), „Lindenweg 12 (04321) …“, „Fon.0431 …“. Nur nicht mitten in einer Zahl
+// („3.0…“, „1.012.345.678“), nicht in einem Datum („2026-03-10 0152…“) und nicht hinter einem Großbuchstaben (Kennzeichen, IBAN).
+// Hängt etwas mit Ziffern oder Großbuchstaben davor („KD-0012…“, „10-0234 5678“), geht es mit: sonst bliebe der Anfang der Nummer lesbar.
+// Ausgenommen sind Tausendergruppen („12 000 000“, „10,005 000 000“) und Zählungen („5 0 10 20“).
 const REIHE =
-  /(?<![\p{L}\p{N}+-]|(?<!\p{L})[.,/])(?<!\p{N} (?=0(?:0(?:0|\d?(?!\d))| (?!\d{1,3}(?: \d{1,3}){0,2} ?\/))))(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
+  /(?<![\p{Lu}\p{N}]|\p{N}\.)(?<!\d{4}-(?=\d\d-\d\d(?!\d))|\d{4}-\d\d-(?=\d\d(?!\d))|(?<!\d)\d{1,2}-(?=\d{1,2}-\d{4}(?!\d)))(?<!\p{N}[ ,/-](?=0(?:0(?:0|\d?(?!\d))| (?!\d{1,3}(?: \d{1,3}){0,2} ?\/))))(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
 const DATUM = /(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})(?!\d)/;
+const GANZES_DATUM = /^(?:\d{1,2}([.-])\d{1,2}\1\d{4}|\d{1,2}[./]\d{4})$/;
+/** Was ohne Leerzeichen vor dem Strich hängt und zur Nummer gehören kann, kein Datum und kein Wort. */
+const VORSPANN =
+  /(?<![\p{L}\p{N}./-])(?!\d{1,2}[.-]\d{1,2}[.-]\d{2,4}-|\d{4}-\d\d-\d\d-)(?=[\p{Lu}\d./-]*-$)[\p{Lu}\d][\p{Lu}\d./-]{0,20}-$/u;
 /** „01-12-2026“ und „01/2026“: Vorwahlen haben mindestens drei Ziffern. */
 const DATUM_VORN = /^(?:\d{1,2}-\d{1,2}-|\d{1,2}\/)(?:19|20)\d{2}(?!\d)/;
 /** Zwischen zwei Gruppen steht höchstens ein Zeichen mit einem Leerzeichen davor und dahinter. */
@@ -39,11 +46,12 @@ export function telefoneFinden(text: string): Array<{ ab: number; bis: number }>
         trenner = naechste ? m[0].slice(gruppen[i].bis, naechste.ab) : null,
         von = gruppen[start].ab - (m[0][gruppen[start].ab - 1] === '(' ? 1 : 0),
         bisher = ziffern(m[0].slice(von, gruppen[i].bis)).length;
+      // Hinter einem Datum trennt jedes Zeichen („03.01.2027-0171 …“), sonst nicht der Strich: „04321 98765-012“ hat eine Durchwahl.
       const neu =
         naechste !== undefined &&
-        bisher >= 8 &&
-        /^(?: |, ?| ?\()/.test(trenner!) &&
-        /^(?:\+|00|0\d{2,})/.test(naechste.t);
+        (GANZES_DATUM.test(m[0].slice(gruppen[start].ab, gruppen[i].bis))
+          ? /^(?:\+|0)/.test(naechste.t)
+          : bisher >= 8 && /^(?: |, ?| ?\()/.test(trenner!) && /^(?:\+|00|0\d{2,})/.test(naechste.t));
       if (naechste && !neu && TRENNER.test(trenner!)) continue;
       // Vom Ende her kürzen, bis es eine Nummer ist („… 987654 12.03.2026“).
       for (let e = i; e >= start; e--) {
@@ -56,7 +64,8 @@ export function telefoneFinden(text: string): Array<{ ab: number; bis: number }>
         const nach = text.slice(m.index! + bis, m.index! + bis + 2);
         // Mitten in einer längeren Zahl oder einem Betrag ist Schluss mit Raten.
         if (e === i && /^(?:\p{L}|\p{N}|[.,]\d)/u.test(nach)) continue;
-        aus.push({ ab: m.index! + ab, bis: m.index! + bis });
+        const vor = von ? null : VORSPANN.exec(text.slice(Math.max(0, m.index! - 24), m.index! + ab));
+        aus.push({ ab: m.index! + ab - (vor?.[0].length ?? 0), bis: m.index! + bis });
         break;
       }
       start = i + 1;

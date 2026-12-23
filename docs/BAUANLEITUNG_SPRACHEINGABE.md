@@ -36,8 +36,8 @@ Quelle ist **Familienbüro Pro, `main` nach PR „Spracheingabe: Android ohne Fe
 
 | Datei                                             | SHA-256                                                            | was                                                                                                           |
 | ------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `handy/vorlagen/AndroidDiktatPlugin.java.vorlage` | `9a3d4b275e280c983fabc958aa188166b896b5208e77725f44ec02f374328253` | Capacitor-Plugin „AndroidDiktat“, `{appId}` wird beim Einbauen durch das Paket ersetzt                        |
-| `lib/sprache/android-diktat.ts`                   | `3617ab15b477dc7b23a7e2847d7d702f6e6dac7e64f7af691c158fcc66374b96` | Brücke im Web-Teil: `androidMoeglich()`, `androidHoeren(sprache, {beiText, beiTeil, beiEnde}, win, mikrofon)` |
+| `handy/vorlagen/AndroidDiktatPlugin.java.vorlage` | `c6c348e59c09a7e95bd6dab248e84f5f9bae7bb85eb99161640954c072cc6848` | Capacitor-Plugin „AndroidDiktat“, `{appId}` wird beim Einbauen durch das Paket ersetzt                        |
+| `lib/sprache/android-diktat.ts`                   | `0b03cbfa3be719d0034c6e22c1bc7e61d033ecae56f89864831d278f9be7c8a2` | Brücke im Web-Teil: `androidMoeglich()`, `androidHoeren(sprache, {beiText, beiTeil, beiEnde}, win, mikrofon)` |
 | `lib/sprache/mikrofon.ts`                         | `f137a585c0b82b8c25e9542ea2840ba7b46290f740b74950e7fe2f7ec3aa8349` | Mikrofon-Liste, Wahl (`fb-mikrofon`), `mikrofonVorschalten()` vor `getUserMedia`                              |
 
 Apps ohne Bauschritt (reines JS, z. B. Private Akte, Private Brain Pro): die beiden `.ts` sind typfreies JS bis auf Typangaben; dort
@@ -45,7 +45,7 @@ einmal mit `esbuild --format=esm` übersetzen und das Ergebnis samt Quell-SHA ei
 
 ## 1. Android: das Plugin
 
-`AndroidDiktatPlugin` (rund 240 Zeilen) – das Wesentliche, damit man es versteht und prüfen kann:
+`AndroidDiktatPlugin` (rund 290 Zeilen) – das Wesentliche, damit man es versteht und prüfen kann:
 
 - `SpeechRecognizer.createSpeechRecognizer(context)` auf dem Haupt-Thread, **kein** `startActivityForResult` – darum kein Fenster. Es
   hört der Erkennungsdienst, den das Gerät eingestellt hat (Samsung oder Google), wie bei der Spracheingabe der Tastatur.
@@ -53,8 +53,11 @@ einmal mit `esbuild --format=esm` übersetzen und das Ergebnis samt Quell-SHA ei
   (`EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS`, `…POSSIBLY_COMPLETE…`), ab Android 13 `EXTRA_SEGMENTED_SESSION`.
 - **Pausen:** endet ein Abschnitt (`onResults`, `onEndOfSegmentedSession`, `ERROR_NO_MATCH`, `ERROR_SPEECH_TIMEOUT`), wird sofort neu
   gestartet. Erst `stop()` (der zweite Tipp) beendet. Andere Fehler: bis zu 5 neue Versuche mit 400 ms Abstand, dann `ende`.
+- **Stummer Dienst:** kommt 4 s nach dem Start gar kein Rückruf, endet es mit `keine-antwort`; verstummt er später 20 s lang, wird neu
+  verbunden, beim dritten Mal in Folge endet es ebenso. Der Web-Teil öffnet dann das
+  Sprachfenster, wenn noch kein Wort kam und „Android“ nur die Vorgabe ist, mit dem Hinweis, dass jetzt Google zuhört.
 - Ereignisse an den Web-Teil: `teil {text, fertig}` (nur `fertig: true` wird eingefügt), `zustand {hoert}`, `ende {fehler}`.
-  Fehler-Namen wie im Browser: `not-allowed`, `audio-capture`, `network`, `language-not-supported`.
+  Fehler-Namen wie im Browser: `not-allowed`, `audio-capture`, `network`, `language-not-supported`, dazu `keine-antwort`.
 - Erlaubnis `RECORD_AUDIO` über Capacitor (`@Permission alias "mikro"`), beim ersten `start`.
 - **Mikrofon (Bluetooth, USB):** `mikrofone()` liest `AudioManager.getAvailableCommunicationDevices()` (Android 12+, sonst leere
   Liste); `start({mikrofon: id})` bzw. `mikrofonSetzen({id})` setzt `MODE_IN_COMMUNICATION` + `setCommunicationDevice`,

@@ -1,0 +1,59 @@
+/* „Text ändern“ (pro-text-aendern.js) */
+.seite { --ta-blau: #1d4ed8; }
+.wpp-ta-lage { position: absolute; inset: 0; z-index: 9; cursor: text; }
+.wpp-ta-z { position: absolute; transform-origin: 0 0; box-sizing: content-box; margin: -2px; padding: 1px; border: 1px solid rgba(29, 78, 216, .32); border-radius: 3px; background: rgba(29, 78, 216, .045); cursor: text; min-height: 0; min-width: 0; touch-action: manipulation; }
+/* Tippfläche mindestens 24 px hoch, ohne die Zeile größer zu zeigen */
+.wpp-ta-z::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 24px); transform: translateY(-50%); }
+.wpp-ta-z:hover, .wpp-ta-z:focus-visible { border-color: #1d4ed8; background: rgba(29, 78, 216, .12); outline: 0; box-shadow: 0 0 0 1px #1d4ed8; }
+.wpp-ta-z.auf { visibility: hidden; }
+.wpp-ta-lage.schreibt .wpp-ta-z { border-color: rgba(29, 78, 216, .14); background: none; }
+.wpp-ta-box { box-shadow: 0 0 0 2px var(--grund, transparent); position: absolute; transform-origin: 0 0; z-index: 2; box-sizing: border-box; outline: 1.5px solid #1d4ed8; outline-offset: 2px; border-radius: 1px; line-height: 1.1; white-space: pre; font-kerning: none; }
+.wpp-ta-spiegel { display: block; white-space: pre; min-width: 1ch; padding-right: 2px; }
+.wpp-ta-box .wpp-ta-feld { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; font: inherit; line-height: inherit; color: inherit; letter-spacing: 0; outline: 0; font-kerning: none; box-shadow: none; border-radius: 0; min-height: 0; }
+.wpp-ta-box:has(.wpp-ta-feld) .wpp-ta-spiegel { visibility: hidden; }
+.wpp-ta-pille { position: fixed; z-index: 45; display: flex; align-items: center; gap: .25rem; padding: .1875rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; box-shadow: 0 6px 18px rgba(20, 24, 33, .2); }
+.wpp-ta-pille.gross { width: min(26rem, calc(100vw - 8px)); border-radius: .75rem; }
+.wpp-ta-pille.gross .wpp-ta-feld { flex: 1 1 auto; min-width: 0; height: 2rem; padding: 0 .5rem; border: 1px solid #c9ced8; border-radius: .5rem; font-size: 1rem; background: #fff; color: #16181d; }
+.wpp-ta-k { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 1px solid #dfe2e8; border-radius: 50%; background: #fff; color: #16181d; font-size: 1rem; line-height: 1; cursor: pointer; }
+.wpp-ta-k.ok { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wpp-ta-schrift { font-size: .8125rem; font-weight: 400; } .wpp-ta-schrift.fett { font-weight: 700; } .wpp-ta-schrift.kursiv { font-style: italic; font-family: Georgia, serif; } .wpp-ta-schrift[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; } .wpp-ta-schrift:disabled { opacity: .4; }
+.wpp-ta-pille:has(.wpp-ta-reihe:not([hidden])) { flex-wrap: wrap; border-radius: 1rem; max-width: min(14.5rem, calc(100vw - 8px)); } .wpp-ta-pille.gross:has(.wpp-ta-reihe) { flex-wrap: wrap; max-width: none; } .wpp-ta-reihe { display: flex; gap: .25rem; flex: 0 0 100%; } .wpp-ta-reihe[hidden] { display: none; }
+.wpp-ta-nur { flex: 0 0 auto; height: 1.75rem; min-height: 0; padding: 0 .625rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; color: #16181d; font-size: .75rem; line-height: 1; font-weight: 500; white-space: nowrap; cursor: pointer; } .wpp-ta-nur[aria-pressed="true"] { background: #e8efff; border-color: #1d4ed8; color: #1d4ed8; }
+.wpp-ta-pille.rechnet { opacity: .7; } .wpp-ta-pille.rechnet .wpp-ta-k { pointer-events: none; } .wpp-ta-pille.rechnet .ok { animation: wppTaPuls 1s ease-in-out infinite; }
+@keyframes wppTaPuls { 50% { opacity: .35; } }
+.wpp-ta-leiste { position: fixed; z-index: 31; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: calc(4px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .375rem; max-width: calc(100vw - 8px); box-sizing: border-box; padding: .25rem .375rem .25rem .75rem; border: 1px solid #dfe2e8; border-radius: 1rem; background: #fff; box-shadow: 0 8px 24px rgba(20, 24, 33, .16); font-size: .8125rem; color: #16181d; }
+.wpp-ta-leiste .wpp-pille28, .wpp-ta-frage .wpp-pille28 { height: 1.75rem; min-height: 0; padding: 0 .75rem; border: 1px solid #dfe2e8; border-radius: 999px; background: #fff; color: #16181d; font-size: .8125rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.wpp-ta-leiste .wpp-ta-fertig, .wpp-ta-frage .wpp-ta-fertig { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.wpp-ta-an #edFlaeche { padding-bottom: calc(var(--wpp-ta-u, 0px) + 8px); }
+.wpp-ta-an .toast { bottom: calc(var(--wpp-ta-u2, 3.25rem) + env(safe-area-inset-bottom, 0px)) !important; }
+.wpp-ta-frage { width: min(28rem, calc(100vw - 24px)); box-sizing: border-box; padding: 1rem; border: 1px solid #dfe2e8; border-radius: 1rem; background: #fff; color: #16181d; box-shadow: 0 16px 48px rgba(20, 24, 33, .3); }
+.wpp-ta-frage::backdrop { background: rgba(20, 24, 33, .35); }
+.wpp-ta-frage h2 { margin: 0 0 .5rem; font-size: 1rem; } .wpp-ta-frage p { margin: 0 0 .875rem; font-size: .875rem; line-height: 1.45; } .wpp-ta-frage-k { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+@media (prefers-reduced-motion: reduce) { .wpp-ta-pille.rechnet .ok { animation: none; } }
+@media print { .wpp-ta-lage, .wpp-ta-leiste, .wpp-ta-pille { display: none !important; } }
+/* Doppeltipp beim Lesen: nur die eine Zeile, keine Rahmen, keine Leiste unten; andere Zeilen nehmen keinen Tipp */
+.wpp-ta-direkt .wpp-ta-lage { pointer-events: none; } .wpp-ta-direkt .wpp-ta-box { pointer-events: auto; } .wpp-ta-direkt .wpp-ta-z { visibility: hidden; }
+/* Die Seitenzahl erscheint beim Heranrollen und läge auf der Schrift */
+body:has(.wpp-ta-box) #wppDokPille { visibility: hidden; }
+.wpp-ta-liest { position: absolute; z-index: 9; display: inline-flex; align-items: center; gap: .4rem; transform: translateY(-50%); padding: .25rem .625rem; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: .8125rem; font-weight: 500; line-height: 1.3; white-space: nowrap; box-shadow: 0 4px 14px rgba(20, 24, 33, .28); pointer-events: none; }
+.wpp-ta-liest i { width: .75rem; height: .75rem; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; border-radius: 50%; animation: wppTaDreh .9s linear infinite; } @keyframes wppTaDreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wpp-ta-liest i { animation: none; } }
+/* Zustand der Texterkennung im Titel (native-ocr.js) */
+.wpp-dok-titel { display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: .375rem; }
+.wpp-dok-titel > .wpp-dok-pfad, .wpp-dok-titel > .wpp-ocr-zeile { grid-column: 1 / -1; min-width: 0; }
+.wpp-dok-titel > .wpp-text-stand { min-width: 0; padding: 0; margin: 0; border: 0; background: none; font-size: .6875rem; line-height: 1.15; font-weight: 500; color: #555b66; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; position: relative; }
+.wpp-dok-titel > .wpp-text-stand[data-stand="gelesen"] { color: #15803d; }
+.wpp-dok-titel > button.wpp-text-stand { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow: visible; }
+.wpp-dok-titel > button.wpp-text-stand::after { content: ''; position: absolute; inset: 50% -4px auto; height: 24px; transform: translateY(-50%); }
+.wpp-dok-titel:has(> .wpp-ocr-zeile:not([hidden])) > .wpp-text-stand { display: none; }
+/* Erkannt/enthalten: ein Tipp erklärt es; Tippfläche 24 px, ohne etwas zu verschieben */
+.wpp-dok-titel > span.wpp-text-stand { cursor: pointer; box-sizing: content-box; padding-block: .1875rem .55rem; margin-block: -.1875rem -.55rem; }
+.wpp-dok-titel > span.wpp-text-stand:focus-visible { outline: 2px solid #1d4ed8; outline-offset: -2px; border-radius: .25rem; }
+/* Der Zustand steht vorn, dahinter Seiten und Speicher-Meldung: die wechselt oft und darf nichts verschieben */
+.wpp-dok-titel > .wpp-text-stand { grid-row: 2; grid-column: 1; } .wpp-dok-titel > .wpp-dok-zeile2 { grid-row: 2; grid-column: 1 / -1; } .wpp-dok-titel:has(> .wpp-text-stand) > .wpp-dok-zeile2 { grid-column: 2; }
+/* Handy: Kurzform („T✓“, „Text lesen“) – neben Seitenzahl und Speicher-Meldung ist nicht mehr Platz, der ganze Satz bleibt für Vorleser und als title */
+@media (max-width: 600px) { .wpp-dok-titel { column-gap: .1875rem; } .wpp-dok-titel > .wpp-text-stand { font-size: 0; align-self: center; min-width: 1.25rem; } .wpp-dok-titel > span.wpp-text-stand { padding: 0 .25rem .9rem; margin: 0 -.25rem -.9rem; } .wpp-dok-titel > .wpp-text-stand::before { content: attr(data-kurz); font-size: .6875rem; } .wpp-dok-titel:has(> button.wpp-text-stand) .wpp-dok-unter { display: none; } }
+@media (max-width: 600px) { .wpp-ta-leiste:has([data-ta="original"], [data-ta="rueck"]) .wpp-ta-hin { display: none; } }
+/* Sehr niedriges Fenster (native-dokument.css): eine Kopfzeile, wie die übrige Unterzeile */
+html.wpp-niedrig .wpp-dok-titel { display: flex !important; }
+html.wpp-niedrig .wpp-dok-titel > .wpp-text-stand { display: none; }

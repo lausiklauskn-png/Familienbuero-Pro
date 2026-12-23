@@ -18,6 +18,9 @@
 //      Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67: sonst verlöre der Arbeitsplatz oder das Backup den Zugriff).
 //   6. Handy-Ränder (22.12.2026): FensterRaender byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/fenster/, Pin HERKUNFT.json) samt Einzeltest;
 //      eine Zeile nach super.onCreate. Capacitors eigener Abstand ist dafür aus (SystemBars.insetsHandling in capacitor.config.json).
+//      Dazu TastaturHilfe (23.12.2026): verbindet die Bildschirmtastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist.
+//      TastenStreifen: Android 15 mit dunklem System zeigt die Handy-Tasten sonst kaum sichtbar.
+//   7. AndroidDiktatPluginTest: das Diktat-Plugin auf nachgestelltem Android (Robolectric, nur für Tests, nicht in der APK).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
 // Jede Stelle muss genau einmal treffen, sonst Abbruch ohne Änderung (die Vorlage von Capacitor hat sich geändert).
@@ -25,6 +28,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPIEGEL } from './maven-spiegel.mjs';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 export const ISOLATION_ALT = 'if (w != null && "localhost".equals(u.getHost()) && r.isForMainFrame()) {';
@@ -120,6 +124,15 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
       `\ndependencies {\n    implementation "androidx.webkit:webkit:\${rootProject.ext.has('androidxWebkitVersion') ? rootProject.ext.androidxWebkitVersion : '1.12.1'}"\n`,
       'androidx.webkit',
     );
+  if (!gradle.includes('org.robolectric:robolectric'))
+    gradle =
+      einmal(
+        gradle,
+        '\ndependencies {\n',
+        '\ndependencies {\n    testImplementation "org.robolectric:robolectric:4.16.1"\n',
+        'Robolectric',
+      ) +
+      `\n// Familienbüro Pro: das nachgestellte Android der Einzeltests kommt über Googles Spiegel (Maven Central drosselt).\ntasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', '${SPIEGEL.replace(/\/$/, '')}'; testLogging { events 'passed', 'failed', 'skipped' } }\n`;
   const ablage = einmal(
     einmal(
       lies(join(HIER, 'vorlagen', 'ModellAblagePlugin.java.vorlage')),
@@ -154,12 +167,24 @@ export function einbauen(projekt, appId, lies = (p) => readFileSync(p, 'utf8')) 
     );
   const sprachfenster = lies(join(HIER, 'vorlagen', 'SprachfensterPlugin.java.vorlage')).replaceAll('{appId}', appId);
   const diktat = lies(join(HIER, 'vorlagen', 'AndroidDiktatPlugin.java.vorlage')).replaceAll('{appId}', appId);
+  const diktatTest = lies(join(HIER, 'vorlagen', 'test', 'AndroidDiktatPluginTest.java.vorlage')).replaceAll(
+    '{appId}',
+    appId,
+  );
   const main = `package ${appId};
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (tastaturHilfe != null) tastaturHilfe.beruehrt(e);
+        return super.dispatchTouchEvent(e);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SprachfensterPlugin.class);
@@ -169,6 +194,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this);
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
+        if (bridge != null) tastaturHilfe = new de.familyprojekt.fenster.TastaturHilfe(this, bridge.getWebView());
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration neu) {
+        super.onConfigurationChanged(neu);
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
     }
 }
 `;
@@ -181,6 +214,7 @@ public class MainActivity extends BridgeActivity {
       [join(java, 'SprachfensterPlugin.java')]: sprachfenster,
       [join(java, 'AndroidDiktatPlugin.java')]: diktat,
       [join(java, 'ArbeitsplatzPlugin.java')]: arbeitsplatz,
+      [join(projekt, 'app', 'src', 'test', 'java', ...appId.split('.'), 'AndroidDiktatPluginTest.java')]: diktatTest,
       [join(java, 'Freigaben.java')]: freigaben,
       [pfadePfad]: pfade,
       ...update,
@@ -200,6 +234,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(p, inhalt);
   }
   console.log(
-    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Fensterränder · Mikrofon · androidx.webkit`,
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Fensterränder · Tastatur · Mikrofon · androidx.webkit`,
   );
 }

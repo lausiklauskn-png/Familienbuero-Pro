@@ -283,6 +283,8 @@ export interface OcrQuelle {
   ziel: 'text' | 'folien';
   /** Seiten ohne Text, die noch nicht gelesen sind. */
   offen: number;
+  /** Wann importiert (seit 0.1.19). */
+  zeit?: number;
 }
 
 const DB = 'FamilienbueroOCR1';
@@ -297,33 +299,92 @@ function dbOeffnen(): Promise<IDBDatabase> {
   });
 }
 
-/** Nur das zuletzt importierte Dokument (ein Eintrag): genug für „das gerade offene Dokument“. */
-export async function quelleMerken(q: OcrQuelle | null): Promise<void> {
+/** Bis 0.1.18 lag hier nur das zuletzt importierte Dokument. */
+const FRUEHER = 'letzte';
+/** So viele Originale bleiben höchstens liegen, die ältesten gehen zuerst. */
+export const QUELLEN_ZAHL = 20;
+export const QUELLEN_BYTES = 200 * 1024 * 1024;
+
+/** Fingerabdruck einer Datei: nur daran ist sicher zu erkennen, dass ein Dokument noch genau so ist, wie der Import es gebaut hat. */
+export async function fingerabdruck(datei: Blob): Promise<string> {
+  const summe = await crypto.subtle.digest('SHA-256', await datei.arrayBuffer());
+  return Array.from(new Uint8Array(summe), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function fach<T>(
+  modus: IDBTransactionMode,
+  tun: (f: IDBObjectStore, fertig: (wert: T) => void) => void,
+): Promise<T> {
+  const db = await dbOeffnen();
   try {
-    const db = await dbOeffnen();
-    await new Promise<void>((ok, nein) => {
-      const tx = db.transaction(FACH, 'readwrite');
-      if (q) tx.objectStore(FACH).put(q, 'letzte');
-      else tx.objectStore(FACH).delete('letzte');
-      tx.oncomplete = () => ok();
+    return await new Promise<T>((ok, nein) => {
+      const tx = db.transaction(FACH, modus);
+      let wert: T;
+      tx.oncomplete = () => ok(wert);
       tx.onerror = () => nein(tx.error);
+      tx.onabort = () => nein(tx.error);
+      tun(tx.objectStore(FACH), (w) => (wert = w));
     });
+  } finally {
     db.close();
-  } catch {
-    // Ohne Speicher geht nur das Lesen beim Import, nicht nachträglich.
   }
 }
 
-export async function quelleHolen(): Promise<OcrQuelle | null> {
+/** Alle gemerkten Originale, das jüngste zuerst. */
+const alleQuellen = (f: IDBObjectStore, dann: (liste: { schluessel: string; q: OcrQuelle }[]) => void): void => {
+  const liste: { schluessel: string; q: OcrQuelle }[] = [];
+  const zeiger = f.openCursor();
+  zeiger.onsuccess = () => {
+    const z = zeiger.result;
+    if (!z) return dann(liste.sort((a, b) => (b.q.zeit ?? 0) - (a.q.zeit ?? 0)));
+    liste.push({ schluessel: String(z.key), q: z.value as OcrQuelle });
+    z.continue();
+  };
+};
+
+/** Das Original zu der gebauten Datei merken, je Dokument. Nur für Dokumente mit ungelesenen Scan-Seiten. */
+export async function quelleMerken(gebaut: Blob, q: OcrQuelle): Promise<void> {
   try {
-    const db = await dbOeffnen();
-    const q = await new Promise<OcrQuelle | null>((ok, nein) => {
-      const anfrage = db.transaction(FACH, 'readonly').objectStore(FACH).get('letzte');
-      anfrage.onsuccess = () => ok((anfrage.result as OcrQuelle | undefined) ?? null);
-      anfrage.onerror = () => nein(anfrage.error);
+    const schluessel = await fingerabdruck(gebaut);
+    await fach<void>('readwrite', (f) => {
+      f.put({ ...q, zeit: Date.now() }, schluessel);
+      alleQuellen(f, (liste) => {
+        let bytes = 0;
+        liste.forEach((e, i) => {
+          bytes += e.q.pdf.size;
+          // Das eben Gemerkte bleibt immer, auch wenn es allein über der Grenze liegt.
+          if (i > 0 && (i >= QUELLEN_ZAHL || bytes > QUELLEN_BYTES)) f.delete(e.schluessel);
+        });
+      });
     });
-    db.close();
-    return q;
+  } catch {
+    // Ohne Speicher (oder voll) geht das Nachlesen nur aus dem Seitenbild im Dokument.
+  }
+}
+
+/** Das Dokument ist gelesen: sein Original wird nicht mehr gebraucht. */
+export async function quelleVergessen(schluessel: string): Promise<void> {
+  await fach<void>('readwrite', (f) => void f.delete(schluessel)).catch(() => undefined);
+}
+
+export interface Quellenfund {
+  schluessel: string;
+  q: OcrQuelle;
+  /** Die offene Datei ist genau die, die der Import gebaut hat: nichts zu verlieren. */
+  unveraendert: boolean;
+}
+
+/** Das Original zu einem offenen Dokument: am Inhalt, sonst das jüngste mit demselben Namen (dann muss gefragt werden). */
+export async function quelleFinden(name: string, datei?: Blob): Promise<Quellenfund | null> {
+  try {
+    const abdruck = datei ? await fingerabdruck(datei) : '';
+    return await fach<Quellenfund | null>('readonly', (f, fertig) =>
+      alleQuellen(f, (liste) => {
+        const genau = liste.find((e) => e.schluessel === abdruck);
+        const treffer = genau ?? liste.find((e) => e.q.name === name && e.q.offen > 0);
+        fertig(treffer ? { ...treffer, unveraendert: !!genau && genau.schluessel !== FRUEHER } : null);
+      }),
+    );
   } catch {
     return null;
   }

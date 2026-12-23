@@ -227,7 +227,11 @@ export default defineConfig(({ command }) => {
           history: resolve(__dirname, 'history.html'),
           // Familienbüro Pro: Einstellungen der Spracheingabe (Zahnrad der Startseite).
           sprache: resolve(__dirname, 'sprache.html'),
+          // Familienbüro Pro: Maske für „Mit KI übersetzen“ im PDF-Teil; die feste Adresse dafür schreibt bin/ki-maske-adresse.mjs.
+          'fb-ki-maske': resolve(__dirname, 'lib/copilot/ki-maske-klon.ts'),
         },
+        // Ein Einstieg ohne HTML verlöre sonst seine Exporte.
+        preserveEntrySignatures: 'exports-only',
       },
     },
     plugins: [

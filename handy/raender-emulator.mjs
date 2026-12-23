@@ -210,6 +210,11 @@ if (api < 33) {
   await warte(15000);
   versuch(() => sh('input', 'keyevent', '82'));
 }
+// Fehlermeldungen anderer Apps („Pixel Launcher isn't responding“, 23.12.2026) lagen über der App, dann ist ihre Lage nicht messbar.
+// Sie bleiben aus; ob die eigene App abstürzt oder hängt, steht im Ereignis-Protokoll und wird am Ende geprüft.
+sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
+versuch(() => sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS'));
+versuch(() => adb('logcat', '-G', '8M'));
 for (const [datei, ohne] of [
   [apk, false],
   [gegen, true],
@@ -227,5 +232,11 @@ for (const [datei, ohne] of [
   for (const [name, o] of laeufe)
     await messen(vor + name, { ...o, ohne }).catch((e) => soll(false, `${vor}${name}: ${e.message}`));
 }
+const protokoll = adb('logcat', '-d', '-b', 'events').split('\n');
+const eigene = protokoll.filter((z) => /\bam_(?:crash|anr)\b/.test(z) && z.includes(APP));
+soll(
+  protokoll.some((z) => /\b(?:am|wm)_\w+/.test(z) && z.includes(APP)) && !eigene.length,
+  `Android-API ${api}: die App ist weder abgestürzt noch hängen geblieben ${eigene.join(' · ')}`,
+);
 console.log(`\n${gruen} grün, ${rot} rot`);
 process.exit(rot ? 1 : 0);

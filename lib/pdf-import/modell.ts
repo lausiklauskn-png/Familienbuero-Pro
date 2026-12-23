@@ -11,7 +11,8 @@ export interface Stueck {
   oben: number;
   breite: number;
   groesse: number;
-  schrift: 'serif' | 'sans' | 'mono';
+  /** `calibri` kommt nur aus der Schätzung an gescannten Zeilen (textkern.ts). */
+  schrift: 'serif' | 'sans' | 'mono' | 'calibri';
   fett?: boolean;
   kursiv?: boolean;
   /** Schriftfarbe als `rrggbb`, aus dem Seitenbild gelesen. */
@@ -79,6 +80,8 @@ export interface Absatz {
   groesse: number;
   schrift: Stueck['schrift'];
   ueberschrift: boolean;
+  fett?: boolean;
+  kursiv?: boolean;
 }
 
 /** Stücke auf derselben Grundlinie zu einer Zeile verbinden; große Lücken werden Tabulatoren. */
@@ -244,6 +247,14 @@ const BREITEN_SERIF = [
   444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480,
   200, 480, 541,
 ];
+/** Calibri, an der maßgleichen Carlito abgelesen. */
+const BREITEN_CALIBRI = [
+  226, 326, 401, 498, 507, 715, 682, 221, 303, 303, 498, 498, 250, 306, 252, 386, 507, 507, 507, 507, 507, 507, 507,
+  507, 507, 507, 268, 268, 498, 498, 498, 463, 894, 579, 544, 533, 615, 488, 459, 631, 623, 252, 319, 520, 420, 855,
+  646, 662, 517, 673, 543, 459, 487, 642, 567, 890, 519, 487, 468, 307, 386, 307, 498, 498, 291, 479, 525, 423, 525,
+  498, 305, 471, 525, 229, 239, 455, 229, 799, 525, 527, 525, 525, 349, 391, 335, 525, 452, 715, 433, 453, 395, 314,
+  460, 314, 498,
+];
 const GLEICH: Record<string, string> = {
   ä: 'a',
   ö: 'o',
@@ -277,8 +288,8 @@ const GLEICH: Record<string, string> = {
  */
 export function textBreite(text: string, schrift: Stueck['schrift'], groesse: number, fett = false): number {
   if (schrift === 'mono') return text.length * 0.6 * groesse;
-  const tabelle = schrift === 'serif' ? BREITEN_SERIF : BREITEN_SANS;
-  const ersatz = schrift === 'serif' ? 500 : 556;
+  const tabelle = schrift === 'serif' ? BREITEN_SERIF : schrift === 'calibri' ? BREITEN_CALIBRI : BREITEN_SANS;
+  const ersatz = schrift === 'serif' ? 500 : schrift === 'calibri' ? 507 : 556;
   let summe = 0;
   for (const zeichen of text) {
     const z = GLEICH[zeichen] ?? zeichen;
@@ -445,6 +456,16 @@ export function grundgroesse(seiten: Seite[]): number {
   return beste;
 }
 
+/** Fett oder kursiv, wenn die ganze Zeile es ist. */
+function auszeichnung(z: Zeile): { fett?: boolean; kursiv?: boolean } {
+  const laeufe = (z.teile ?? []).flatMap((t) => t.laeufe ?? []);
+  if (laeufe.length === 0) return {};
+  return {
+    ...(laeufe.every((l) => l.fett) ? { fett: true } : {}),
+    ...(laeufe.every((l) => l.kursiv) ? { kursiv: true } : {}),
+  };
+}
+
 /**
  * Fließtext: aufeinanderfolgende Zeilen gleicher Größe mit normalem Abstand
  * gehören zu einem Absatz. Größere Schrift als der Fließtext gilt als Überschrift.
@@ -467,14 +488,23 @@ export function absaetzeAus(seiten: Seite[]): Absatz[] {
         Math.abs(vorige.groesse - z.groesse) < 0.6 &&
         z.oben - vorige.oben < z.groesse * 1.7 &&
         // Eine deutlich kürzere Vorzeile endet den Absatz (letzte Zeile, Aufzählung, Adresse).
-        vorige.breite > seite.breite * 0.55;
+        vorige.breite > seite.breite * 0.55 &&
+        // Eine ganz fette oder kursive Zeile steht für sich (Betreff, Zwischenzeile).
+        !!letzter.fett === !!auszeichnung(z).fett &&
+        !!letzter.kursiv === !!auszeichnung(z).kursiv;
       if (gehoertDazu && letzter) {
         letzter.text =
           letzter.text.endsWith('-') && /^[a-zäöüß]/.test(z.text)
             ? letzter.text.slice(0, -1) + z.text
             : letzter.text + ' ' + z.text;
       } else {
-        absaetze.push({ text: z.text, groesse: z.groesse, schrift: z.schrift, ueberschrift });
+        absaetze.push({
+          text: z.text,
+          groesse: z.groesse,
+          schrift: z.schrift,
+          ueberschrift,
+          ...auszeichnung(z),
+        });
       }
       vorige = z;
     }

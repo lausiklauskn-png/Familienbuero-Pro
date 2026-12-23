@@ -19,7 +19,7 @@ const FONT_REGEX = /\.(ttf|woff2?|otf|eot)(\?.*)?$/;
 
 /** Keep in sync with DEPLOY_COUPLED in public/sw.js and the no-cache group in public/_headers. */
 const DEPLOY_COUPLED =
-  /^\/(?:home|landing|app-tokens)\.css$|^\/(?:lang-switch|sw-register|open-local|landing-prefetch|history-recent|theme-presentation)\.js$|^\/ranui-iife\/|^\/libs\/sheetjs\/convert\.worker\.js$/;
+  /^\/(?:home|landing|app-tokens)\.css$|^\/(?:lang-switch|sw-register|open-local|landing-prefetch|history-recent|theme-presentation|fb-ki-maske)\.js$|^\/ranui-iife\/|^\/libs\/sheetjs\/convert\.worker\.js$/;
 
 const isHtmlRequest = (mode: string, pathname: string): boolean =>
   mode === 'navigate' || pathname.endsWith('.html') || pathname === '/' || pathname.endsWith('/');
@@ -177,6 +177,8 @@ describe('deploy-coupled assets use network-first', () => {
       '/landing.css',
       '/lang-switch.js',
       '/sw-register.js',
+      // Familienbüro Pro: feste Adresse der Maske im PDF-Teil; sie nennt den gebauten Einstieg dieses Standes.
+      '/fb-ki-maske.js',
       // The landing pages' two other stable-named scripts. They were on SWR
       // for the whole route-split era: editing either shipped a deploy whose
       // landing pages kept running the previous copy, refilling itself from

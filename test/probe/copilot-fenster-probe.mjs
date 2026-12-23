@@ -326,6 +326,88 @@ try {
     !(await p.evaluate(() => JSON.stringify({ ...localStorage }))).includes('Beispielmann'),
     'Profil liegt verschlossen',
   );
+
+  // Nicht lesbar: erst erneut versuchen, beiseitelegen nur nach Rückfrage, und nichts geht verloren.
+  const echt = await p.evaluate(() => localStorage.getItem('fb-ki-geraet-v1'));
+  const geheimnis = (w) => p.evaluate((x) => localStorage.setItem('fb-ki-geraet-v1', x), w);
+  const tafelNeu = async () => {
+    await p.click('[data-c="t-profil"]');
+    await p.click('[data-c="t-profil"]');
+    await p.waitForSelector('[data-tafel="profil"]');
+  };
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  soll(
+    /lassen sich nicht lesen/.test(await p.textContent('[data-tafel="profil"]')),
+    'Angaben nicht lesbar: es steht da',
+  );
+  soll(!/Tresor/.test(await p.textContent('[data-tafel="profil"]')), 'Angaben: die App verspricht keinen Tresor');
+  if (BILDER) await p.screenshot({ path: `${BILDER}/angaben-nicht-lesbar-1280x800.png` });
+  await p.click('[data-c="profil-nochmal"]');
+  await p.waitForFunction(() => /Noch nicht lesbar/.test(document.querySelector('[data-tafel="profil"]').textContent));
+  await geheimnis(echt);
+  await p.click('[data-c="profil-nochmal"]');
+  await p.waitForSelector('[data-profil]');
+  soll(true, 'Erneut versuchen: die Angaben sind wieder da');
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  let gefragt = '';
+  p.once('dialog', (d) => ((gefragt = d.message()), d.dismiss()));
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForTimeout(300);
+  soll(/bleiben auf diesem Gerät/.test(gefragt), 'Beiseitelegen: Rückfrage');
+  soll(!!(await p.$('[data-c="profil-neu"]')), 'mit „Abbrechen“ ändert sich nichts');
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForSelector('[data-cform="profil"]');
+  soll(
+    !(await p.$('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
+    'danach leer, noch nichts zum Zurückholen',
+  );
+  soll(!!(await p.$('[data-c="profil-kopie-weg"]')), 'die alte Kopie lässt sich löschen');
+  gefragt = '';
+  p.once('dialog', (d) => ((gefragt = d.message()), d.dismiss()));
+  await p.click('[data-c="profil-kopie-weg"]');
+  await p.waitForTimeout(200);
+  soll(/endgültig löschen/.test(gefragt), 'Löschen: Rückfrage, mit „Abbrechen“ bleibt sie liegen');
+  await geheimnis(echt);
+  await tafelNeu();
+  await p.click('[data-c="profil-zurueck"]');
+  await p.waitForSelector('[data-profil]');
+  soll(
+    /Erik Beispielmann/.test(await p.textContent('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
+    'Zurückholen: die alten Angaben sind wieder da',
+  );
+  // Endgültig löschen: danach ist die Kopie weg. Der Stand davor kommt für die folgenden Prüfungen zurück.
+  const stand = await p.evaluate(() => JSON.stringify({ ...localStorage }));
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForSelector('[data-c="profil-kopie-weg"]');
+  if (BILDER) {
+    await p.locator('[data-c="profil-kopie-weg"]').scrollIntoViewIfNeeded();
+    for (const [width, height] of [
+      [360, 740],
+      [1280, 800],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: `${BILDER}/alte-kopie-loeschen-${width}x${height}.png` });
+    }
+  }
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-kopie-weg"]');
+  await p.waitForFunction(() => !document.querySelector('[data-c="profil-kopie-weg"]'));
+  soll(
+    (await p.evaluate(() => localStorage.getItem('fb-ki-profil-kopie-v1'))) === null,
+    'Alte Kopie löschen: sie ist weg',
+  );
+  await p.evaluate((x) => {
+    localStorage.clear();
+    for (const [k, v] of Object.entries(JSON.parse(x))) localStorage.setItem(k, v);
+  }, stand);
+  await tafelNeu();
   if (BILDER) await p.screenshot({ path: `${BILDER}/copilot-tablet.png` });
   await p.close();
   await ctx.close();

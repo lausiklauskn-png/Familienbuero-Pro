@@ -11,7 +11,7 @@
 .pm-vorschau[data-farbe="Rosa"] { --pm: #f783ac; } .pm-vorschau[data-farbe="Orange"] { --pm: #ffa94d; }
 .pm-vorschau[data-art="Highlight"] { background: var(--pm); }
 .pm-vorschau[data-art="Underline"] { border-bottom: 3px solid var(--pm); }
-@media print { .pm-lage { display: none; } }
+@media print { .pm-lage, .pm-notizen, .pm-hinweis { display: none; } }
 
 /* Fassung 2: Markierungen und Notizen jederzeit änderbar (Tipp ohne Modus öffnet die kleine Leiste); Notiz am Rand mit Strich zur Stelle;
    Filter je Farbe (ausgeblendet zeichnet pdf.js ohne Anmerkungen, diese Schicht die sichtbaren). */
@@ -26,18 +26,31 @@ html[data-pm-filter="an"] .pm-marke[data-art="Highlight"][data-farbe="Gelb"] { b
 html[data-pm-filter="an"] .pm-marke[data-art="Highlight"][data-farbe="Blau"] { background: #74c0fc; } html[data-pm-filter="an"] .pm-marke[data-art="Highlight"][data-farbe="Rosa"] { background: #f783ac; }
 html[data-pm-filter="an"] .pm-marke[data-art="Highlight"][data-farbe="Orange"] { background: #ffa94d; }
 html[data-pm-filter="an"] .pm-marke:not([data-art="Highlight"]) { border-bottom: 2px solid #1d4ed8; }
-.pm-notiz { position: absolute; z-index: 1; padding: 0; margin: 0; border: 1px solid #555b66; border-radius: 3px; background: #ffe066; cursor: pointer; pointer-events: auto; min-width: 14px; min-height: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.pm-notiz[data-farbe="Grün"] { background: #8ce99a; } .pm-notiz[data-farbe="Blau"] { background: #74c0fc; } .pm-notiz[data-farbe="Rosa"] { background: #f783ac; } .pm-notiz[data-farbe="Orange"] { background: #ffa94d; }
+.pm-notizen { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+/* Notizzettel mit Stift: mindestens 24 px, steht vor der Zeile (rechte Kante fest, wächst nach außen) */
+.pm-notiz { position: absolute; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; box-sizing: border-box; min-width: 24px; aspect-ratio: 1; transform: translateY(-50%); }
+.pm-notiz svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(20,24,33,.3)); }
+.pm-notiz:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; border-radius: 3px; }
+html[data-pm-modus="radieren"] .pm-notiz { outline: 2px dashed #c62828; outline-offset: 1px; }
+.seite.platzieren .pm-notiz { pointer-events: none; }
+.pm-hinweis { position: fixed; z-index: 41; max-width: min(18rem, calc(100vw - 8px)); box-sizing: border-box; padding: 6px 8px; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: .5rem; box-shadow: 0 4px 14px rgba(20,24,33,.22); font: .8125rem/1.35 Inter, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 .pm-notiz-strich { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .pm-notiz-strich line { stroke: #555b66; stroke-width: 1; stroke-dasharray: 3 2; }
 .pm-notiz-strich line.pm-notiz-punkt { stroke-width: 4; stroke-linecap: round; stroke-dasharray: none; }
 .pm-blatt { position: fixed; z-index: 40; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.22); padding: 6px; display: flex; flex-direction: column; gap: 6px; width: min(18rem, calc(100vw - 16px)); font-family: Inter, system-ui, sans-serif; }
-.pm-blatt.pm-blatt-handy { left: 8px; right: 8px; width: auto; }
+/* über dem Hinweis „Markiert · Rückgängig“, sonst läge der auf ✓ */
+.pm-blatt.pm-blatt-handy { left: 8px; right: 8px; width: auto; z-index: 91; }
 .pm-blatt-zeile { display: flex; align-items: center; gap: 6px; }
 .pm-farbe { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid #dfe2e8; padding: 0; cursor: pointer; flex: none; }
 .pm-farbe[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #16181d; }
 .pm-k { width: 1.75rem; height: 1.75rem; border: 1px solid #dfe2e8; border-radius: .5rem; background: #fff; cursor: pointer; padding: 0; font-size: .875rem; flex: none; display: grid; place-items: center; }
-.pm-k.pm-weg { margin-left: auto; color: #9a1b1b; }
+.pm-k.pm-weg { color: #9a1b1b; }
+.pm-k.pm-fertig { margin-left: auto; background: #15803d; border-color: #15803d; color: #fff; font-weight: 700; }
+.pm-k svg { width: 1.125rem; height: 1.125rem; }
+/* Kurze Leiste an der Stelle: eine Zeile, so breit wie nötig; ein Strich darf auf ihr beginnen */
+.pm-blatt.pm-kurz { width: auto; padding: 4px 6px; touch-action: none; }
+.pm-blatt button { touch-action: manipulation; }
+.pm-blatt.pm-kurz button { touch-action: none; }
 .pm-notiztext { width: 100%; box-sizing: border-box; border: 1px solid #dfe2e8; border-radius: .5rem; padding: 4px 6px; font: inherit; font-size: .8125rem; resize: vertical; min-height: 1.75rem; }
 .pm-vorschau[data-art="Kopieren"] { background: rgba(29, 78, 216, .22); mix-blend-mode: multiply; }
 @media print { .pm-blatt { display: none; } }

@@ -36,6 +36,13 @@
   if (imWorker) {
     var basis = String(self.__lesekernUrl || self.location.href).replace(/[?#].*$/, '').replace(/[^/]*$/, '');
     var bereit = null, ZEICHEN = null, sDet = null, sRec = null;
+    /* Windows (WebView2): Worker, die ein Worker startet, erreichen die Dateien der App nicht – onnxruntime wartete dann ohne Ende auf seine
+       Rechenfäden (gemessen 22.12.2026, seit kein Service Worker mehr einspringt). Die Fäden bekommen ihre Datei darum als Blob mit;
+       das Laden der .mjs selbst bleibt der direkte Weg (die CSP dort erlaubt Blob-Worker, aber keine Blob-Skripte). */
+    var innereAlsBlob = function (text) {
+      var Urspruenglich = self.Worker, blob = null, ziel = basis + DATEIEN.ortOrdner + DATEIEN.ortMjs;
+      self.Worker = function (u, o) { if (String(u) === ziel) u = blob || (blob = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))); return new Urspruenglich(u, o); };
+    };
     var laden = function () {
       if (bereit) return bereit;
       bereit = (function () {
@@ -51,8 +58,8 @@
         var pfade = ort.env.wasm.numThreads > 1 && self.crossOriginIsolated
           ? fetch(basis + DATEIEN.ortOrdner + DATEIEN.ortMjs).then(function (r) {
               if (!r.ok) throw new Error(DATEIEN.ortMjs + ': ' + r.status);
-              if (r.headers.get('cross-origin-embedder-policy')) return basis + DATEIEN.ortOrdner;
-              return r.text().then(function (t) { return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; });
+              var eigene = r.headers.get('cross-origin-embedder-policy');
+              return r.text().then(function (t) { if (eigene) { innereAlsBlob(t); return basis + DATEIEN.ortOrdner; } return { mjs: URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), wasm: basis + DATEIEN.ortOrdner + DATEIEN.ortWasm }; });
             })
           : Promise.resolve(basis + DATEIEN.ortOrdner);
         return pfade.then(function (w) { ort.env.wasm.wasmPaths = w; return Promise.all([holen(DATEIEN.zeilen, 'arrayBuffer'), holen(DATEIEN.lesen, 'arrayBuffer'), holen(DATEIEN.zeichen, 'text')]); }).then(function (x) {

@@ -35,6 +35,11 @@ import { auf, istPaket, schluesselEnde, zu } from '../kikern/schluessel';
 import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../kikern/werkzeuge';
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
+import { fremdeAngaben } from './fremd';
+import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fremd.mjs';
+import { GERAET, PROFIL, PROFIL_KOPIE, PROFIL_ZU, ProfilZu, kopienLesen, oeffnen, profilLesen } from './profil-lesen';
+import { netzAngaben, neuesGedaechtnis, type Gedaechtnis, type Netz } from './netz';
+import type { Teil } from './textsuche';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -61,7 +66,14 @@ export type ProfilWerk<P = unknown> = {
 };
 export type MaskeTeile = {
   /** Das Tor der Familienakte (`claudeTor`), Modul 25 schon geladen. */
-  tor: (profil: MaskeProfilSicht, frei: string[]) => Tor;
+  tor: (
+    profil: MaskeProfilSicht,
+    frei: string[],
+    /** Was Fassung 0.1.18 gewusst hätte, und deren Gedächtnis in diesem Gespräch (netz.ts). */
+    netz?: { profil: MaskeProfilSicht; gedaechtnis: Gedaechtnis },
+  ) => Tor;
+  /** Das eingefrorene Tor von 0.1.18 allein. */
+  netz?: (profil: MaskeProfilSicht, frei: string[], gedaechtnis: Gedaechtnis) => Netz;
   /** `anweisungPruefer`: ohne Liste meldet er „UNGEPRUEFT“. */
   anweisung: (liste: unknown) => (text: string) => string[];
   /** `isSensitiveHealthText`. */
@@ -92,14 +104,15 @@ export type Umgebung = {
 };
 
 export const OHNE_MASKE = 'Die Maske ist in dieser Fassung noch nicht eingebaut. So geht nichts hinaus.';
+export const SPRACHE_FRAGE =
+  'In dieser Sprache erkennt die Maske Namen und Anschriften nicht zuverlässig. Sie können lesbar an die KI gehen. Trotzdem senden?';
+const SPRACHE_NEIN = 'In dieser Sprache verdeckt die Maske Namen und Anschriften nicht sicher. Es ging nichts hinaus.';
 const NICHT_OFFEN = 'Der gespeicherte Schlüssel ließ sich nicht öffnen. Bitte neu eintragen.';
 const EINST = 'fb-ki-einst-v1',
   MODUS = 'fb-ki-modus-v1',
   TAG = 'fb-ki-tag-v1',
   FREI = 'fb-ki-frei-v1',
-  GERAET = 'fb-ki-geraet-v1',
-  SCHLUESSEL = 'fb-ki-schluessel-v1',
-  PROFIL = 'fb-ki-profil-v1';
+  SCHLUESSEL = 'fb-ki-schluessel-v1';
 /** Ein Wert als ganzes Wort, auch über einen Zeilenumbruch und gebeugt („Testfelds“). */
 const ganzesWort = (wert: string, gebeugt = true) =>
   new RegExp(
@@ -155,6 +168,8 @@ export type FrageWahl = {
   weiter?: (grund: 'auftrag' | 'tag', bisherEur: number) => Promise<boolean>;
   /** Gesundheit: darf dieses Dokument für diesen Auftrag gelesen werden? */
   freigabe?: (titel: string) => Promise<boolean>;
+  /** Eine Sprache, für die die Maske keine Regeln hat: nur ein Ja sendet. Gefragt wird einmal je Gespräch und Dokument. */
+  sprache?: (frage: string) => Promise<boolean>;
   aufSchritt?: (schritt: { werkzeug: string }) => void;
 };
 export type FrageErgebnis = {
@@ -365,29 +380,54 @@ export function bruecke(u: Umgebung) {
 
   // ── Profil „Meine Angaben“ im Format der Familienakte, verschlossen mit dem Geheimnis dieses Geräts ──
   async function profilHolen(m: MaskeTeile): Promise<unknown | null> {
-    const paket = lesen(PROFIL),
-      hex = geheimnis(false);
-    if (!istPaket(paket) || !hex) return null;
-    try {
-      return m.profil.ausText(await auf(hex, 'profil', paket));
-    } catch {
-      return null;
-    }
+    return profilLesen(u.speicher, m);
   }
   async function profilSichern(m: MaskeTeile, p: unknown): Promise<boolean> {
     const hex = geheimnis(true);
     if (!hex) return false;
     return schreiben(PROFIL, await zu(hex, 'geraet', 'profil', m.profil.alsText(p)));
   }
+  /** Die erste beiseitegelegte Fassung, die sich (wieder) öffnen lässt. */
+  async function kopieFinden(m: MaskeTeile): Promise<{ roh: string; zeilen: ProfilZeile[] } | null> {
+    for (const roh of kopienLesen(u.speicher))
+      try {
+        const p = await oeffnen(u.speicher, m, roh);
+        if (p) return { roh, zeilen: m.profil.zeilen(p) };
+      } catch {
+        // Bleibt liegen, bis sie sich öffnen lässt.
+      }
+    return null;
+  }
   const profil = {
     /** Die Einträge und was davon freigegeben ist. `da: false`, solange die Maske fehlt. */
-    async lesen(): Promise<{ da: boolean; zeilen: Array<ProfilZeile & { frei: boolean }>; frei: string[] }> {
+    async lesen(): Promise<{
+      da: boolean;
+      /** Gespeichert, aber nicht zu öffnen. */
+      zu?: boolean;
+      /** Beiseitegelegte Angaben lassen sich wieder öffnen. */
+      kopie?: boolean;
+      /** Es liegen beiseitegelegte Angaben da, lesbar oder nicht. */
+      alteKopien?: number;
+      zeilen: Array<ProfilZeile & { frei: boolean }>;
+      frei: string[];
+    }> {
       const m = await u.maske(),
         frei = freiLesen();
       if (!m) return { da: false, zeilen: [], frei };
-      const p = await profilHolen(m);
+      let p: unknown;
+      try {
+        p = await profilHolen(m);
+      } catch {
+        return { da: true, zu: true, alteKopien: kopienLesen(u.speicher).length, zeilen: [], frei };
+      }
       const zeilen = p ? m.profil.zeilen(p) : [];
-      return { da: true, zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })), frei };
+      return {
+        da: true,
+        kopie: Boolean(await kopieFinden(m)),
+        alteKopien: kopienLesen(u.speicher).length,
+        zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })),
+        frei,
+      };
     },
     async anlegen(
       art: ProfilArt,
@@ -398,13 +438,66 @@ export function bruecke(u: Umgebung) {
       if (name.length < 2) return { ok: false, grund: 'Bitte einen Namen eintragen.' };
       const m = await u.maske();
       if (!m) return { ok: false, grund: OHNE_MASKE };
-      const p = (await profilHolen(m)) ?? (await m.profil.neu());
+      let p: unknown;
+      try {
+        p = (await profilHolen(m)) ?? (await m.profil.neu());
+      } catch (e) {
+        // Nie still überschreiben, was sich nur gerade nicht öffnen lässt.
+        return { ok: false, grund: e instanceof ProfilZu ? PROFIL_ZU : 'Das Profil ließ sich nicht ablegen.' };
+      }
       const weitere = [
         ...new Set(schreibweisen.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s.length >= 3)),
       ];
       return (await profilSichern(m, m.profil.anlegen(p, art, name, weitere)))
         ? { ok: true }
         : { ok: false, grund: 'Das Profil ließ sich nicht ablegen.' };
+    },
+    /** Nicht lesbare Angaben beiseitelegen und leer anfangen; nur nach einem Ja der Person. Gelöscht wird nichts: erst wenn die Kopie
+     *  liegt, wird der Platz frei. */
+    neuAnfangen(): boolean {
+      const roh = u.speicher.getItem(PROFIL);
+      if (roh === null || roh === 'null') return true;
+      const kopien = kopienLesen(u.speicher);
+      if (!kopien.includes(roh) && !schreiben(PROFIL_KOPIE, [roh, ...kopien])) return false;
+      return kopienLesen(u.speicher).includes(roh) && schreiben(PROFIL, null);
+    },
+    /** Alle beiseitegelegten Angaben endgültig löschen; nur nach einem Ja der Person. */
+    kopienLoeschen(): boolean {
+      try {
+        u.speicher.removeItem(PROFIL_KOPIE);
+      } catch {
+        return false;
+      }
+      return !kopienLesen(u.speicher).length;
+    },
+    /** Beiseitegelegte Angaben zurückholen: sie kommen zu den jetzigen dazu, Gleiches nicht doppelt. */
+    async zurueckholen(): Promise<{ ok: true } | { ok: false; grund: string }> {
+      const m = await u.maske();
+      if (!m) return { ok: false, grund: OHNE_MASKE };
+      try {
+        const alt = await kopieFinden(m);
+        if (!alt) return { ok: false, grund: PROFIL_ZU };
+        let p = (await profilHolen(m)) ?? (await m.profil.neu());
+        for (const z of alt.zeilen) {
+          const da = m.profil
+            .zeilen(p)
+            .some(
+              (x) =>
+                x.art === z.art &&
+                gleich(x.anzeige, z.anzeige) &&
+                z.schreibweisen.every((s) => x.schreibweisen.some((y) => gleich(s, y))),
+            );
+          if (!da) p = m.profil.anlegen(p, z.art, z.anzeige, z.schreibweisen);
+        }
+        if (!(await profilSichern(m, p))) return { ok: false, grund: 'Das Profil ließ sich nicht ablegen.' };
+        schreiben(
+          PROFIL_KOPIE,
+          kopienLesen(u.speicher).filter((x) => x !== alt.roh),
+        );
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, grund: e instanceof ProfilZu ? PROFIL_ZU : 'Das Profil ließ sich nicht ablegen.' };
+      }
     },
     async entfernen(id: string): Promise<boolean> {
       const m = await u.maske();
@@ -413,41 +506,103 @@ export function bruecke(u: Umgebung) {
       return p ? profilSichern(m, m.profil.entfernen(p, id)) : false;
     },
   };
+  /** Hat die Maske für die Sprache des Dokuments oder des Textes keine Regeln? */
+  function fremdeSprache(text: string, ohneDokument: boolean): boolean {
+    let ganz = '';
+    try {
+      if (!ohneDokument)
+        ganz = u.dokument
+          .dokumentTeile()
+          .teile.map((t) => t.text)
+          .join('\n');
+    } catch {
+      // Ohne lesbares Dokument zählt nur der Text.
+    }
+    return Boolean(spracheOhneRegeln(text) || spracheOhneRegeln(ganz));
+  }
   /** Das Tor für einen Auftrag. `mitFrei: false` für den Kopierweg (Freigaben gelten nur direkt). */
-  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
+  async function torBauen(
+    mitFrei: boolean,
+    gedaechtnis = neuesGedaechtnis(),
+  ): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
     const m = await u.maske();
     if (!m) return null;
     const sicht = m.profil.maske(await profilHolen(m));
-    const personen = [...new Set([...sicht.personen, ...namenImDokument(m.tor(sicht, []))])];
-    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m, sicht: { ...sicht, personen } };
+    const { teile, ganz } = dokumentText();
+    const neu = [
+      ...namenImDokument(teile, m.tor(sicht, []).verdecken, true),
+      ...sicher(() => [
+        ...angabenAusTabelle(teile),
+        ...angabenAusText(ganz),
+        ...fremdeAngaben(ganz).map((f) => f.wert),
+      ]),
+    ];
+    const personen = [...new Set([...sicht.personen, ...neu])];
+    // Das Netz lernt aus dem Dokument nur, was 0.1.18 daraus gelernt hätte.
+    const lernt = m.netz?.(sicht, [], neuesGedaechtnis());
+    const netzPersonen = lernt
+      ? [...namenImDokument(teile, (t) => lernt(t)), ...sicher(() => netzAngaben(teile, ganz))]
+      : [];
+    const netz = {
+      profil: { ...sicht, personen: [...new Set([...sicht.personen, ...netzPersonen])] },
+      gedaechtnis,
+    };
+    return {
+      tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : [], netz),
+      teile: m,
+      sicht: { ...sicht, personen },
+    };
   }
   /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
    *  und Meldungen, wo sie ohne Anrede stehen. Gerechnet wird nur auf dem Gerät; hinaus geht davon nichts. */
-  function namenImDokument(tor: Tor): string[] {
-    try {
+  function namenImDokument(
+    teile: Teil[],
+    verdecken: (text: string, map: Record<string, string>) => { map: Record<string, string> },
+    /** Auch Anschriften und Geburtstage: beim Vorlesen steht „[Absatz 3]“ zwischen Straße und Ort, ein Suchtreffer kommt ganz ohne seine
+     *  Nachbarzeilen (Fund der Privaten Akte, 23.12.2026). Nicht für das Netz, das lernte nur Namen. */
+    alles = false,
+  ): string[] {
+    return sicher(() => {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
-      const { teile } = u.dokument.dokumentTeile(),
-        angaben = [...angabenAusTabelle(teile), ...angabenAusText(teile.map((t) => t.text).join('\n'))],
-        zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
       const rechnen = () => {
-        if (stueck) map = tor.verdecken(stueck, map).map;
+        // Hält die Maske ein Stück zurück, bleibt das schon Gelernte.
+        if (stueck) map = { ...map, ...verdecken(stueck, map).map };
         stueck = '';
       };
-      for (const z of zeilen) {
+      // Zellen je Wert einmal. Absätze alle: fehlte die zweite „25813 Husum“, bliebe die Straße darüber lesbar.
+      const zellen = teile.length > 0 && /^[A-Z]{1,3}\d+$/.test(teile[0].ort),
+        texte = teile.map((t) => t.text);
+      for (const z of alles && !zellen ? texte : new Set(texte)) {
         if (stueck.length + z.length > NAMEN_STUECK) rechnen();
         stueck += `${z}\n`;
       }
       rechnen();
-      const namen = Object.entries(map)
-        .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
+      return Object.entries(map)
+        .filter(
+          ([token, wert]) =>
+            (alles ? /^⟦(?:NAME|PERSON|ADRESSE|ORT|GEBURTSDATUM)-\d+⟧$/ : /^⟦(?:NAME|PERSON)-\d+⟧$/).test(token) &&
+            !wert.includes('⟦'),
+        )
         .map(([, wert]) => wert);
-      return [...namen, ...angaben];
+    });
+  }
+  function dokumentText(): { teile: Teil[]; ganz: string } {
+    try {
+      const { teile } = u.dokument.dokumentTeile();
+      return { teile, ganz: teile.map((t) => t.text).join('\n') };
+    } catch {
+      return { teile: [], ganz: '' };
+    }
+  }
+  const sicher = (tun: () => string[]): string[] => {
+    try {
+      return tun();
     } catch {
       return [];
     }
-  }
+  };
 
   // ── Ein Gespräch: Verlauf, Zuordnung der Platzhalter, Karten und Protokoll leben nur, solange die Seite offen ist ──
   function gespraech() {
@@ -456,6 +611,8 @@ export function bruecke(u: Umgebung) {
       vorschlagZahl = 0,
       verlaufOffen = false,
       laeuft = false;
+    const spracheErlaubt = new Set<string>();
+    const gedaechtnis = neuesGedaechtnis();
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
     /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
@@ -512,9 +669,14 @@ export function bruecke(u: Umgebung) {
         if (!programm) return fehler('Es ist kein Dokument offen.');
         laeuft = true;
         try {
-          const t = await torBauen(true);
+          const t = await torBauen(true, gedaechtnis);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile, sicht } = t;
+          const dok = w.ohneDokument ? '' : u.dokument.dokumentName();
+          if (modus === 'maske' && !spracheErlaubt.has(dok) && fremdeSprache(frage, Boolean(w.ohneDokument))) {
+            if (!(await w.sprache?.(SPRACHE_FRAGE))) return fehler(SPRACHE_NEIN);
+            spracheErlaubt.add(dok);
+          }
           // Der Name des Dokuments kann ein Name sein: mit Maske geht er nur verdeckt in die Lage – und gar nicht, wenn danach
           // noch etwas im Klartext stünde oder er nach Gesundheit aussieht.
           const name = w.ohneDokument ? '' : u.dokument.dokumentName();
@@ -684,6 +846,7 @@ export function bruecke(u: Umgebung) {
       text: string,
       mitMaske: boolean,
       mitMarkierung = true,
+      sprache?: (frage: string) => boolean | Promise<boolean>,
     ): Promise<{ ok: true; text: string } | { ok: false; grund: string }> {
       let klar = text.trim();
       if (!klar) return { ok: false, grund: 'Der Auftrag ist leer.' };
@@ -702,7 +865,14 @@ export function bruecke(u: Umgebung) {
         kopieGesendet = klar;
         return { ok: true, text: klar };
       }
-      const t = await torBauen(false);
+      if (fremdeSprache(klar, true) && !(await sprache?.(SPRACHE_FRAGE)))
+        return { ok: false, grund: SPRACHE_NEIN.replace('Es ging nichts hinaus', 'Es wurde nichts kopiert') };
+      let t: Awaited<ReturnType<typeof torBauen>>;
+      try {
+        t = await torBauen(false);
+      } catch (e) {
+        return { ok: false, grund: fehlerSatz(e) };
+      }
       if (!t) return { ok: false, grund: OHNE_MASKE.replace('geht nichts hinaus', 'wird nichts kopiert') };
       const v = t.tor.verdecken(klar, {});
       if (v.leck) return { ok: false, grund: `„${v.leck}“ ließ sich nicht verdecken. So wird nichts kopiert.` };

@@ -78,7 +78,7 @@ describe('Telefonnummern ohne Stichwort', () => {
     for (const f of FORMEN)
       for (const [v, h] of UMGEBUNG) {
         const klar = v + f + h,
-          r = tor.verdecken(klar, {});
+          r = (tor = dichtesTor(p, LEER, [])).verdecken(klar, {});
         if (r.leck || lesbar(f, r.text).length || (h.includes('0172') && /0172|345/.test(r.text)))
           offen.push(`${JSON.stringify(klar)} → ${JSON.stringify(r.text)}`);
         expect(tor.zurueck(r.text, r.map).text).toBe(klar);
@@ -88,6 +88,46 @@ describe('Telefonnummern ohne Stichwort', () => {
   it('Gegenprobe: die Maske allein lässt die genannten Formen lesbar', () => {
     for (const f of GENANNT)
       expect(lesbar(f, claudeTor(p, LEER, []).verdecken(`Bitte ${f} notieren.`, {}).text), f).not.toEqual([]);
+  });
+  it('direkt hinter Komma, Strich, Datum oder Nummer, auch am Satzende (Fund HS5, 23.12.2026)', () => {
+    const vor = [
+      'Anna, ',
+      'Bitte melden,',
+      '- ',
+      '-',
+      '–',
+      '/',
+      'Handy-',
+      'Handy',
+      'am 03.01.2027 ',
+      'am 03.01.2027,',
+      '03.01.2027-',
+      'Nr. 4711 ',
+      'Nr. 4711,',
+      'Nr. 4711/',
+      '4711-',
+      '...',
+    ];
+    const nach = ['', '.', '. Danke.', '.\n', ', danke', '- danke', '!', '. 12 Euro', '. 03.01.2027', '-', '/'];
+    const offen: string[] = [];
+    for (const f of ['0171 9876543', '0431 2345678', '04321 987654', '04321-98765-012', ...FORMEN])
+      for (const v of vor)
+        for (const h of nach) {
+          const klar = v + f + h,
+            r = (tor = dichtesTor(p, LEER, [])).verdecken(klar, {});
+          if (r.leck || lesbar(f, r.text).length) offen.push(`${JSON.stringify(klar)} → ${JSON.stringify(r.text)}`);
+          expect(tor.zurueck(r.text, r.map).text).toBe(klar);
+        }
+    expect(offen).toEqual([]);
+  });
+  it('Gegenprobe: die Maske allein lässt sie dort lesbar', () => {
+    for (const [klar, f] of [
+      ['Anna, 0171 9876543. Danke.', '0171 9876543'],
+      ['- 04321 987654.', '04321 987654'],
+      ['am 03.01.2027 0171 9876543.', '0171 9876543'],
+      ['Bitte melden,0431 2345678.', '0431 2345678'],
+    ])
+      expect(lesbar(f, claudeTor(p, LEER, []).verdecken(klar, {}).text), klar).not.toEqual([]);
   });
   it('Datum, Betrag, Kundennummer und Zählung bleiben Zeichen für Zeichen lesbar', () => {
     for (const t of [
@@ -106,12 +146,21 @@ describe('Telefonnummern ohne Stichwort', () => {
       'Monate 01/2026 02/2026 03/2026',
       'Werte 5 0 10 20 30 40 50',
       'Version 3.0.12345678',
+      'Betrag 1.012.345,00',
     ])
-      expect(tor.verdecken(t, {}).text, t).toBe(t);
+      expect(dichtesTor(p, LEER, []).verdecken(t, {}).text, t).toBe(t);
   });
   // Die gepinnte Maske hält „000 000“ selbst für eine Nummer (kommt richtig zurück); diese Erkennung lässt Beträge in Ruhe.
   it('Beträge mit Tausendergruppen sind hier keine Nummer', () => {
-    for (const t of ['12 000 000 Euro', '10 005 000 000 Euro', '7 000 000']) expect(telefoneFinden(t), t).toEqual([]);
+    for (const t of [
+      '12 000 000 Euro',
+      '10 005 000 000 Euro',
+      '7 000 000',
+      '10,005 000 000',
+      '1.012.345.678',
+      'RE-2027-01234',
+    ])
+      expect(telefoneFinden(t), t).toEqual([]);
   });
   it('lange Zahlenreihen halten nichts auf', () => {
     for (const t of [

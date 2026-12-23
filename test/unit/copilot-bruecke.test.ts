@@ -1,6 +1,6 @@
 // Familienbüro Pro: Probe der Co-Pilot-Brücke (lib/copilot/bruecke.ts). Maske, Prüfliste, Bote, Speicher und Dokument sind
 // gestellt, alle Namen erfunden. Je Zusicherung eine Gegenprobe.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   OHNE_MASKE,
   bruecke,
@@ -9,6 +9,7 @@ import {
   type ProfilZeile,
   type Umgebung,
 } from '../../lib/copilot/bruecke';
+import { PROFIL_ZU } from '../../lib/copilot/profil-lesen';
 import type { Antwort, Bitte, Bote, Tor, Vorschlag } from '../../lib/kikern/lauf';
 
 const NAME = 'Mara Testfeld';
@@ -444,6 +445,93 @@ describe('Wer ist wer?, Freigaben, Kopierweg, Profil', () => {
     expect(await w.b.profil.entfernen(p.zeilen[0].id)).toBe(true);
     expect((await w.b.profil.lesen()).zeilen).toEqual([]);
     expect((await w.b.profil.anlegen('ich', 'x', [])).ok).toBe(false);
+  });
+  it('lassen sie sich nicht öffnen, geht nichts hinaus und nichts wird still überschrieben (Befund HS-WPP, 23.12.2026)', async () => {
+    const w = welt();
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', []);
+    const g = await bereit(w);
+    // Das Geheimnis des Geräts fehlt, der Schlüssel zum Anbieter ist neu eingetragen.
+    w.speicher.setItem('fb-ki-geraet-v1', JSON.stringify('b'.repeat(64)));
+    await bereit(w);
+    const r = await g.fragen('Hallo');
+    expect([r.ende, r.meldung]).toEqual(['fehler', PROFIL_ZU]);
+    expect(w.bitten).toEqual([]);
+    expect(await w.b.kopie.auftrag('Hallo', true)).toEqual({ ok: false, grund: PROFIL_ZU });
+    expect(await w.b.profil.lesen()).toMatchObject({ da: true, zu: true, zeilen: [] });
+    expect(await w.b.profil.anlegen('ich', 'Ida Osterloh', [])).toEqual({ ok: false, grund: PROFIL_ZU });
+    // Gegenprobe: beiseitegelegt, dann geht es weiter.
+    expect(w.b.profil.neuAnfangen()).toBe(true);
+    expect(await w.b.profil.anlegen('ich', 'Ida Osterloh', [])).toEqual({ ok: true });
+    expect((await g.fragen('Hallo')).ende).toBe('fertig');
+  });
+  it('Beiseitegelegtes geht nie verloren: es kommt zurück, sobald es sich lesen lässt, ohne Doppelte', async () => {
+    const w = welt();
+    const namen = async () => (await w.b.profil.lesen()).zeilen.map((z) => z.anzeige);
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', ['Musterweg 12']);
+    await w.b.profil.anlegen('familie', 'Ida Osterloh', []);
+    const echt = w.speicher.getItem('fb-ki-geraet-v1')!;
+    // Das Geheimnis fehlt nur vorübergehend: kommt es zurück, ist alles wieder da.
+    w.speicher.removeItem('fb-ki-geraet-v1');
+    expect((await w.b.profil.lesen()).zu).toBe(true);
+    w.speicher.setItem('fb-ki-geraet-v1', echt);
+    expect(await namen()).toEqual(['Erik Beispielmann', 'Ida Osterloh']);
+    // Beiseitegelegt bleibt die Kopie verschlossen liegen; ein zweites Mal Beiseitelegen löscht nichts.
+    w.speicher.setItem('fb-ki-geraet-v1', JSON.stringify('b'.repeat(64)));
+    expect(w.b.profil.neuAnfangen()).toBe(true);
+    expect(w.b.profil.neuAnfangen()).toBe(true);
+    expect(w.speicher.alles()).not.toContain('Beispielmann');
+    expect(await w.b.profil.lesen()).toMatchObject({ kopie: false, zeilen: [] });
+    expect((await w.b.profil.zurueckholen()).ok).toBe(false);
+    // Ab hier passt das Geheimnis wieder.
+    w.speicher.setItem('fb-ki-geraet-v1', echt);
+    await w.b.profil.anlegen('familie', 'Ida Osterloh', []);
+    expect((await w.b.profil.lesen()).kopie).toBe(true);
+    expect(await w.b.profil.zurueckholen()).toEqual({ ok: true });
+    expect(await namen()).toEqual(['Ida Osterloh', 'Erik Beispielmann']);
+    expect((await w.b.profil.lesen()).kopie).toBe(false);
+  });
+  it('die alte Kopie lässt sich löschen, die jetzigen Angaben bleiben', async () => {
+    const w = welt();
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', []);
+    w.speicher.setItem('fb-ki-geraet-v1', JSON.stringify('b'.repeat(64)));
+    w.b.profil.neuAnfangen();
+    await w.b.profil.anlegen('ich', 'Ida Osterloh', []);
+    expect(await w.b.profil.lesen()).toMatchObject({ kopie: false, alteKopien: 1 });
+    expect(w.b.profil.kopienLoeschen()).toBe(true);
+    expect(w.speicher.getItem('fb-ki-profil-kopie-v1')).toBeNull();
+    expect(await w.b.profil.lesen()).toMatchObject({ alteKopien: 0, zeilen: [{ anzeige: 'Ida Osterloh' }] });
+  });
+  it('lässt sich keine Kopie ablegen, bleibt alles, wie es ist', async () => {
+    const speicher = lager();
+    const setItem = (k: string, v: string) => {
+      if (k === 'fb-ki-profil-kopie-v1') throw new Error('voll');
+      speicher.setItem(k, v);
+    };
+    const w = welt({ speicher: { ...speicher, setItem } });
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', []);
+    expect(w.b.profil.neuAnfangen()).toBe(false);
+    expect((await w.b.profil.lesen()).zeilen).toHaveLength(1);
+  });
+  it('fragt in einer Sprache ohne Maskenregeln, einmal je Gespräch; ohne Ja geht nichts hinaus', async () => {
+    const satz = 'Geachte heer, de rekening van deze maand is nog niet betaald en wij wachten op het geld van uw bank.';
+    const w = welt({}, [sagt('Ja.'), sagt('Ja.'), sagt('Ja.')]);
+    const g = await bereit(w);
+    expect(await g.fragen(satz)).toMatchObject({
+      ende: 'fehler',
+      meldung: expect.stringContaining('In dieser Sprache'),
+    });
+    expect((await g.fragen(satz, { sprache: async () => false })).ende).toBe('fehler');
+    expect(w.bitten).toEqual([]);
+    const ja = vi.fn(async () => true);
+    expect((await g.fragen(satz, { sprache: ja })).ende).toBe('fertig');
+    expect((await g.fragen(satz, { sprache: ja })).ende).toBe('fertig');
+    expect(ja).toHaveBeenCalledTimes(1);
+    expect((await w.b.kopie.auftrag(satz, true, false)).ok).toBe(false);
+    expect((await w.b.kopie.auftrag(satz, true, false, () => true)).ok).toBe(true);
+    // Gegenprobe: ein deutscher Text fragt nie.
+    const nie = vi.fn(async () => false);
+    expect((await (await bereit(w)).fragen('Wann ist der Termin?', { sprache: nie })).ende).toBe('fertig');
+    expect(nie).not.toHaveBeenCalled();
   });
 });
 

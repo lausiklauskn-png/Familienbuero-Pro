@@ -36,6 +36,10 @@
     direkt: ['Direkt mit Claude', 'Directly with Claude', 'Напрямую с Claude', 'مباشرة مع Claude'], kopieren: ['Kopieren', 'Copy', 'Копировать', 'نسخ'],
     weiteres: ['Weiteres', 'More', 'Прочее', 'المزيد'],
     // Zustände
+    // Web-Version (window.WPPWeb): dort gibt es weder Tresor noch Ablageordner, die Dokumente liegen im Speicher des Browsers
+    ablageWeb: ['Speicher', 'Storage', 'Память', 'التخزين'], webOrt: ['in diesem Browser', 'in this browser', 'в этом браузере', 'في هذا المتصفح'],
+    spWeb: ['Deine Dokumente liegen im Speicher dieses Browsers auf dem Gerät, nicht im Netz. Ein anderer Browser oder ein anderes Gerät sieht sie nicht. Wer die Browserdaten löscht, löscht sie mit.', 'Your documents are in this browser’s storage on the device, not online. Another browser or another device does not see them. Clearing the browser data deletes them too.', 'Ваши документы лежат в памяти этого браузера на устройстве, а не в сети. Другой браузер или другое устройство их не видит. Если очистить данные браузера, они тоже будут удалены.', 'مستنداتك في تخزين هذا المتصفح على الجهاز، وليست على الشبكة. لا يراها متصفح آخر أو جهاز آخر. ومن يحذف بيانات المتصفح يحذفها معها.'],
+    spWebAlle: ['Alle Apps dieser Internetadresse belegen zusammen {n}.', 'All apps at this web address take up {n} together.', 'Все приложения этого интернет-адреса вместе занимают {n}.', 'تشغل كل التطبيقات على عنوان الويب هذا معًا {n}.'],
     ablageOffen: ['Ablage?', 'Storage?', 'Хранилище?', 'التخزين؟'],
     ablageGut: ['Ablage ✓', 'Storage ✓', 'Хранилище ✓', 'التخزين ✓'],
     tresorGut: ['Tresor ✓', 'Vault ✓', 'Сейф ✓', 'الخزنة ✓'],
@@ -68,6 +72,21 @@
     keineDatei: ['keine Datei gewählt', 'no file chosen', 'файл не выбран', 'لم يُختر ملف'],
     kiInfo: ['Erklärung zur KI-Felderkennung', 'About AI field detection', 'Об ИИ-распознавании полей', 'عن كشف الحقول'],
   };
+  /* Abschnitt „Speicher“ (Klaus 22.12.2026: „Belegt: 13.9 MB … darf löschen“ klang wie ein Limit). Nur, was stimmt – nachgelesen in den
+     Quellen der Android-WebView (Chromium): persist() lehnt sie immer ab. Android selbst leert nur Zwischenspeicher, nie die App-Daten; die
+     WebView darf den Speicher aber räumen, wenn auf dem Gerät weniger als 2 GB (bzw. 10 %) frei sind. */
+  Object.assign(T, {
+    spDok: ['Deine Dokumente belegen {n}.', 'Your documents take up {n}.', 'Ваши документы занимают {n}.', 'تشغل مستنداتك {n}.'],
+    spFrei: ['Deine Dokumente belegen {n}, frei auf dem Gerät: {f}.', 'Your documents take up {n}, free on the device: {f}.', 'Ваши документы занимают {n}, свободно на устройстве: {f}.', 'تشغل مستنداتك {n}، والمتاح على الجهاز: {f}.'],
+    spVorrat: ['Dazu Modelle und App-Vorrat: {m}.', 'Plus models and app files: {m}.', 'Плюс модели и файлы приложения: {m}.', 'إضافة إلى النماذج وملفات التطبيق: {m}.'],
+    spApp: ['Sie liegen im Speicher dieser App und bleiben dort. Weg sind sie, wenn du die App deinstallierst oder ihre Daten löschst. Sind auf dem Gerät weniger als etwa 2 GB frei, können sie auch so verloren gehen.', 'They are in this app’s storage and stay there. They are gone if you uninstall the app or clear its data. If less than about 2 GB is free on the device, they can also be lost.', 'Они лежат в памяти этого приложения и остаются там. Они пропадут, если удалить приложение или его данные. Если на устройстве свободно менее примерно 2 ГБ, они тоже могут пропасть.', 'هي في تخزين هذا التطبيق وتبقى فيه. تضيع إذا أزلت التطبيق أو مسحت بياناته. وإذا بقي على الجهاز أقل من نحو 2 غيغابايت فقد تضيع أيضًا.'],
+    spOrdner: ['Sicher liegen sie in einem eigenen Ordner: „Wo arbeitest du?“', 'They are safe in a folder of their own: “Where do you work?”', 'Надёжно они лежат в отдельной папке: «Где вы работаете?»', 'تكون آمنة في مجلد خاص بها: «أين تعمل؟»'],
+    spWenig: ['⚠ Auf dem Gerät ist wenig Platz frei.', '⚠ There is little free space on the device.', '⚠ На устройстве мало свободного места.', '⚠ المساحة المتاحة على الجهاز قليلة.'],
+    spVoll: ['Der Gerätespeicher ist fast voll (noch {f} frei). Dann kann der Speicher dieser App geräumt werden, auch deine Dokumente.', 'The device storage is almost full ({f} left). This app’s storage may then be cleared, including your documents.', 'Память устройства почти заполнена (свободно {f}). Тогда память этого приложения может быть очищена вместе с вашими документами.', 'تخزين الجهاز ممتلئ تقريبًا (بقي {f}). عندها قد يُمسح تخزين هذا التطبيق، بما فيه مستنداتك.'],
+    spSichern: ['Jetzt sichern', 'Back up now', 'Сохранить копию', 'احفظ نسخة الآن'], spWaehlen: ['Ablage wählen', 'Choose storage', 'Выбрать хранилище', 'اختيار مكان التخزين'],
+    spJa: ['Der Browser hat zugesagt, sie nicht von selbst zu löschen.', 'The browser has promised not to delete them on its own.', 'Браузер обещал не удалять их сам.', 'وعد المتصفح بألا يحذفها من تلقاء نفسه.'],
+    spNein: ['Der Browser darf sie löschen, wenn auf dem Gerät kaum noch Platz ist. Sichere sie darum ab und zu unter „Sicherung“.', 'The browser may delete them when the device is almost full. So back them up now and then under “Backup”.', 'Браузер может удалить их, если на устройстве почти нет места. Поэтому время от времени сохраняйте их в разделе «Резервная копия».', 'قد يحذفها المتصفح إذا أوشكت مساحة الجهاز على النفاد، لذلك احفظ نسخة منها من حين لآخر في «النسخ الاحتياطي».'],
+  });
   const t = (k, w = {}) => String(T[k]?.[idx()] ?? T[k]?.[0] ?? k).replace(/\{(\w+)\}/g, (_, n) => w[n] ?? '');
   const SVG = 'http://www.w3.org/2000/svg';
   function strich(d) {
@@ -168,7 +187,7 @@
   function beschriften() {
     const g = gebaut; if (!g) return; const l = idx() + '';
     if (g.lang === l) return; g.lang = l;
-    for (const a of ABSCHNITTE) g.sek[a.k].titel.textContent = t(a.k);
+    for (const a of ABSCHNITTE) g.sek[a.k].titel.textContent = t(a.k === 'ablage' && window.WPPWeb ? 'ablageWeb' : a.k);
     g.zurueck.title = t('zurueck'); g.zurueck.setAttribute('aria-label', t('zurueck'));
     g.zu.title = t('zu'); g.zu.setAttribute('aria-label', t('zu'));
     g.dlg.setAttribute('aria-label', t('titel'));
@@ -177,7 +196,7 @@
 
   function oeffnen(k, { still = false } = {}) {
     const g = gebaut; if (!g) return;
-    if (!still) g.wartet = '';
+    if (!still) { g.wartet = k && g.sek[k] && g.sek[k].s.hidden ? k : ''; g.laut = !!g.wartet; }   // Kasten kommt erst gleich dazu (Spracherkennung, Texterkennung): dann öffnen
     g.offen = k && g.sek[k] && !g.sek[k].s.hidden ? k : '';
     for (const a of ABSCHNITTE) {
       const x = g.sek[a.k], auf = a.k === g.offen;
@@ -267,7 +286,7 @@
     for (const a of ABSCHNITTE) { const x = g.sek[a.k], leer = !x.rumpf.children.length; if (x.s.hidden !== leer) x.s.hidden = leer; }
     // Ein gewünschter Abschnitt (gemerkt oder DEMO-Chip), dessen Inhalt noch nicht da ist, geht auf, sobald er kommt
     if (g.offen && g.sek[g.offen].s.hidden) { g.wartet = g.offen; oeffnen(null, { still: true }); }
-    if (g.wartet && !g.offen && !g.sek[g.wartet].s.hidden) { const w = g.wartet; g.wartet = ''; oeffnen(w, { still: true }); }
+    if (g.wartet && !g.offen && !g.sek[g.wartet].s.hidden) { const w = g.wartet, laut = g.laut; g.wartet = ''; g.laut = false; oeffnen(w, { still: !laut }); }
     tresorKnopf(); beschriften(); zustaendeBald();
   }
 
@@ -304,7 +323,8 @@
     if (b.parentElement !== z) z.append(b);
     const sp = $('stSpeicher'), P = window.ProBedienung;
     if (sp && P?.info && !sp.closest('[data-wpp-es-ablage-info]')) {
-      const box = document.createElement('div'); box.append(sp);
+      const box = document.createElement('div'), satz = window.WFPNativeVault?.klartext?.(); box.append(sp);
+      if (satz) { const p = el('p', 'hinweis', satz); p.dataset.keinUe = ''; p.dataset.wppEsKlartext = ''; box.append(p); }   // was trotz Tresor lesbar im App-Speicher liegt
       const i = P.info('wpp-es-ablage', box); i.inhalt.dataset.wppEsAblageInfo = ''; x.info.prepend(i.knopf); x.rumpf.append(i.inhalt);
     }
     if (!b.dataset.wppEsName) b.dataset.wppEsName = b.textContent;
@@ -357,6 +377,7 @@
     else if (fragen && !tresorNach) tresorNach = setTimeout(() => { tresorNach = 0; if (gebaut === g) zustaende(); }, 600);
     const ts = tresorStand?.art;
     if (!ts) setzen('ablage', '…', 'neutral');
+    else if (ts === 'ablage' && window.WPPWeb) setzen('ablage', t('webOrt'), 'neutral');
     else if (ts === 'ablage') setzen('ablage', t('ablageOffen'), 'offen');
     else if (ts === 'ohneTresor') setzen('ablage', t('ablageGut'), 'gut');
     else if (ts === 'verbunden') setzen('ablage', t('tresorGut'), 'gut');
@@ -411,7 +432,7 @@
     else setzen('updates', document.querySelector('meta[name="wfp-version"]')?.content || '', 'neutral');
     setzen('demo', t(demo ? 'an' : 'aus'), 'neutral');
     // Copilot ✦ (nur Zustand, keine Werte; Meine Angaben oben bei „Tresor & Ablage“)
-    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = !!localStorage.getItem('wpp_ki_schluessel_v1'); } catch { /* ohne */ }
+    const cz = window.WPPCopilot?.zustand; let sch = false; try { sch = Object.keys(JSON.parse(localStorage.getItem('wpp_ki_schluessel_v1') || '{}')).length > 0; } catch { /* ohne */ }
     setzen('copilot', cz ? (cz.weg === 'kopie' ? t('kopieren') : t('direkt') + (sch ? ' ✓' : '')) : '', cz && cz.weg !== 'kopie' && sch ? 'gut' : 'neutral');   // ✓ ist grün (Regel der Liste)   // Web-Fassung hält den Schlüssel nur für die Sitzung: kein „?“
     setzen('weiteres', '', 'neutral');
   }
@@ -502,14 +523,66 @@
     window.__wfpdf.dlg.einstellungen();
     const dlg = $('stAnb')?.closest('#modals .dlg'); if (dlg) aufbauen(dlg);
   }
+  /* Einstellungen gibt es nur EINMAL (Klaus' Tablet, HS-WPP 22.12.2026: aus dem Copilot ging das rohe Fenster des Kerns über dem neuen auf).
+     Der Kern öffnet bei jedem Aufruf ein eigenes Fenster, egal wer ruft (Zahnrad, Copilot, KI ohne Schlüssel, Übersetzen). Steht schon eines,
+     geht das zweite hier wieder weg, bevor es gezeichnet wird (Beobachter läuft vor dem Bild), und der gewünschte Abschnitt geht im ersten auf.
+     Bis zum Aufbau ist ein Kern-Fenster ohnehin unsichtbar (CSS, html.wpp-es-da). */
+  document.documentElement.classList.add('wpp-es-da');
+  function nurEins() {
+    let zweites = false;
+    for (const s of document.querySelectorAll('#modals .dlg #stAnb')) {
+      const d = s.closest('.dlg'); if (d === gebaut.dlg) continue; zweites = true;
+      durch = true; try { d.querySelector('[data-x]')?.click(); } finally { durch = false; } if (d.isConnected) d.closest('.dlg-grund')?.remove();
+    }
+    if (zweites && wunsch) { const k = wunsch; wunsch = ''; oeffnen(k); }
+  }
+  const groesse = b => { const g = b / 1e9, z = b < 1e9 ? b / 1e6 : g; return z.toLocaleString(['de-DE', 'en-GB', 'ru-RU', 'ar'][idx()], { maximumFractionDigits: z < 100 ? 1 : 0 }) + ' ' + (b < 1e9 ? ['MB', 'MB', 'МБ', 'ميغابايت'] : ['GB', 'GB', 'ГБ', 'غيغابايت'])[idx()]; };
+  /* Ruhiger Hinweis über der Bibliothek, höchstens einmal je Woche (HS-WPP 22.12.2026): Dokumente nur im App-Speicher und weniger als 3 GB frei.
+     Quelle und wie sicher die Aussage ist: docs/SICHERUNG-UND-HINTERGRUND.md („App-Speicher auf Android“). */
+  const VOLL = 'wpp_speicher_hinweis_v1', WOCHE = 7 * 864e5;
+  /* Abschnitt öffnen und seinen Knopf tippen; die Pro-Kästen kommen erst nach dem Öffnen dazu */
+  function oeffnenUndTippen(k, id) { window.WPPEinstellungen.zeigen(k); let n = 0; const u = setInterval(() => { const b = $(id); if (b || ++n > 40) clearInterval(u); if (b) b.click(); }, 50); }
+  async function speicherHinweis() {
+    const P = window.Capacitor?.Plugins, ort = $('sicherungErinnerung'); if (!window.Capacitor?.isNativePlatform?.() || window.WFPDemo?.aktiv || !ort || $('wppSpeicherHinweis') || !ort.parentElement.getClientRects().length) return;   // nur, wenn die Bibliothek zu sehen ist – sonst wäre die Woche verbraucht
+    try {
+      if (Date.now() - (Number(localStorage.getItem(VOLL)) || 0) < WOCHE || !window.__wfpdf?.S?.docs?.length) return;
+      if (!P?.WorkflowFiles?.speicher || !P.WorkflowVault || window.WFPNativeVault?.aktiv?.() || (await P.WorkflowVault.state({})).configured !== false) return;
+      const frei = Number((await P.WorkflowFiles.speicher({})).frei); if (!(frei >= 0 && frei < 3e9) || $('wppSpeicherHinweis')) return;
+      const b = el('div', 'sicherung-erinnerung wpp-speicher-hinweis'); b.id = 'wppSpeicherHinweis'; b.setAttribute('role', 'status');
+      const knopf = (text, tun, art = '') => { const k = el('button', 'knopf klein' + art, text); k.type = 'button'; k.addEventListener('click', () => { b.remove(); tun(); }); return k; };
+      const zu = knopf('×', () => {}); zu.setAttribute('aria-label', t('zu')); zu.title = t('zu');
+      b.append(el('span', '', t('spVoll', { f: groesse(frei) })), knopf(t('spSichern'), () => { oeffnenUndTippen('sicherung', 'stSicherung'); }, ' rot'), knopf(t('spWaehlen'), () => { oeffnenUndTippen('ablage', 'stNativeVault'); }), zu);
+      ort.before(b); localStorage.setItem(VOLL, String(Date.now()));
+    } catch { /* ohne Angabe kein Hinweis */ }
+  }
+  setTimeout(speicherHinweis, 5000); setInterval(speicherHinweis, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(speicherHinweis, 1500); });
+  const SATZ = new WeakMap();
+  async function speicherSatz() {
+    const sp = $('stSpeicher'); if (!sp || window.WFPNativeVault?.aktiv?.()) return;
+    if (sp.dataset.wppSatz === String(idx())) { const s = SATZ.get(sp); if (s && sp.textContent !== s) sp.textContent = s; return; }   // der Kern schreibt seinen Satz erst später hinein
+    SATZ.delete(sp);
+    sp.dataset.wppSatz = String(idx()); sp.dataset.keinUe = ''; sp.textContent = '…';
+    const nativ = !!window.Capacitor?.isNativePlatform?.(), teile = []; let e = {}, frei = -1;
+    try { e = await navigator.storage.estimate(); } catch { /* keine Angabe */ }
+    try { frei = Number((await window.Capacitor.Plugins.WorkflowFiles.speicher({})).frei); } catch { /* nur Android nennt es (navigator.storage.quota ist ein fester Wert, kein freier Platz) */ }
+    const vorrat = Number(e.usageDetails?.caches) || 0, dok = Math.max(0, (Number(e.usage) || 0) - vorrat - (Number(e.usageDetails?.serviceWorkerRegistrations) || 0));
+    if (frei >= 0 && frei < 3e9) teile.push(t('spWenig'));
+    if (window.WPPWeb) teile.push(t('spWeb'), t('spWebAlle', { n: groesse(Number(e.usage) || 0) }));   // der Browser nennt nur die Summe der ganzen Adresse
+    else teile.push(t(frei >= 0 ? 'spFrei' : 'spDok', { n: groesse(dok), f: groesse(frei) })); if (!window.WPPWeb && vorrat > 2e7) teile.push(t('spVorrat', { m: groesse(vorrat) }));
+    if (nativ) { teile.push(t('spApp')); if (window.Capacitor?.Plugins?.WorkflowVault && !window.WFPDemo?.aktiv) teile.push(t('spOrdner')); }
+    else { let ja = false; try { ja = await navigator.storage.persisted(); } catch { /* nein */ } teile.push(t(ja ? 'spJa' : 'spNein')); }
+    if (!window.WFPNativeVault?.aktiv?.()) { SATZ.set(sp, teile.join(' ')); sp.textContent = teile.join(' '); }
+  }
   function pruefen() {
     if (laeuft) return; laeuft = true;
     try {
       if (gebaut && !gebaut.dlg.isConnected) { gebaut = null; document.documentElement.classList.remove('wpp-einst-offen'); }
+      if (gebaut) nurEins();
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
       if (sprachWechsel && !document.querySelector('#modals .sprach-liste')) { sprachWechsel = false; if (gebaut && !gebaut.kernGeaendert) neuOeffnen(); }
-      if (gebaut) sortieren();
+      if (gebaut) { sortieren(); void speicherSatz(); }
       unterblaetter();
     } finally { laeuft = false; }
   }
@@ -520,6 +593,8 @@
   window.WPPEinstellungen = Object.freeze({
     offen: () => gebaut?.offen || '',
     oeffnen: k => { pruefen(); if (gebaut) oeffnen(k); return !!gebaut; },
+    /* Der eine Weg für alle Aufrufer: Einstellungen beim Abschnitt k zeigen, auch wenn sie schon offen sind */
+    zeigen: k => { pruefen(); if (!gebaut) window.__wfpdf?.dlg?.einstellungen?.(); pruefen(); if (gebaut && k) oeffnen(k); return !!gebaut; },
     abschnitte: () => ABSCHNITTE.map(a => a.k),
     zustand: k => { const x = gebaut?.sek[k]; return x ? { text: x.zustand.textContent, art: x.zustand.dataset.wppZustand || '' } : null; },
   });

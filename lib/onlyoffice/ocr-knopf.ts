@@ -126,35 +126,41 @@ export function ocrKnopfEinsetzen(doc: Document, parent: Window = window, wahl: 
     ocrSetzen(an, parent);
     beschriften(knopf, deutsch, an);
     if (!an || laeuft) return;
-    const offen = getDocmentObj()?.fileName;
-    if (!offen) return;
+    const dokument = getDocmentObj();
+    const name = dokument?.fileName;
+    if (!name) return;
     laeuft = true;
     knopf.setAttribute('aria-busy', 'true');
     void (async () => {
       try {
-        const { hasUnsavedChanges } = await import('../unsaved-guard');
-        if (hasUnsavedChanges()) {
-          const { quelleHolen } = await import('../pdf-import/ocr');
-          const q = await quelleHolen();
-          if (!q || q.name !== offen || q.offen <= 0) return;
-          const { confirmDialog } = await import('../confirm-dialog');
-          const ja = await confirmDialog({
-            title: deutsch ? 'Text erkennen' : 'Recognize text',
-            body: deutsch
-              ? 'Das Dokument wird mit erkanntem Text neu geöffnet. Änderungen seit dem Import gehen dabei verloren.'
-              : 'The document reopens with recognized text. Changes since the import are lost.',
-            confirmLabel: deutsch ? 'Text erkennen' : 'Recognize text',
-            cancelLabel: deutsch ? 'Abbrechen' : 'Cancel',
-          });
-          if (!ja) return;
-        }
+        const [{ hasUnsavedChanges, getLastEditAt }, { nachtraeglichLesen }] = await Promise.all([
+          import('../unsaved-guard'),
+          import('../pdf-import'),
+        ]);
         const zeile = fortschrittsZeile(
           doc,
           () => doc.getElementById('toolbar') ?? doc.getElementById('box-document-title'),
           deutsch,
         );
-        const { nachtraeglichLesen } = await import('../pdf-import');
-        await nachtraeglichLesen(offen, zeile);
+        await nachtraeglichLesen(
+          {
+            name,
+            datei: dokument.file,
+            // Auch nach dem Speichern: `file` ist der Stand beim Öffnen, nicht der jetzige.
+            geaendert: hasUnsavedChanges() || getLastEditAt() > 0,
+            jetzt: async () => (await import('./save-stream')).requestSaveDocument('DOCX'),
+            fragen: async (pdfName) =>
+              (await import('../confirm-dialog')).confirmDialog({
+                title: deutsch ? 'Text erkennen' : 'Recognize text',
+                body: deutsch
+                  ? `Das Dokument wird aus „${pdfName}“ neu gebaut, mit erkanntem Text. Änderungen seit dem Import gehen dabei verloren.`
+                  : `The document is rebuilt from “${pdfName}” with recognized text. Changes since the import are lost.`,
+                confirmLabel: deutsch ? 'Text erkennen' : 'Recognize text',
+                cancelLabel: deutsch ? 'Abbrechen' : 'Cancel',
+              }),
+          },
+          zeile,
+        );
       } finally {
         laeuft = false;
         knopf.removeAttribute('aria-busy');

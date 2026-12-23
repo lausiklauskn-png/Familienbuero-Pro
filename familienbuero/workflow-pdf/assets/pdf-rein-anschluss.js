@@ -8,17 +8,22 @@
    Der Arbeitsstand (💾) und die Sicherung tragen mit Absicht das unveränderte Original: das sind Sicherungen, keine Weitergabe. */
 (function () {
   'use strict';
-  const WFP = window.WFP = window.WFP || {}, R = window.WFPPdfRein, L = window.PDFLib;
+  const WFP = window.WFP = window.WFP || {}, L = window.PDFLib;
+  /* Lädt die Hülle (Familienakte) später eine neuere Fassung des Bausteins, schreibt ab dann DIE; nur sie kennt ihre Bytes. Hier nie ein altes Objekt
+     festhalten: sonst gilt Sauberes als unsauber, und ein gemeldeter Grund geht verloren. Was vorher geschrieben wurde, weiß nur die ältere. */
+  let R = window.WFPPdfRein; const aeltere = [];
+  const rein = () => { const n = window.WFPPdfRein; if (n && n !== R) { if (R) aeltere.unshift(R); R = n; } return R; };
   const WARNUNG = '⚠️ Dieses PDF ließ sich nicht aufräumen. Gelöschte Seiten oder Einträge könnten noch darin stecken — bitte nicht weitergeben.';
   const da = !!(R && L && R.speichernUmhuellen(L));
   if (da && !R.beiFehler) R.beiFehler = e => console.warn('PDF aufräumen', e);
   /* Was wurde beim Speichern zu genau diesen Bytes gemeldet? '' = sauber oder nicht hier geschrieben */
-  const grundVon = bytes => (da && R.grundVon(bytes)) || '';
+  const gemeldet = bytes => { if (!da) return undefined; for (const x of [rein(), ...aeltere]) { const g = x.grundVon(bytes); if (g !== undefined) return g; } return undefined; };
+  const grundVon = bytes => gemeldet(bytes) || '', istSauber = bytes => gemeldet(bytes) === '';
   /* Trägt eine neu geschriebene Datei den früher gemeldeten Grund wirklich nicht mehr? „gemeinsam“ ist ihr allein nicht anzusehen, deshalb wird mit
      dem alten Grund im Blick gesucht. Vor vermerken rufen und das Ergebnis mitgeben (vermerken selbst darf nicht warten). */
   async function erledigt(d, bytes) {
-    const alt = d && d.pdfRest && d.pdfRest.grund; if (!alt || !da || !R.istSauber(bytes)) return '';
-    try { return (await R.bytes(bytes, L, { vorher: alt })).grund ? '' : alt; } catch (e) { console.warn('PDF aufräumen', e); return ''; }
+    const alt = d && d.pdfRest && d.pdfRest.grund; if (!alt || !da || !istSauber(bytes)) return '';
+    try { return (await rein().bytes(bytes, L, { vorher: alt })).grund ? '' : alt; } catch (e) { console.warn('PDF aufräumen', e); return ''; }
   }
   /* Den Vermerk am Dokument nachziehen, wenn seine Datei neu geschrieben wird: true = er hat sich geändert */
   function vermerken(d, bytes, weg) {
@@ -45,7 +50,7 @@
       const n = q.getPageCount();
       for (let i = 0; i < n && performance.now() < ende; i++) {
         const an = q.getPage(i).node.Annots(); if (an && an.asArray().some(x => { const a = q.context.lookup(x); return a instanceof L.PDFDict && String(a.lookup(N('Subtype'))) === '/Widget'; })) continue;
-        const z = await L.PDFDocument.create(); z.addPage((await z.copyPages(q, [i]))[0]); if (R.istSauber(await z.save())) gut.add(i);
+        const z = await L.PDFDocument.create(); z.addPage((await z.copyPages(q, [i]))[0]); if (istSauber(await z.save())) gut.add(i);
       }
     } catch (e) { console.warn('Seiten einzeln ansehen', e); return leer; }
     _sauber.set(bytes, gut); return gut;
@@ -53,7 +58,7 @@
   /* Ein Bau, dessen Ergebnis weitergegeben wird: ist es nicht als sauber geschrieben bekannt, geht die Warnung mit */
   async function bauen(tun) {
     const erg = await tun();
-    if (!da || !erg.bytes || !R.istSauber(erg.bytes)) { erg.hinweise = (erg.hinweise || []).concat(WARNUNG); erg.grund = grundVon(erg.bytes) || 'rest'; }
+    if (!da || !erg.bytes || !istSauber(erg.bytes)) { erg.hinweise = (erg.hinweise || []).concat(WARNUNG); erg.grund = grundVon(erg.bytes) || 'rest'; }
     return erg;
   }
   /* Fingerabdruck der eingelesenen Datei (d.einSumme): nur daran ist sicher zu erkennen, dass sie seitdem niemand geändert hat, auch die Hülle nicht */
@@ -69,7 +74,7 @@
     try {
       if (!da) throw new Error('der Baustein fehlt');
       const u = d.einSumme ? d.einSumme === await summe(bytes) : null;   // null = eingelesen vor 1.2.9, nicht bekannt
-      const r = await R.bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten: d.pages && d.pages.length, herausgenommen: !!(d.teilVon || d.stapelVon),
+      const r = await rein().bytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), L, { seiten: d.pages && d.pages.length, herausgenommen: !!(d.teilVon || d.stapelVon),
         unberuehrt: u === true && !bleibt(d), geaendert: u === false, vorher: bleibt(d) || undefined });
       // grund = nicht (ganz) aufgeräumt; gewarnt wird, wenn dabei wirklich Reste zu vermuten sind
       return r.grund && r.verdacht ? { bytes: r.bytes, hinweise: [WARNUNG], grund: r.grund } : { bytes: r.bytes, hinweise: [] };

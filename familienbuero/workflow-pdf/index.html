@@ -2,14 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script src="../fb-wfpdf-bruecke.js?v=6"></script>
+<script src="../fb-wfpdf-bruecke.js?v=9" onerror="document.documentElement.textContent='Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.';window.stop()"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Workfloh PDF — Formulare einlesen, Felder setzen, als PDF ausgeben</title>
 <meta name="description" content="Workflow PDF: PDFs oder fotografierte Papierformulare einlesen, Formularfelder per KI erkennen lassen oder selbst setzen und als festes oder ausfüllbares PDF ausgeben. Offline, ohne Konto.">
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.2.13" data-cache="workfloh-pdf-v130">
+<meta name="wfp-version" content="1.2.16" data-cache="workfloh-pdf-v133">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -29,10 +29,11 @@
 <script>try{var l=JSON.parse(localStorage.getItem('wfpdf_sprache_v1')||'{}').lang;if(l&&l!=='de'){var h=document.documentElement;h.setAttribute('data-ue-wartet','');if(l==='ar')h.dir='rtl';setTimeout(function(){h.removeAttribute('data-ue-wartet')},4000)}}catch(e){}</script>
 <style>html[data-ue-wartet] body{visibility:hidden}</style>
 <link rel="stylesheet" href="native/pro-bedienung.css?v=cd2b3e6307">
-<link rel="stylesheet" href="native/pro-markieren.css?v=9b42e92c74">
+<link rel="stylesheet" href="native/pro-markieren.css?v=840f6a387e">
 <link rel="stylesheet" href="native/pro-zusammen.css?v=e527dd4e83">
-<link rel="stylesheet" href="native/native-dokument.css?v=507e7d7af9">
-<link rel="stylesheet" href="native/native-einstellungen.css?v=8fdfc429a8">
+<link rel="stylesheet" href="native/pro-text-aendern.css?v=9364d32255">
+<link rel="stylesheet" href="native/native-dokument.css?v=3c470e6a14">
+<link rel="stylesheet" href="native/native-einstellungen.css?v=a4c37aa4d6">
 <link rel="stylesheet" href="../fb-wfpdf-thema.css?v=5">
 </head>
 <body>
@@ -163,50 +164,57 @@
 <script defer src="assets/suche.js?v=3"></script>
 <script defer src="assets/bedeutung.js?v=2"></script>
 <script defer src="assets/zip.js?v=1"></script>
-<script defer src="assets/erkennung.js?v=6"></script>
+<script defer src="assets/erkennung.js?v=7"></script>
 <script defer src="assets/blatt.js?v=1"></script>
 <script defer src="assets/scan-bild.js?v=7"></script>
 <script defer src="assets/lesekern/seite-putzen.js?v=3"></script>
-<script defer src="assets/lesekern/paddle-leser.js?v=2"></script>
+<script defer src="assets/lesekern/paddle-leser.js?v=3"></script>
 <script defer src="../fb-wpp-anschluss.js?v=1"></script>
 <script defer src="assets/lesekern-anschluss.js?v=1"></script>
-<script defer src="assets/scanner.js?v=14"></script>
+<script defer src="assets/scanner.js?v=15"></script>
 <script defer src="assets/export.js?v=9"></script>
 <script defer src="assets/seitenbild.js?v=1"></script>
 <script defer src="assets/html-export.js?v=4"></script>
-<script defer src="assets/uebersetzung.js?v=14"></script>
+<script defer src="assets/uebersetzung.js?v=16"></script>
 <!-- Strichgrafiken (Pro-Umbau 5) VOR sprache.js: ihr Beobachter läuft vor dem der Übersetzung -->
 <script defer src="assets/strich.js?v=1"></script>
-<script defer src="assets/sprache-texte.js?v=62"></script>
+<script defer src="assets/sprache-texte.js?v=65"></script>
 <script defer src="assets/sprache.js?v=4"></script>
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=2"></script>
 <script defer src="assets/briefkopf-ansicht.js?v=2"></script>
-<script defer src="assets/bildbeschreibung.js?v=4"></script>
-<script defer src="assets/schieber.js?v=1"></script>
+<script defer src="assets/bildbeschreibung.js?v=5"></script>
+<script defer src="assets/schieber.js?v=2"></script>
 <script defer src="assets/eingang.js?v=9"></script>
 <script defer src="assets/reinigung.js?v=1"></script>
 <script defer src="assets/schluesseltresor.js?v=1"></script>
 <script defer src="assets/sicherung.js?v=4"></script>
 <script defer src="assets/netz.js?v=1"></script>
 <script defer src="assets/stapel.js?v=4"></script>
-<script defer src="native/native-texte.js?v=4feefa2ce4"></script>
+<script defer src="native/native-texte.js?v=ebb845e4e7"></script>
 <script defer src="native/pro-bedienung.js?v=32f9221fb6"></script>
-<script defer src="native/native-ocr.js?v=3158f567b0"></script>
-<script defer src="native/pro-markieren.js?v=49dc814da7"></script>
+<script defer src="native/native-ocr.js?v=7144784f7f"></script>
+<script defer src="native/pro-markieren.js?v=955d5fb8bf"></script>
 <script defer src="native/pro-ziehen.js?v=2f66bdf34b"></script>
 <script defer src="native/pro-zusammen.js?v=82cce920bc"></script>
-<script defer src="native/pro-pdf-rein.js?v=e0e5edb6ad"></script>
-<script defer src="native/native-pdf-rein.js?v=d86949ffed"></script>
-<script defer src="native/native-dokument.js?v=f9b9b7d07a"></script>
-<script defer src="native/native-einstellungen.js?v=146dfccf64"></script>
+<script defer src="native/pro-pdf-rein.js?v=e0ad3d257e"></script>
+<script defer src="native/native-pdf-rein.js?v=c900796f92"></script>
+<script defer src="native/textkern/text-kern.js?v=4e64477f85"></script>
+<script defer src="native/textkern/text-bild.js?v=0272439269"></script>
+<script defer src="native/textkern/text-aendern.js?v=97584bf17e"></script>
+<script defer src="native/textkern/text-umgebung.js?v=1f743fea8d"></script>
+<script defer src="native/pro-text-aendern.js?v=0570933179"></script>
+<script defer src="native/native-dokument.js?v=01035e04f2"></script>
+<script defer src="native/native-scan-gerade.js?v=c99e570e9f"></script>
+<script defer src="native/native-seiten-gerade.js?v=31ec0610b8"></script>
+<script defer src="native/native-einstellungen.js?v=ca9b855070"></script>
 <script defer src="../fb-wpp-einstellungen.js?v=1"></script>
-<script defer src="assets/app.js?v=91"></script>
+<script defer src="assets/app.js?v=94"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- PDFs ohne Reste (1.2.9): Baustein aus Workflow-PDF-Pro, byte-gleich, und sein Anschluss — direkt nach pdf-lib, vor jedem Speichern -->
-<script defer src="assets/pro-pdf-rein.js?v=1"></script>
-<script defer src="assets/pdf-rein-anschluss.js?v=2"></script>
+<script defer src="assets/pro-pdf-rein.js?v=2"></script>
+<script defer src="assets/pdf-rein-anschluss.js?v=3"></script>
 <!-- SBKIM-Knoten (2026-10-13): Lampen, Siegel, Mycel-Blase. Die Module lädt sbkim-init.js erst nach dem Laden in einer Leerlauf-Pause; beim Laden geht nichts ins Netz. -->
 <!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->
 </body>
