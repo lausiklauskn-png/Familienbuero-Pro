@@ -97,6 +97,8 @@ if [ -f "familienbuero/workflow-pdf/index.html" ]; then
     # Familienbüro Pro: Dokumentansicht aus Workflow PDF Pro (gepinnt, bin/wpp-nachziehen.mjs).
     node bin/wpp-nachziehen.mjs --pruefen
     cp -r "familienbuero/wpp" "$DIST_DIR/workflow-pdf/native"
+    # Familienbüro Pro: feste Adresse der Maske für „Mit KI übersetzen“ (fb-wfpdf-bruecke.js lädt sie).
+    node bin/ki-maske-adresse.mjs "$DIST_DIR"
 fi
 
 # Familienbüro Pro: Maske der Familienakte mit Pin -- nur über bin/maske-nachziehen.mjs.

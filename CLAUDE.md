@@ -231,6 +231,19 @@ einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern
   (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
 - Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
 
+## „Mit KI übersetzen“ im PDF-Teil nur mit Maske (Datenschutz, für 0.1.19)
+
+⚠ Fund der Privaten Akte, 23.12.2026, hier an der abgefangenen Anfrage nachgemessen: **bis 0.1.18 ging der Text im Klartext** an den gewählten Anbieter (nur mit eigenem Schlüssel und nach Rückfrage).
+Keine Zwischenfassung (Entscheidung HS5).
+
+- Der Kern ab 1.2.14 fragt `WFP.kiMaske`. Sie steht im **ersten Skript der Seite** (`fb-wfpdf-bruecke.js`, Abschnitt 2d), samt `kiMaskePflicht` für den Kern ab 1.2.15. Lädt die Maske nicht, geht nichts
+  hinaus; fehlt die Brücke, startet der PDF-Teil nicht.
+- Gerechnet wird in `lib/copilot/ki-maske.ts` mit dem Tor des Co-Piloten: erst das ganze Dokument lernen, dann jeden Absatz einzeln verdecken. Einträge mit persönlicher Beschriftung gehen ganz
+  verdeckt hinaus. „darf die KI sehen“ gilt hier nicht. In einer Sprache ohne Regeln wird gefragt.
+- Einstieg über Vite (`ki-maske-klon.ts`); die feste Adresse `dist/fb-ki-maske.js` schreibt `bin/ki-maske-adresse.mjs`.
+- **„Mit KI erkennen“ schickt Seiten als Bild, unverdeckt.** Ein Bild lässt sich nicht verdecken; ab Kern 1.2.14 sagt die App das und fragt bei jedem Auftrag.
+- Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 15 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
+
 ## Mikrofon nach „Stopp“ aus (Befund HS-WPP 22.12.2026, für 0.1.19)
 
 Bis 0.1.18 blieb das Mikrofon bei Whisper („Auf dem Gerät“) an, wenn „Fertig“ kam, bevor es offen war: der gepinnte Sprachkern (`aufnehmen`) verschluckt diesen Stopp. Und während

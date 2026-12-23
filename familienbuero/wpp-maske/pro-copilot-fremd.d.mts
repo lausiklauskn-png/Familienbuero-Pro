@@ -5,3 +5,4 @@ interface Fund {
 }
 export function fremdeFunde(text: string, von?: string): Fund[];
 export function bekannteFunde(text: string, bekannte: Fund[]): Fund[];
+export function spracheOhneRegeln(text: string): string;

@@ -36,6 +36,7 @@ import { WERKZEUG_TAFEL, werkzeugAn, werkzeugeAn, type WerkzeugName } from '../k
 import { baueAusfuehrer, type Quelle } from './ausfuehrer';
 import type { Programm } from './dokument';
 import { fremdeAngaben } from './fremd';
+import { GERAET, PROFIL, profilLesen } from './profil-lesen';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -98,9 +99,7 @@ const EINST = 'fb-ki-einst-v1',
   MODUS = 'fb-ki-modus-v1',
   TAG = 'fb-ki-tag-v1',
   FREI = 'fb-ki-frei-v1',
-  GERAET = 'fb-ki-geraet-v1',
-  SCHLUESSEL = 'fb-ki-schluessel-v1',
-  PROFIL = 'fb-ki-profil-v1';
+  SCHLUESSEL = 'fb-ki-schluessel-v1';
 /** Ein Wert als ganzes Wort, auch über einen Zeilenumbruch und gebeugt („Testfelds“). */
 const ganzesWort = (wert: string, gebeugt = true) =>
   new RegExp(
@@ -366,14 +365,7 @@ export function bruecke(u: Umgebung) {
 
   // ── Profil „Meine Angaben“ im Format der Familienakte, verschlossen mit dem Geheimnis dieses Geräts ──
   async function profilHolen(m: MaskeTeile): Promise<unknown | null> {
-    const paket = lesen(PROFIL),
-      hex = geheimnis(false);
-    if (!istPaket(paket) || !hex) return null;
-    try {
-      return m.profil.ausText(await auf(hex, 'profil', paket));
-    } catch {
-      return null;
-    }
+    return profilLesen(u.speicher, m);
   }
   async function profilSichern(m: MaskeTeile, p: unknown): Promise<boolean> {
     const hex = geheimnis(true);

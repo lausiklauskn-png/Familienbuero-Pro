@@ -22,7 +22,9 @@ import { SKRIPTE, STILE, adresse, pruefen as wppPruefen } from './wpp-nachziehen
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIEL = 'familienbuero/workflow-pdf';
 export const PINS = 'familienbuero/workflow-pdf.herkunft.json';
-export const BRUECKE_ZEILE = '<script src="../fb-wfpdf-bruecke.js?v=7"></script>';
+// Ohne die Brücke fehlten die eigene Datenbank und die Maske vor der KI: dann startet der PDF-Teil nicht.
+export const BRUECKE_ZEILE =
+  '<script src="../fb-wfpdf-bruecke.js?v=8" onerror="document.documentElement.textContent=\'Der PDF-Teil ist nicht vollständig geladen. Bitte neu öffnen.\';window.stop()"></script>';
 export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=5">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';

@@ -297,6 +297,31 @@
     /* ohne Hülle bleibt die Erkennung des Browsers */
   }
 
+  // 2d. „Mit KI übersetzen“ nur mit Maske (Datenschutz-Fund der Privaten Akte, 23.12.2026; bis 0.1.18 ging der Text im Klartext hinaus).
+  //     Der Kern ab 1.2.14 fragt WFP.kiMaske; gerechnet wird in lib/copilot/ki-maske.ts. Sie steht hier im ersten Skript der Seite, also
+  //     bevor irgendetwas senden kann: lädt die Maske nicht, ist gesperrt. kiMaskePflicht: ohne Maske sperrt auch der Kern (ab 1.2.15).
+  var maskenOrt = new URL('fb-ki-maske.js', document.currentScript.src).href;
+  var SPERRE = 'Die Maske für Namen und Nummern ließ sich nicht laden. Es geht nichts hinaus.';
+  W.WFP = W.WFP || {};
+  W.WFP.kiMaskePflicht = true;
+  W.WFP.kiMaske = {
+    verdecken: function (texte, info) {
+      return import(maskenOrt)
+        .then(function (m) {
+          return m.verdecken(texte, info);
+        })
+        .catch(function () {
+          return {
+            texte: [],
+            sperre: SPERRE,
+            zurueck: function () {
+              return Promise.reject(new Error(SPERRE));
+            },
+          };
+        });
+    },
+  };
+
   // 3. Marke und Weg zurück. In der Android-Hülle heißt die Startseite index.html.
   document.documentElement.setAttribute('data-fb-eingebettet', '1');
 
