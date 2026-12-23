@@ -139,12 +139,12 @@ Prüfsumme in den Klon). Im Bau nach `workflow-pdf/native/` (dort sucht der Baus
 - **OCR im Klon:** an (ab Werk) legt eine unsichtbare Textschicht in die PDF **in der Bibliothek**; die Fassung davor bleibt als `‹id›~vorOcr`.
   Eigener Schalter, unabhängig vom OCR-Knopf im Editor (`fb-ocr`). Am Handy nur in der Leiste des Dokuments.
 - **Anschluss** `familienbuero/wfpdf/fb-wpp-anschluss.js`: „Genau“ liest eine schlecht gelesene Seite nach; es bleibt der eine Lesekern-Anschluss des
-  Klons. Brücke: „wpp__“ → „fb_wpp__“ (Workflow PDF Pro liegt am selben Ursprung).
+  Klons. Brücke: „wpp**“ → „fb_wpp**“ (Workflow PDF Pro liegt am selben Ursprung).
 - **Einstellungen als eine Liste mit Zustand** (rot „…?“ = offener Schritt, grün ✓ = erledigt, grau = Wahl; Zeile 36 px, nur ein Abschnitt offen,
   gemerkt). Eigene Seite `sprache.html`: `lib/einstellungen-liste.ts` (Arbeitsplatz und Backup · Spracherkennung · Sprache und Mikrofon · Testfeld,
   `fb-einst-offen`), Zustand des Arbeitsplatzes `zustandVon` in `lib/arbeitsplatz/seite.ts` – in der Web-App ist die Wahl freiwillig, dort nie rot.
   PDF-Klon: Baustein `native-einstellungen.*` + `pro-bedienung.*`, vorbereitet von `familienbuero/wfpdf/fb-wpp-einstellungen.js` (Texterkennung als
-  Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro__“ → „fb_pro__“. Proben:
+  Kasten, Satz „Speicher“ unter „Weiteres“, weil es hier keine Tresor-Ablage gibt). Brücke auch „pro**“ → „fb_pro**“. Proben:
   `einstellungen-liste.test.ts` 4, `sprache-probe.mjs` 35, `arbeitsplatz-probe.mjs` 30.
 - Proben: `test/unit/wpp-bausteine.test.ts` 5, Browser `test/probe/wpp-dokument-probe.mjs` 61 (Teile laufen gleichzeitig, `NUR_TEIL=`, `FOTOS=`),
   `wfpdf-datenverlust-probe.mjs` 10, `wfpdf-probe.mjs` 32. Die Proben von Workflow PDF Pro laufen auch gegen den Klon (`WWW=` auf den Klon mit
@@ -230,6 +230,8 @@ einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern
 - **Offen, wartet auf FA und WPP 1.0.33:** Ohne Profil blieben in 0.1.18 lesbar: russisch 9 von 11 Angaben (Namen, Anschrift, Geburtsdatum, Pass, Telefon mit 8, ИНН), englisch 6 von 12
   (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
 - Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
+- **Rufnummer direkt hinter „-“, „/“, „Nr. 4711,“ oder „03.01.2027-“** blieb in 0.1.18 lesbar (Fund HS5 23.12.2026; seine vier Beispiele waren hier schon dicht). `telefon.ts` beginnt jetzt überall
+  außer mitten in einer Zahl und hinter einem Großbuchstaben. Probe `copilot-telefon.test.ts` 10: 33 Formen × 16 Anfänge × 11 Enden, mit Gegenprobe.
 
 ## „Mit KI übersetzen“ im PDF-Teil nur mit Maske (Datenschutz, für 0.1.19)
 
@@ -269,7 +271,7 @@ Drei weitere Fälle (Befund PB, 22.12.2026):
   werden zerlegt (`LANGE_ANGABE` in `tor-dicht.ts`), kurze Teile („Bo“, „A7“) bleiben dabei. Scheitert die Maske
   trotzdem, geht nichts hinaus, und es erscheint nur ein fester Satz (`stumm`, `fehlerSatz` in `bruecke.ts`). Probe `copilot-telefon.test.ts` 8.
 - Grenzen, lesbar: „0 43 21 98 76 54“, „0 171 2345678“, „[0171] …“, zwei Leerzeichen oder „//“ nach der Vorwahl, Vollbreite- und arabische Ziffern, die zweite Nummer hinter „oder -55“,
-  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter „-“ oder einem Buchstaben.
+  zwei Nummern nur mit Leerzeichen hintereinander, „06/19 04321/987654“, „Tel./(04321) …“, eine Nummer direkt hinter einem Großbuchstaben.
   Unnötig verdeckt, kommt richtig zurück: „Pos. 010 020 030 040“, „Kapitel 01-05 06-10“, „Nr.0815/4711“, „12 000 000 Euro“ (die gepinnte Maske selbst).
 
 ## Gescannten Text im Schreibprogramm korrigieren (Klaus 22.12.2026, Fassung 0.1.15)
