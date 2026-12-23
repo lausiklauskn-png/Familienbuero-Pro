@@ -138,11 +138,9 @@ describe('Hüllen (Android, Windows)', () => {
     // Tastatur, die nach dem Antippen mit nichts verbunden ist: angelegt nach dem Start, jede Berührung kommt an und geht weiter.
     const haupt = r[`${java}/MainActivity.java`];
     expect(haupt).toMatch(
-      /anInhalt\(this\);
-\s*if \(bridge != null\) tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/,
+      /anInhalt\(this\);\n\s*if \(bridge != null\) tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/,
     );
-    expect(haupt).toMatch(/tastaturHilfe\.beruehrt\(e\);
-\s*return super\.dispatchTouchEvent\(e\);/);
+    expect(haupt).toMatch(/tastaturHilfe\.beruehrt\(e\);\n\s*return super\.dispatchTouchEvent\(e\);/);
     for (const [d, sha] of Object.entries(pin.dateien)) {
       const inhalt = r[`/p/app/src/${d.includes('Test') ? 'test' : 'main'}/java/de/familyprojekt/fenster/${d}`];
       expect(createHash('sha256').update(inhalt).digest('hex'), d).toBe(sha);

@@ -213,7 +213,7 @@ Klaus: „ich habe es vergessen … dann direkt aus dem Dokument heraus den Scan
 - Proben: `im-dokument.test.ts` 7, `ocr.test.ts`, `ocr-knopf.test.ts`; Browser `ocr-aeltere-probe.mjs` 20 (echter Editor und Lesekern, 1280 und 360 px, mit Gegenprobe), `ocr-probe.mjs` 34,
   `ocr-korrektur-probe.mjs` 46. Am Gerät und an echten Scans ungeprüft.
 
-## Schriften gescannter Zeilen (für 0.1.19, wirkt erst mit Workflow PDF Pro 1.0.33)
+## Schriften gescannter Zeilen (für 0.1.19)
 
 `lib/pdf-import/textkern.ts` fragt den Textkern des PDF-Teils (`schriftErkennen`) nach Schriftart, Größe, Fett und Kursiv jeder gelesenen Zeile; das Seitenbild kommt dafür in eine
 einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern, bleibt es bei Arial, das Lesen hängt nie daran. Rund 2 s mehr je Seite.
@@ -227,7 +227,7 @@ einseitige PDF, die nur im Speicher lebt. Neu dabei: Calibri. Fehlt der Textkern
 
 - „Name: Jorin Mooskamp“ als einfache Zeile blieb bis 0.1.18 lesbar, Beschriftungen galten nur in Tabellen. `ausBeschriftung` in `tabellen-angaben.ts` liest sie jetzt auch dort, mehrere
   hintereinander und englisch („Address: …“); der Wert endet am Satzende. Eine Tabellenzeile zählt höchstens 300 Zellen (20 000 hielten die App über eine Minute an).
-- **Offen, wartet auf FA und WPP 1.0.33:** Ohne Profil blieben in 0.1.18 lesbar: russisch 9 von 11 Angaben (Namen, Anschrift, Geburtsdatum, Pass, Telefon mit 8, ИНН), englisch 6 von 12
+- Behoben mit WPP 1.0.33 (`lib/copilot/fremd.ts`). Ohne Profil blieben in 0.1.18 lesbar: russisch 9 von 11 Angaben (Namen, Anschrift, Geburtsdatum, Pass, Telefon mit 8, ИНН), englisch 6 von 12
   (Namen ohne „Mrs.“, Anschriften, Geburtsdaten). Namen aus dem Profil werden auch dort verdeckt, russisch gebeugt nicht.
 - Ein Name mitten im Satz ohne Anrede bleibt in jeder Sprache lesbar.
 - **Rufnummer direkt hinter „-“, „/“, „Nr. 4711,“ oder „03.01.2027-“** blieb in 0.1.18 lesbar (Fund HS5 23.12.2026; seine vier Beispiele waren hier schon dicht). `telefon.ts` beginnt jetzt überall
@@ -621,20 +621,20 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
-## Workflow PDF 1.2.14 im Klon (23.12.2026, für 0.1.19)
+## Workflow PDF Pro 1.0.33 und Kern 1.2.14 (23.12.2026, für 0.1.19)
 
-Kern von main @ `d5f6c62`: Speicherloch im Lesekern behoben, „Mit KI erkennen“ und „Mit KI übersetzen“ sagen „unverdeckt“ und fragen bei jedem Auftrag. **Verdeckt wird dort erst mit unserem
-Anschluss `WFP.kiMaske`** (Zweig `claude/fb-0119-maske-fremd`, wartet auf WPP 1.0.33). 0.1.19 nicht ohne ihn ausgeben. Proben: `pdf-proben.mjs` 94/12/69/32, `ocr-korrektur` 46, `ocr-aeltere` 20, `ocr` 34.
+- Kern von main @ `d5f6c62`: Speicherloch im Lesekern behoben, „Mit KI erkennen“ sagt „unverdeckt“ und fragt bei jedem Auftrag; „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
+- Bausteine aus Pro main @ `66e0cf5`: `pro-pdf-rein.js` Fassung 9 (`e0ad3d25…`) und `native-pdf-rein.js` (`c900796f…`), Textkern, „Text ändern“, Geradeziehen; dazu die Maskenregeln
+  `pro-copilot-vorbereiten.mjs` (`51d0e6ca…`) und `pro-copilot-fremd.mjs` (`0d5813f0…`). Prüfsummen von HS5/HS-WPP freigegeben. `pro-copilot-maske.mjs` nutzt das Familienbüro nicht.
+- **`TastaturHilfe.java`** (byte-gleich, `handy/vorlagen/fenster/`): verbindet die Android-Tastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist. Zwei Stellen in der erzeugten
+  `MainActivity`. Wirkt auf Startseite, Einstellungen, Co-Pilot und PDF-Teil; **im Editor nicht**, dort sieht sie nur dessen Rahmen und greift nicht ein. Probe `huellen.test.ts`, `TastaturHilfeTest` im Android-Bau.
+- **Fehlertexte der Maske nie anzeigen oder protokollieren.**
+- Proben: `pdf-proben.mjs` pdf-rein 94 · wfpdf-datenverlust 12 · wpp-dokument 72 · wfpdf 32 · ki-maske 18; `ocr-schriften` 15, `ocr-korrektur` 46, `ocr-aeltere` 20. Nicht am Gerät.
 
 ## Offen
 
-- **0.1.19, Nachzug von Workflow PDF Pro 1.0.33** (am 23.12.2026 mit dem Kandidaten `09b8c0f` durchgespielt, nichts davon gepinnt). Am Tag selbst, nur vom Main-Commit:
-  1. `node bin/wpp-nachziehen.mjs` nimmt Textkern, „Text ändern“ und Geradeziehen von selbst mit (`AB_1033`), danach `node bin/wfpdf-nachziehen.mjs` (Kern 1.2.14 ist schon da).
-  2. `wpp-bausteine.test.ts`: Prüfsummen der von HS-WPP freigegebenen Fassung von `pro-pdf-rein.js` und `native-pdf-rein.js` eintragen (Freigabe, nicht nur abschreiben).
-  3. Maske: Zweig `claude/fb-0119-maske-fremd` hereinholen, dazu `pro-copilot-vorbereiten.mjs` und `pro-copilot-fremd.mjs` nach `familienbuero/wpp-maske/`, Pin setzen. `copilot-alt-neu.test.ts` vergleicht
-     12 000 Zufallstexte mit den Regeln von 0.1.18 (`test/unit/alt/`): kein Wort darf neu lesbar sein.
-  4. Alle Proben, dazu `ocr-schriften-probe.mjs` (15), volle CI, Durchsicht HS-WPP.
-     **Fehlertexte der Maske nie anzeigen oder protokollieren.** Zeilen zu Absätzen bleiben `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
+- **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen) und
+  `TastenStreifen.java` (Android 15, dunkles System: Tasten kaum zu sehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).
 - **Verlaufsseite** (`history`) trägt noch Kopfleiste und Sprachmenü der Vorlage.
