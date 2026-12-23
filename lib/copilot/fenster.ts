@@ -750,6 +750,7 @@ export function fenster(o: FensterLage) {
             feld.value = stand;
           },
           beiPhase: () => {},
+          beiWechsel: () => melden('Android antwortet nicht. Jetzt hört Google zu.'),
           beiEnde: (fehler) => {
             diktat = null;
             Z.mikro = false;

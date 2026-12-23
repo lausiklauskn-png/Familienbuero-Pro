@@ -92,6 +92,14 @@ export function wahl(): Wahl {
     jeSprache: w.jeSprache && typeof w.jeSprache === 'object' ? w.jeSprache : {},
   };
 }
+/** Hat die Person „Android“ selbst gewählt (nicht nur die Vorgabe)? Dann wechselt die App nie von sich aus zu Google. */
+export function androidGewaehlt(): boolean {
+  try {
+    return (JSON.parse(localStorage.getItem(WAHL_SPEICHER) || 'null') as { weg?: unknown } | null)?.weg === 'android';
+  } catch {
+    return false;
+  }
+}
 export function wahlSichern(w: Wahl): void {
   schreiben(WAHL_SPEICHER, w);
 }

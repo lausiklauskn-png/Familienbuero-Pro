@@ -82,6 +82,7 @@ public class AndroidDiktatPluginTest {
         assertEquals(Arrays.asList("eins", "ende"), plugin.gemeldet);
         warte(500);
         start();
+        dienst().triggerOnReadyForSpeech(new Bundle());
         warte(4000);
         gehoert("zwei");
         warte(200);
@@ -134,7 +135,7 @@ public class AndroidDiktatPluginTest {
 
     @Test public void antwortetDerDienstNieEndetEsMitMeldung() {
         start();
-        warte(7900);
+        warte(3900);
         assertEquals(Arrays.asList(), plugin.gemeldet);
         warte(200);
         assertEquals(Arrays.asList("endekeine-antwort"), plugin.gemeldet);

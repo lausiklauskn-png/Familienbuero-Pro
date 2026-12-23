@@ -184,6 +184,10 @@ export function mikroEinsetzen(doc: Document, parent: Window = window): boolean 
           }
         },
         beiPhase: phaseZeigen,
+        beiWechsel: () =>
+          melden(
+            L('Android antwortet nicht. Jetzt hört Google zu.', 'Android is not responding. Google is listening now.'),
+          ),
         beiEnde: (fehler) => {
           laeuft = null;
           beschriften(false);

@@ -14,7 +14,7 @@ import {
 import { mikroErlaubnis } from '../../familienbuero/sprachkern/modellablage.mjs';
 import { aufnehmenSicher } from './aufnahme-sicher';
 import { googleHoeren, googleMoeglich, sprachfensterEinrichten } from './google';
-import { WEITER_SPEICHER, standLesen, wahl, wegJetzt } from './erkennung';
+import { WEITER_SPEICHER, androidGewaehlt, standLesen, wahl, wegJetzt } from './erkennung';
 import { androidDiktat, androidHoeren, androidMoeglich } from './android-diktat';
 import { androidMikrofon, mikrofonVorschalten } from './mikrofon';
 
@@ -24,6 +24,8 @@ export interface DiktatHandlungen {
   beiPhase(p: Phase): void;
   /** fehler: Kennung (not-allowed, audio-capture, nicht-da, keine-antwort, no-speech, geraet …); leer = normal beendet. */
   beiEnde(fehler?: string): void;
+  /** Androids Erkennung antwortet nicht, ab jetzt hört Google zu: das muss die Person sehen. */
+  beiWechsel?(): void;
 }
 
 /** Gibt es überhaupt einen Weg? (Google da, oder eine Stufe gewählt.) */
@@ -63,6 +65,7 @@ export function diktatStarten(sprache: string, h: DiktatHandlungen, win: Window 
         if (!beendet) h.beiPhase(p);
       },
       beiEnde: ende,
+      beiWechsel: () => h.beiWechsel?.(),
     },
     win,
     () => abgesagt,
@@ -94,7 +97,8 @@ export async function diktieren(
   if (abgesagt()) return nichts;
   const weg = wegJetzt(sprache, s, win);
   if (weg === 'android') {
-    // Antwortet Androids Erkennung nicht (Befund HS-WPP, 23.12.2026: Dienst da, aber stumm), übernimmt das Sprachfenster des Systems.
+    // Antwortet Androids Erkennung nicht (Befund HS-WPP, 23.12.2026: Dienst da, aber stumm), übernimmt das Sprachfenster des Systems. Dort
+    // hört meist Google zu, darum mit Hinweis und nur, wenn „Android“ bloß die Vorgabe ist.
     let gehoert = false;
     let halt = false;
     let jetzt = androidHoeren(
@@ -105,9 +109,16 @@ export async function diktieren(
           h.beiText(t);
         },
         beiEnde: (f) => {
-          if ((f === 'keine-antwort' || f === 'nicht-da') && !gehoert && !halt && googleMoeglich(win))
+          if (
+            (f === 'keine-antwort' || f === 'nicht-da') &&
+            !gehoert &&
+            !halt &&
+            !androidGewaehlt() &&
+            googleMoeglich(win)
+          ) {
+            h.beiWechsel?.();
             jetzt = googleHoeren(sprache, { beiText: h.beiText, beiEnde: h.beiEnde }, win);
-          else h.beiEnde(f);
+          } else h.beiEnde(f);
         },
       },
       win,

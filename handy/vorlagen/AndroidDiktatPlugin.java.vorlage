@@ -55,9 +55,9 @@ public class AndroidDiktatPlugin extends Plugin {
 
     // ── Wächter (Befund HS-WPP, 23.12.2026) ──────────────────────────────────────────────────────────────────────────────
     // Der Dienst kann sich melden und dann schweigen, ohne Text und ohne Fehler: die App hörte dann endlos zu. Kommt gar keine Antwort,
-    // endet das Diktat nach acht Sekunden („keine-antwort“). Verstummt er später, wird er neu verbunden, höchstens zweimal hintereinander.
+    // endet das Diktat nach vier Sekunden („keine-antwort“). Verstummt er später, wird er neu verbunden, höchstens zweimal hintereinander.
     // Eine Pause beim Sprechen ist kein Verstummen: solange der Dienst hört, meldet er laufend die Lautstärke oder „nichts gehört“.
-    private static final long ERSTE_ANTWORT = 8000, VERSTUMMT = 20000;
+    private static final long ERSTE_ANTWORT = 4000, VERSTUMMT = 20000;
     private static final int STUMM_GRENZE = 3;
     private final Runnable waechter = this::stumm;
     private boolean geantwortet;

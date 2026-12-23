@@ -191,11 +191,14 @@
         if (fehler && self.onerror) self.onerror({ error: fehler });
         if (self.onend) self.onend();
       };
-      var imFenster = function () {
+      var imFenster = function (wechsel) {
         W.__fbSprachweg = 'fenster';
         var sp = spracheOk(self.lang);
         Promise.resolve(
-          FENSTER.listen({ language: sp, prompt: sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now' }),
+          FENSTER.listen({
+            language: sp,
+            prompt: (wechsel ? 'Google: ' : '') + (sp.indexOf('de') === 0 ? 'Jetzt sprechen' : 'Speak now'),
+          }),
         )
           .then(function (r) {
             if (zu) return;
@@ -242,8 +245,10 @@
             weg2();
             var f = d && d.fehler;
             var stumm = f === 'nicht-da' || f === 'keine-antwort';
-            // Der Dienst schweigt: das Sprachfenster des Systems übernimmt (wie diktieren in lib/sprache/diktat.ts).
-            if (stumm && !zu && !fertig.length && FENSTER) imFenster();
+            // Der Dienst schweigt: das Sprachfenster des Systems übernimmt (wie diktieren in lib/sprache/diktat.ts), aber nie, wenn die
+            // Person „Android“ selbst gewählt hat. Dass jetzt Google zuhört, steht im Fenster.
+            var selbst = (lesenJson('fb-spracherkennung', {}) || {}).weg === 'android';
+            if (stumm && !zu && !fertig.length && FENSTER && !selbst) imFenster(true);
             else ende(stumm ? 'audio-capture' : f || '');
           }),
         );

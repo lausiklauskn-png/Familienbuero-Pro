@@ -105,7 +105,7 @@ describe('Erkennung „Android“', () => {
     (w.Capacitor as { Plugins: Record<string, unknown> }).Plugins.ProSpeech = { listen };
     return listen;
   };
-  const h = () => ({ beiText: vi.fn(), beiPhase: vi.fn(), beiEnde: vi.fn() });
+  const h = () => ({ beiText: vi.fn(), beiPhase: vi.fn(), beiEnde: vi.fn(), beiWechsel: vi.fn() });
 
   it('schweigt der Dienst, übernimmt das Sprachfenster (Befund HS-WPP, 23.12.2026)', async () => {
     const P = gestellt();
@@ -118,6 +118,19 @@ describe('Erkennung „Android“', () => {
     expect(listen).toHaveBeenCalledTimes(1);
     expect(f.beiText.mock.calls).toEqual([['Hallo']]);
     expect(f.beiEnde.mock.calls).toEqual([[undefined]]);
+    expect(f.beiWechsel).toHaveBeenCalledTimes(1);
+  });
+  it('wer „Android“ selbst gewählt hat, landet nie von allein bei Google', async () => {
+    localStorage.setItem(WAHL_SPEICHER, JSON.stringify({ weg: 'android' }));
+    const P = gestellt();
+    const listen = fenster({ text: 'x' });
+    const f = h();
+    await diktieren('de-DE', f);
+    await warte();
+    P.sende('ende', { fehler: 'keine-antwort' });
+    await warte();
+    expect([listen.mock.calls.length, f.beiWechsel.mock.calls.length]).toEqual([0, 0]);
+    expect(f.beiEnde.mock.calls).toEqual([['keine-antwort']]);
   });
   it('Gegenproben: nach dem ersten Wort, nach „Fertig“, bei anderen Fehlern und ohne Sprachfenster kommt es nicht', async () => {
     const lauf = async (
@@ -181,6 +194,11 @@ describe('Erkennung „Android“', () => {
       '!audio-capture',
       'ende',
     ]);
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(listen).toHaveBeenCalledWith({ language: 'de-DE', prompt: 'Google: Jetzt sprechen' });
+    // Selbst gewählt: kein Wechsel.
+    localStorage.setItem(WAHL_SPEICHER, JSON.stringify({ weg: 'android' }));
+    expect(await hoeren(() => {})).toEqual(['!audio-capture', 'ende']);
     expect(listen).toHaveBeenCalledTimes(1);
   });
   it('„Nichts gehört“ nur nach längerem Zuhören ohne ein Wort', async () => {

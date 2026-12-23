@@ -272,8 +272,9 @@ Drei weitere Fälle (Befund PB, 22.12.2026):
 - Dazu im Plugin (`AndroidDiktatPlugin.java.vorlage`): der 3-Sekunden-Nachlauf eines Stopps beendete ein neues Diktat, das schon lief. Neue Prüfsummen in
   `docs/BAUANLEITUNG_SPRACHEINGABE.md`. `AndroidDiktatPluginTest` (Robolectric) läuft im Android-Bau mit; gegen die alte Fassung rot. Am Gerät ungeprüft.
 
-**Stummer Dienst (Befund HS-WPP, 23.12.2026, Android 12):** nahm Androids Erkennung den Auftrag an und schwieg, hörte die App endlos zu. Das Plugin hat jetzt einen Wächter: 8 s ohne jede Antwort →
-`keine-antwort`; verstummt er später 20 s lang, wird neu verbunden, beim dritten Mal in Folge Ende. Dann übernimmt das Sprachfenster des Systems, wenn noch kein Wort kam (Editor, Co-Pilot, PDF-Teil).
+**Stummer Dienst (Befund HS-WPP, 23.12.2026, Android 12):** nahm Androids Erkennung den Auftrag an und schwieg, hörte die App endlos zu. Das Plugin hat jetzt einen Wächter: 4 s ohne jede Antwort →
+`keine-antwort`; verstummt er später 20 s lang, wird neu verbunden, beim dritten Mal in Folge Ende. Dann übernimmt das Sprachfenster des Systems mit dem
+Hinweis „Jetzt hört Google zu“ (Editor, Co-Pilot, PDF-Teil), aber nur, wenn noch kein Wort kam und „Android“ bloß die Vorgabe ist; wer es selbst gewählt hat, bekommt nur die Meldung.
 Über 3 s ohne ein Wort: „Nichts gehört.“ Unser Plugin nutzt kein `createOnDeviceSpeechRecognizer`. Proben `AndroidDiktatPluginTest` 9 (gegen die alte Fassung 3 rot), `android-diktat.test.ts` 11. Nicht am Gerät.
 
 ## Fassung 0.1.18 (22.12.2026, Android und Windows; Freigabe HS-WPP, Entscheidung HS5)
