@@ -8,8 +8,6 @@
 // Ausgenommen sind Tausendergruppen („12 000 000“, „10,005 000 000“) und Zählungen („5 0 10 20“).
 const REIHE =
   /(?<![\p{Lu}\p{N}]|\p{N}\.)(?<!\d{4}-(?=\d\d-\d\d(?!\d))|\d{4}-\d\d-(?=\d\d(?!\d))|(?<!\d)\d{1,2}-(?=\d{1,2}-\d{4}(?!\d)))(?<!\p{N}[ ,/-](?=0(?:0(?:0|\d?(?!\d))| (?!\d{1,3}(?: \d{1,3}){0,2} ?\/))))(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
-const REIHE_ENG =
-  /(?<![\p{L}\p{N}+-]|(?<!\p{L})[.,/])(?<!\p{N} (?=0(?:0(?:0|\d?(?!\d))| (?!\d{1,3}(?: \d{1,3}){0,2} ?\/))))(?:\(?\+|\(?0)[\d ()/.\u2013-]{6,60}\d/gu;
 const DATUM = /(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})(?!\d)/;
 const GANZES_DATUM = /^(?:\d{1,2}([.-])\d{1,2}\1\d{4}|\d{1,2}[./]\d{4})$/;
 /** Was ohne Leerzeichen vor dem Strich hängt und zur Nummer gehören kann, kein Datum und kein Wort. */
@@ -36,10 +34,10 @@ function istTelefon(t: string): boolean {
   return /^0\d{1,5}(?: \d{1,3})? ?[/\u2013-] ?\d/.test(t) || /^0\d{2,5}\.\d{3,}/.test(t) || /^0\d{2,5} \d/.test(t);
 }
 
-/** Alle Telefonnummern mit ihrer Lage. `eng`: nur wie bis 0.1.18, für den zweiten Blick in tor-dicht.ts. */
-export function telefoneFinden(text: string, eng = false): Array<{ ab: number; bis: number }> {
+/** Alle Telefonnummern mit ihrer Lage. */
+export function telefoneFinden(text: string): Array<{ ab: number; bis: number }> {
   const aus: Array<{ ab: number; bis: number }> = [];
-  for (const m of text.matchAll(eng ? REIHE_ENG : REIHE)) {
+  for (const m of text.matchAll(REIHE)) {
     // In Gruppen zerlegen; wo ein Trenner nicht passt oder eine neue Nummer beginnt, endet die alte.
     const gruppen = [...m[0].matchAll(/\+?\d+/g)].map((g) => ({ ab: g.index!, bis: g.index! + g[0].length, t: g[0] }));
     let start = 0;
@@ -51,7 +49,7 @@ export function telefoneFinden(text: string, eng = false): Array<{ ab: number; b
       // Hinter einem Datum trennt jedes Zeichen („03.01.2027-0171 …“), sonst nicht der Strich: „04321 98765-012“ hat eine Durchwahl.
       const neu =
         naechste !== undefined &&
-        (!eng && GANZES_DATUM.test(m[0].slice(gruppen[start].ab, gruppen[i].bis))
+        (GANZES_DATUM.test(m[0].slice(gruppen[start].ab, gruppen[i].bis))
           ? /^(?:\+|0)/.test(naechste.t)
           : bisher >= 8 && /^(?: |, ?| ?\()/.test(trenner!) && /^(?:\+|00|0\d{2,})/.test(naechste.t));
       if (naechste && !neu && TRENNER.test(trenner!)) continue;
@@ -66,7 +64,7 @@ export function telefoneFinden(text: string, eng = false): Array<{ ab: number; b
         const nach = text.slice(m.index! + bis, m.index! + bis + 2);
         // Mitten in einer längeren Zahl oder einem Betrag ist Schluss mit Raten.
         if (e === i && /^(?:\p{L}|\p{N}|[.,]\d)/u.test(nach)) continue;
-        const vor = von || eng ? null : VORSPANN.exec(text.slice(Math.max(0, m.index! - 24), m.index! + ab));
+        const vor = von ? null : VORSPANN.exec(text.slice(Math.max(0, m.index! - 24), m.index! + ab));
         aus.push({ ab: m.index! + ab - (vor?.[0].length ?? 0), bis: m.index! + bis });
         break;
       }
@@ -76,10 +74,10 @@ export function telefoneFinden(text: string, eng = false): Array<{ ab: number; b
   return aus;
 }
 
-export function telefoneVerdecken(text: string, merke: (wert: string) => string, eng = false): string {
+export function telefoneVerdecken(text: string, merke: (wert: string) => string): string {
   let aus = '',
     ab = 0;
-  for (const f of telefoneFinden(text, eng)) {
+  for (const f of telefoneFinden(text)) {
     aus += text.slice(ab, f.ab) + merke(text.slice(f.ab, f.bis));
     ab = f.bis;
   }

@@ -9,18 +9,18 @@
 //     statt der Telefonnummer der Name zurück.
 //   · Verglichen wird am geglätteten Text (Striche, Leerzeichen, Zeilentrenner), zurück kommt die Schreibweise des Dokuments.
 //   · Von der KI leicht veränderte Platzhalter ([NAME-1], ⟦name_1⟧) werden erkannt, alle übrigen gemeldet.
-import { claudeTor, freigabeSatz, istFreigegeben } from '../../../../familienbuero/maske/lib/claude-tor.ts';
-import { icdGruppe, istPseudonymisiert, namensTeile, type MaskeProfil } from '../../../../familienbuero/maske/lib/maske.ts';
-import { istStopp } from '../../../../familienbuero/maske/lib/namensmuster.ts';
-import type { Pseudonymisierer } from '../../../../familienbuero/maske/lib/ki-auftrag.ts';
+import { claudeTor, freigabeSatz, istFreigegeben } from '../../maske/lib/claude-tor.ts';
+import { icdGruppe, istPseudonymisiert, namensTeile, type MaskeProfil } from '../../maske/lib/maske.ts';
+import { istStopp } from '../../maske/lib/namensmuster.ts';
+import type { Pseudonymisierer } from '../../maske/lib/ki-auftrag.ts';
 import {
   dateiNamen,
   ebnen,
   geklebteNamen,
   nummernFinden,
   werteVerdecken,
-} from '../pro-copilot-vorbereiten-1.0.32.mjs';
-import type { Tor } from '../../../../lib/kikern/lauf';
+} from './pro-copilot-vorbereiten.mjs';
+import type { Tor } from '../../../lib/kikern/lauf';
 import { strassenVerdecken } from './strassen';
 import { angabenAusText } from './tabellen-angaben';
 import { telefoneVerdecken } from './telefon';

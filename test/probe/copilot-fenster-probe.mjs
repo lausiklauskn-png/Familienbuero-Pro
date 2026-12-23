@@ -364,6 +364,12 @@ try {
     !(await p.$('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
     'danach leer, noch nichts zum Zurückholen',
   );
+  soll(!!(await p.$('[data-c="profil-kopie-weg"]')), 'die alte Kopie lässt sich löschen');
+  gefragt = '';
+  p.once('dialog', (d) => ((gefragt = d.message()), d.dismiss()));
+  await p.click('[data-c="profil-kopie-weg"]');
+  await p.waitForTimeout(200);
+  soll(/endgültig löschen/.test(gefragt), 'Löschen: Rückfrage, mit „Abbrechen“ bleibt sie liegen');
   await geheimnis(echt);
   await tafelNeu();
   await p.click('[data-c="profil-zurueck"]');
@@ -372,6 +378,36 @@ try {
     /Erik Beispielmann/.test(await p.textContent('[data-profil]')) && !(await p.$('[data-c="profil-zurueck"]')),
     'Zurückholen: die alten Angaben sind wieder da',
   );
+  // Endgültig löschen: danach ist die Kopie weg. Der Stand davor kommt für die folgenden Prüfungen zurück.
+  const stand = await p.evaluate(() => JSON.stringify({ ...localStorage }));
+  await geheimnis(JSON.stringify('b'.repeat(64)));
+  await tafelNeu();
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-neu"]');
+  await p.waitForSelector('[data-c="profil-kopie-weg"]');
+  if (BILDER) {
+    await p.locator('[data-c="profil-kopie-weg"]').scrollIntoViewIfNeeded();
+    for (const [width, height] of [
+      [360, 740],
+      [1280, 800],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: `${BILDER}/alte-kopie-loeschen-${width}x${height}.png` });
+    }
+  }
+  p.once('dialog', (d) => d.accept());
+  await p.click('[data-c="profil-kopie-weg"]');
+  await p.waitForFunction(() => !document.querySelector('[data-c="profil-kopie-weg"]'));
+  soll(
+    (await p.evaluate(() => localStorage.getItem('fb-ki-profil-kopie-v1'))) === null,
+    'Alte Kopie löschen: sie ist weg',
+  );
+  await p.evaluate((x) => {
+    localStorage.clear();
+    for (const [k, v] of Object.entries(JSON.parse(x))) localStorage.setItem(k, v);
+  }, stand);
+  await tafelNeu();
   if (BILDER) await p.screenshot({ path: `${BILDER}/copilot-tablet.png` });
   await p.close();
   await ctx.close();

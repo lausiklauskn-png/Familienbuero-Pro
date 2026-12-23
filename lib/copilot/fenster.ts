@@ -114,6 +114,7 @@ export function fenster(o: FensterLage) {
       da: boolean;
       zu?: boolean;
       kopie?: boolean;
+      alteKopien?: number;
       zeilen: Array<ProfilZeile & { frei: boolean }>;
       frei: string[];
     },
@@ -298,12 +299,12 @@ export function fenster(o: FensterLage) {
       if (!p?.da)
         return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(OHNE_MASKE)}</p>${fertig}</div>`;
       if (p.zu)
-        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-nochmal">Erneut versuchen</button><button class="cp-pille" data-c="profil-neu">Beiseitelegen und neu eintragen</button></div><span class="cp-meld" role="status">${esc(Z.meld)}</span>${fertig}</div>`;
+        return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · meine Angaben</h5><p class="cp-warn" style="margin:0">${esc(PROFIL_ZU)}</p><div class="cp-kn"><button class="cp-k" data-c="profil-nochmal">Erneut versuchen</button><button class="cp-pille" data-c="profil-neu">Beiseitelegen und neu eintragen</button>${p.alteKopien ? '<button class="cp-pille" data-c="profil-kopie-weg">Alte Kopie löschen</button>' : ''}</div><span class="cp-meld" role="status">${esc(Z.meld)}</span>${fertig}</div>`;
       const frei = p.frei.filter(
         (f) => !p.zeilen.some((z) => z.anzeige.trim().toLowerCase() === f.trim().toLowerCase()),
       );
       return `<div class="cp-tafel" data-tafel="profil"><h5>Profil · was die Maske immer verdeckt</h5>
-        ${p.kopie ? '<p style="margin:0">Deine früheren Angaben lassen sich wieder lesen.</p><div class="cp-kn"><button class="cp-k" data-c="profil-zurueck">Zurückholen</button></div>' : ''}
+        ${p.alteKopien ? `<p style="margin:0">${p.kopie ? 'Deine früheren Angaben lassen sich wieder lesen.' : 'Frühere Angaben liegen beiseite, sie lassen sich nicht lesen.'}</p><div class="cp-kn">${p.kopie ? '<button class="cp-k" data-c="profil-zurueck">Zurückholen</button>' : ''}<button class="cp-pille" data-c="profil-kopie-weg">Alte Kopie löschen</button></div>` : ''}
         ${
           p.zeilen.length
             ? p.zeilen
@@ -860,6 +861,15 @@ export function fenster(o: FensterLage) {
     if (c === 'profil-nochmal') {
       Z.profil = await K.profil.lesen();
       Z.meld = Z.profil.zu ? 'Noch nicht lesbar.' : '';
+      return zeichnen();
+    }
+    if (c === 'profil-kopie-weg') {
+      if (
+        !win.confirm('Die beiseitegelegten Angaben endgültig löschen? Sie lassen sich danach nicht mehr zurückholen.')
+      )
+        return;
+      Z.meld = K.profil.kopienLoeschen() ? '' : 'Das ging nicht. Es wurde nichts gelöscht.';
+      Z.profil = await K.profil.lesen();
       return zeichnen();
     }
     if (c === 'profil-zurueck') {

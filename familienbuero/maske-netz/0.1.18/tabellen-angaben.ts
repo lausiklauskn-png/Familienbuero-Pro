@@ -2,8 +2,8 @@
 // „Testfeld“ allein in einer Zelle erkennt keine Maske; dass darüber „Name“ steht (oder links daneben), sagt es. Gelesen wird nur auf dem
 // Gerät: Kopfzeile über einer Spalte, Beschriftung links, und im Schreibprogramm Beschriftungen als eigene Absätze (Tabellenzellen).
 // Reine Rechnung, kein Netz, kein DOM (Probe test/unit/tabellen-angaben.test.ts).
-import { istFirma } from '../pro-copilot-vorbereiten-1.0.32.mjs';
-import type { Teil } from '../../../../lib/copilot/textsuche';
+import { istFirma } from './pro-copilot-vorbereiten.mjs';
+import type { Teil } from '../../../lib/copilot/textsuche';
 
 type Sorte = 'name' | 'zahl' | 'ort';
 const NAME =

@@ -13,6 +13,7 @@
     "familienbuero/wpp/**",
     "familienbuero/maske/**",
     "familienbuero/wpp-maske/**",
+    "familienbuero/maske-netz/**",
     "public/web-apps/**",
     "public/fonts/**",
     "public/libs/sheetjs/xlsx.full.min.js",

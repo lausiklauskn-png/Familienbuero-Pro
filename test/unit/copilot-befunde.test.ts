@@ -8,7 +8,10 @@ import type { MaskeTeile } from '../../lib/copilot/bruecke';
 import { SPERRE, kiMaskeBauen } from '../../lib/copilot/ki-maske';
 import { GERAET, PROFIL, PROFIL_ZU, ProfilZu, profilLesen } from '../../lib/copilot/profil-lesen';
 import { angabenAusText } from '../../lib/copilot/tabellen-angaben';
-import { dichtesTor } from '../../lib/copilot/tor-dicht';
+import { maskeLaden } from '../../lib/copilot/maske-anschluss';
+import { neuesGedaechtnis } from '../../lib/copilot/netz';
+import { dichtesTor, nummernEinsetzen } from '../../lib/copilot/tor-dicht';
+import { werteVerdecken } from '../../familienbuero/wpp-maske/pro-copilot-vorbereiten.mjs';
 
 let p: Pseudonymisierer;
 beforeAll(() => {
@@ -106,6 +109,146 @@ describe('Anschriften und Nummern', () => {
     expect(hinaus('KD-0012345678')).toMatch(/^⟦[A-Z]+-1⟧$/);
     expect(hinaus('Nr. 10-0234 5678 bitte')).toMatch(/^Nr\. ⟦[A-Z]+-1⟧ bitte$/);
     expect(hinaus('Handy-0171 9876543')).toMatch(/^Handy-⟦TELEFON-1⟧$/);
+  });
+});
+
+describe('Das Netz (Tor der Fassung 0.1.18)', () => {
+  const leer = { personen: [], stellen: [], nieVerdecken: [], feste: [] } as unknown as MaskeProfil;
+  const mitWissen = (personen: string[]) => ({ ...leer, personen }) as MaskeProfil;
+  const FAELLE: Array<[string[], string, RegExp]> = [
+    [['Husum'], 'Wohnort: Husum\nDorf 7\n25813 Husum', /Dorf/],
+    [['Husum'], 'Oke Koch\nDorf 7\n25813 Husum', /Dorf/],
+    [['Husum'], 'An Mara Testfeld, Dorf 7, 25813 Husum', /Dorf/],
+    [['Husum'], 'Frau Tina Muster, Kirchhörn 5, 25813 Husum', /Kirchhörn/],
+    [['25813 Husum'], 'Oke Koch\nDorf 7\n25813 Husum', /Dorf/],
+  ];
+  it('was das Dokument schon verraten hat, nimmt ihm nichts weg; Gegenprobe: bekommt auch das Netz dieses Wissen, wird es lesbar', () => {
+    let offen = 0;
+    for (const [wissen, text, geheim] of FAELLE) {
+      const netz = { profil: leer, gedaechtnis: neuesGedaechtnis() };
+      expect(dichtesTor(p, mitWissen(wissen), [], netz).verdecken(text, {}).text, text).not.toMatch(geheim);
+      if (geheim.test(dichtesTor(p, mitWissen(wissen), []).verdecken(text, {}).text)) offen++;
+    }
+    expect(offen).toBe(FAELLE.length);
+  });
+  it('über mehrere Nachrichten hat es sein eigenes Gedächtnis', () => {
+    for (const [eins, zwei, geheim] of [
+      ['Wohnort: Husum', 'Oke Koch\nDorf 7\n25813 Husum', /Dorf|25813/],
+      ['Dear Mr Sandmoor', 'Sandmoor zahlt.', /Sandmoor/],
+    ] as const) {
+      const t = tor(),
+        a = t.verdecken(eins, {}),
+        b = t.verdecken(zwei, a.map);
+      expect(b.text, zwei).not.toMatch(geheim);
+      expect(t.zurueck(b.text, b.map).text).toBe(zwei);
+    }
+  });
+  it('fällt es aus, geht nichts hinaus', () => {
+    // Die Maske scheitert beim zweiten Blick, der allein dem Netz gehört.
+    const echt = p.pseudonymize.bind(p);
+    let nr = 0;
+    const spion = vi.spyOn(p, 'pseudonymize').mockImplementation((...a: Parameters<typeof echt>) => {
+      if (++nr > 1) throw new Error('Mara Testfeld');
+      return echt(...a);
+    });
+    try {
+      const r = tor().verdecken('Der Termin gilt weiter.', {});
+      expect(nr).toBeGreaterThan(1);
+      expect([r.text, Boolean(r.leck)]).toEqual(['', true]);
+      expect(r.leck).not.toContain('Testfeld');
+    } finally {
+      spion.mockRestore();
+    }
+  });
+  it('es kommt in der App auch an: die Maske baut beide Tore', async () => {
+    const m = (await maskeLaden({ defaultView: { SbkimPseudonym: p } } as unknown as Document))!;
+    const r = m.netz!(leer, [], neuesGedaechtnis())('Herrn Malte Wiese\nDorf 7\n26912 Tönning');
+    expect(r.text).toBe('Herrn ⟦NAME-1⟧\n⟦ADRESSE-1⟧\n⟦ORT-1⟧');
+  });
+});
+
+describe('Nicht zu viel verdecken', () => {
+  it('ein Wert endet vor dem Satz, dem Betrag und dem Datum', () => {
+    for (const [klar, soll] of [
+      ['Adresse: Siedlung 12 bitte zahlen Sie 91 Euro', 'Adresse: ⟦ADRESSE-1⟧ bitte zahlen Sie 91 Euro'],
+      ['Wohnort: Husum, den 3. Mai 2026', 'Wohnort: ⟦NAME-1⟧, den 3. Mai 2026'],
+      ['Ort: Husum, den 3. Mai 2026', 'Ort: Husum, den 3. Mai 2026'],
+      ['Tel.: 11. August 2026', 'Tel.: 11. August 2026'],
+      ['Person: Zwei', 'Person: Zwei'],
+      ['Ort: Turnhalle\nZeit: 10 Uhr', 'Ort: Turnhalle\nZeit: 10 Uhr'],
+      ['Name: Mag\nIch mag Kuchen.', 'Name: ⟦NAME-1⟧\nIch mag Kuchen.'],
+    ])
+      expect(hinaus(klar)).toBe(soll);
+    // Gegenbeispiele: Tag und Verbindungswort gehören zur Straße, der Ort neben einem Namen ist einer.
+    expect(hinaus('Adresse: Straße des 17. Juni 5')).toBe('Adresse: ⟦ADRESSE-1⟧');
+    expect(hinaus('Name: Ida Osterloh\nOrt: Husum')).not.toMatch(/Husum|Osterloh/);
+  });
+  it('ein Name in fremder Schrift geht verdeckt hinaus', () => {
+    expect(hinaus('Bitte 王小明 anrufen, das ist unser Nachbar im Haus.')).toBe(
+      'Bitte ⟦NAME-1⟧ anrufen, das ist unser Nachbar im Haus.',
+    );
+  });
+});
+
+describe('Nummern ohne das große Suchmuster', () => {
+  const NUMMERN = [
+    '0431 987654',
+    '+49 171 2345678',
+    '4711-0815',
+    'DE89 3704 0044 0532 0130 00',
+    'KD-0012345678',
+    '12 345 678 901',
+  ];
+  it('findet alles, was der Baustein findet', () => {
+    let x = 7;
+    const z = (n: number) => (x = (x * 48271) % 2147483647) % n;
+    const FUELL = ['', ' ', '-', ' / ', '.', '   ', '    ', '\n', '\u00a0', ' (0) ', 'x', '⟦m1⟧'];
+    let treffer = 0;
+    for (let i = 0; i < 1500; i++) {
+      const wert = NUMMERN[z(NUMMERN.length)];
+      const anders = [...wert.replace(/[^\p{L}\p{N}+]/gu, '')]
+        .map((c) => c + (z(4) ? '' : FUELL[z(FUELL.length)]))
+        .join('');
+      const text =
+        ['Bitte ', 'x', '7', 'Tel. ', '('][z(5)] + anders + ['', ' ab morgen', 'a', '5', '. ', ')'][z(6)] + ' ' + wert;
+      const lauf = (f: typeof werteVerdecken) => {
+        const gefunden: string[] = [];
+        f(text, [{ wert, art: 'NUMMER' }], (w) => (gefunden.push(w), '⟦m9⟧'));
+        return gefunden;
+      };
+      const soll = lauf(werteVerdecken);
+      treffer += soll.length;
+      // Nie weniger. Mehr nur bei einem „+“, vor dem Rest zu weit abgerückt: der Baustein lässt die Nummer dann ganz stehen.
+      const ist = lauf(nummernEinsetzen as typeof werteVerdecken),
+        mehr = ist.filter((x) => !soll.includes(x));
+      expect(
+        ist.filter((x) => !mehr.includes(x)),
+        JSON.stringify([wert, text]),
+      ).toEqual(soll);
+      if (mehr.length) expect([wert[0], mehr.length], JSON.stringify([mehr, text])).toEqual(['+', 1]);
+    }
+    expect(treffer).toBeGreaterThan(1500);
+  }, 60000);
+});
+
+describe('Eine Anrede ist kein Name', () => {
+  it('„Herr“ wird nicht gemerkt: sonst wäre der nächste Text mit „Herr“ gesperrt', () => {
+    const t = tor(),
+      a = t.verdecken('Sehr geehrter Herr Levke Osterloh,\n\nHerr Erik Brink. 0171 9876543\nOrt: Tönning', {});
+    expect(a.leck ?? null).toBeNull();
+    expect(a.text).not.toMatch(/Levke|Osterloh|Erik|Brink/);
+    expect(Object.values(a.map)).not.toContain('Herr');
+    const b = t.verdecken('Patient: Frau Prof. Jorin Mooskamp, daneben Herr Erik Wiese', a.map);
+    expect(b.leck ?? null).toBeNull();
+    expect(b.text).not.toMatch(/Jorin|Mooskamp|Erik|Wiese/);
+  });
+  it('mit Anrede gelernt, gilt der Name auch ohne sie', () => {
+    const t = dichtesTor(
+      p,
+      { personen: ['Mr Sandmoor'], stellen: [], nieVerdecken: [], feste: [] } as unknown as MaskeProfil,
+      [],
+    );
+    expect(t.verdecken('Sandmoor zahlt.', {}).text).toBe('⟦NAME-1⟧ zahlt.');
   });
 });
 

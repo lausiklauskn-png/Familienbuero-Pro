@@ -38,6 +38,8 @@ import type { Programm } from './dokument';
 import { fremdeAngaben } from './fremd';
 import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fremd.mjs';
 import { GERAET, PROFIL, PROFIL_KOPIE, PROFIL_ZU, ProfilZu, kopienLesen, oeffnen, profilLesen } from './profil-lesen';
+import { netzAngaben, neuesGedaechtnis, type Gedaechtnis, type Netz } from './netz';
+import type { Teil } from './textsuche';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
 import { begriffeVon, glaetten } from './tor-dicht';
 
@@ -64,7 +66,14 @@ export type ProfilWerk<P = unknown> = {
 };
 export type MaskeTeile = {
   /** Das Tor der Familienakte (`claudeTor`), Modul 25 schon geladen. */
-  tor: (profil: MaskeProfilSicht, frei: string[]) => Tor;
+  tor: (
+    profil: MaskeProfilSicht,
+    frei: string[],
+    /** Was Fassung 0.1.18 gewusst hätte, und deren Gedächtnis in diesem Gespräch (netz.ts). */
+    netz?: { profil: MaskeProfilSicht; gedaechtnis: Gedaechtnis },
+  ) => Tor;
+  /** Das eingefrorene Tor von 0.1.18 allein. */
+  netz?: (profil: MaskeProfilSicht, frei: string[], gedaechtnis: Gedaechtnis) => Netz;
   /** `anweisungPruefer`: ohne Liste meldet er „UNGEPRUEFT“. */
   anweisung: (liste: unknown) => (text: string) => string[];
   /** `isSensitiveHealthText`. */
@@ -397,6 +406,8 @@ export function bruecke(u: Umgebung) {
       zu?: boolean;
       /** Beiseitegelegte Angaben lassen sich wieder öffnen. */
       kopie?: boolean;
+      /** Es liegen beiseitegelegte Angaben da, lesbar oder nicht. */
+      alteKopien?: number;
       zeilen: Array<ProfilZeile & { frei: boolean }>;
       frei: string[];
     }> {
@@ -407,12 +418,13 @@ export function bruecke(u: Umgebung) {
       try {
         p = await profilHolen(m);
       } catch {
-        return { da: true, zu: true, zeilen: [], frei };
+        return { da: true, zu: true, alteKopien: kopienLesen(u.speicher).length, zeilen: [], frei };
       }
       const zeilen = p ? m.profil.zeilen(p) : [];
       return {
         da: true,
         kopie: Boolean(await kopieFinden(m)),
+        alteKopien: kopienLesen(u.speicher).length,
         zeilen: zeilen.map((z) => ({ ...z, frei: frei.some((f) => gleich(f, z.anzeige)) })),
         frei,
       };
@@ -448,6 +460,15 @@ export function bruecke(u: Umgebung) {
       const kopien = kopienLesen(u.speicher);
       if (!kopien.includes(roh) && !schreiben(PROFIL_KOPIE, [roh, ...kopien])) return false;
       return kopienLesen(u.speicher).includes(roh) && schreiben(PROFIL, null);
+    },
+    /** Alle beiseitegelegten Angaben endgültig löschen; nur nach einem Ja der Person. */
+    kopienLoeschen(): boolean {
+      try {
+        u.speicher.removeItem(PROFIL_KOPIE);
+      } catch {
+        return false;
+      }
+      return !kopienLesen(u.speicher).length;
     },
     /** Beiseitegelegte Angaben zurückholen: sie kommen zu den jetzigen dazu, Gleiches nicht doppelt. */
     async zurueckholen(): Promise<{ ok: true } | { ok: false; grund: string }> {
@@ -500,41 +521,78 @@ export function bruecke(u: Umgebung) {
     return Boolean(spracheOhneRegeln(text) || spracheOhneRegeln(ganz));
   }
   /** Das Tor für einen Auftrag. `mitFrei: false` für den Kopierweg (Freigaben gelten nur direkt). */
-  async function torBauen(mitFrei: boolean): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
+  async function torBauen(
+    mitFrei: boolean,
+    gedaechtnis = neuesGedaechtnis(),
+  ): Promise<{ tor: Tor; teile: MaskeTeile; sicht: MaskeProfilSicht } | null> {
     const m = await u.maske();
     if (!m) return null;
     const sicht = m.profil.maske(await profilHolen(m));
-    const personen = [...new Set([...sicht.personen, ...namenImDokument(m.tor(sicht, []))])];
-    return { tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : []), teile: m, sicht: { ...sicht, personen } };
+    const { teile, ganz } = dokumentText();
+    const neu = [
+      ...namenImDokument(teile, m.tor(sicht, []).verdecken),
+      ...sicher(() => [
+        ...angabenAusTabelle(teile),
+        ...angabenAusText(ganz),
+        ...fremdeAngaben(ganz).map((f) => f.wert),
+      ]),
+    ];
+    const personen = [...new Set([...sicht.personen, ...neu])];
+    // Das Netz lernt aus dem Dokument nur, was 0.1.18 daraus gelernt hätte.
+    const lernt = m.netz?.(sicht, [], neuesGedaechtnis());
+    const netzPersonen = lernt
+      ? [...namenImDokument(teile, (t) => lernt(t)), ...sicher(() => netzAngaben(teile, ganz))]
+      : [];
+    const netz = {
+      profil: { ...sicht, personen: [...new Set([...sicht.personen, ...netzPersonen])] },
+      gedaechtnis,
+    };
+    return {
+      tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : [], netz),
+      teile: m,
+      sicht: { ...sicht, personen },
+    };
   }
   /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
    *  und Meldungen, wo sie ohne Anrede stehen. Gerechnet wird nur auf dem Gerät; hinaus geht davon nichts. */
-  function namenImDokument(tor: Tor): string[] {
-    try {
+  function namenImDokument(
+    teile: Teil[],
+    verdecken: (text: string, map: Record<string, string>) => { map: Record<string, string> },
+  ): string[] {
+    return sicher(() => {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
-      const { teile } = u.dokument.dokumentTeile(),
-        ganz = teile.map((t) => t.text).join('\n'),
-        angaben = [...angabenAusTabelle(teile), ...angabenAusText(ganz), ...fremdeAngaben(ganz).map((f) => f.wert)],
-        zeilen = new Set(teile.map((t) => t.text));
       let map: Record<string, string> = {},
         stueck = '';
       const rechnen = () => {
-        if (stueck) map = tor.verdecken(stueck, map).map;
+        // Hält die Maske ein Stück zurück, bleibt das schon Gelernte.
+        if (stueck) map = { ...map, ...verdecken(stueck, map).map };
         stueck = '';
       };
-      for (const z of zeilen) {
+      for (const z of new Set(teile.map((t) => t.text))) {
         if (stueck.length + z.length > NAMEN_STUECK) rechnen();
         stueck += `${z}\n`;
       }
       rechnen();
-      const namen = Object.entries(map)
+      return Object.entries(map)
         .filter(([token, wert]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(token) && !wert.includes('⟦'))
         .map(([, wert]) => wert);
-      return [...namen, ...angaben];
+    });
+  }
+  function dokumentText(): { teile: Teil[]; ganz: string } {
+    try {
+      const { teile } = u.dokument.dokumentTeile();
+      return { teile, ganz: teile.map((t) => t.text).join('\n') };
+    } catch {
+      return { teile: [], ganz: '' };
+    }
+  }
+  const sicher = (tun: () => string[]): string[] => {
+    try {
+      return tun();
     } catch {
       return [];
     }
-  }
+  };
 
   // ── Ein Gespräch: Verlauf, Zuordnung der Platzhalter, Karten und Protokoll leben nur, solange die Seite offen ist ──
   function gespraech() {
@@ -544,6 +602,7 @@ export function bruecke(u: Umgebung) {
       verlaufOffen = false,
       laeuft = false;
     const spracheErlaubt = new Set<string>();
+    const gedaechtnis = neuesGedaechtnis();
     const bereit = new Map<string, { karte: Karte; vorschlag: Vorschlag; auftrag: string }>();
     const protokoll: GesehenEintrag[] = [];
     /** Steht im alten Verlauf etwas lesbar, das jetzt verdeckt gehört (Freigabe zurückgenommen, Angabe später eingetragen, Name erst jetzt
@@ -600,7 +659,7 @@ export function bruecke(u: Umgebung) {
         if (!programm) return fehler('Es ist kein Dokument offen.');
         laeuft = true;
         try {
-          const t = await torBauen(true);
+          const t = await torBauen(true, gedaechtnis);
           if (!t) return fehler(OHNE_MASKE);
           const { tor, teile, sicht } = t;
           const dok = w.ohneDokument ? '' : u.dokument.dokumentName();

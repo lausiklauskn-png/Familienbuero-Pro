@@ -874,3 +874,39 @@ describe('„Beschriftung: Wert“ als gewöhnliche Zeile (Messung 22.12.2026)',
     }
   });
 });
+
+describe('Das Netz kommt in der App an (Befund HS-WPP, 23.12.2026)', () => {
+  // Was das offene Dokument verraten hat, nahm der Maske den Halt für das daneben.
+  const FAELLE: Array<[string[], RegExp]> = [
+    [['Wohnort: Husum', 'Oke Koch', 'Dorf 7', '25813 Husum'], /Dorf 7|25813/],
+    [['Wohnort: Husum', 'Frau Tina Muster', 'Kirchhörn 5', '25813 Husum'], /Kirchhörn|25813/],
+  ];
+  /** Dieselbe Maske, aber das Netz bekommt das Wissen aus dem Dokument mit. */
+  const ohneNetz = (): MaskeTeile => ({ ...echt, tor: (profil, frei) => echt.tor(profil, frei), netz: undefined });
+  const kopiert = async (zeilen: string[], maske?: MaskeTeile) => {
+    const { b } = await welt({ zeilen, maske });
+    const r = await b.kopie.auftrag('Bitte prüfen.', true, true, () => true);
+    return r.ok ? r.text : '';
+  };
+  it('Dokument offen und markiert, „Kopieren und einfügen“; Gegenprobe ohne eigenes Wissen des Netzes', async () => {
+    for (const [zeilen, geheim] of FAELLE) {
+      const mit = await kopiert(zeilen);
+      expect(mit).toContain('⟦');
+      expect(mit, zeilen.join(' | ')).not.toMatch(geheim);
+      expect(await kopiert(zeilen, ohneNetz()), zeilen.join(' | ')).toMatch(geheim);
+    }
+  });
+  it('über zwei Nachrichten', async () => {
+    for (const [eins, zwei, geheim] of [
+      ['Wohnort: Husum', 'Oke Koch\nDorf 7\n25813 Husum', /Dorf 7|25813/],
+      ['Dear Mr Sandmoor', 'Sandmoor zahlt.', /Sandmoor/],
+    ] as const) {
+      const { g, roh } = await welt({ zeilen: ['Leer.'] });
+      const ja = { sprache: async () => true, freigabe: async () => true };
+      await g.fragen(eins, ja);
+      await g.fragen(zwei, ja);
+      expect(roh).toHaveLength(2);
+      expect(roh.join('\n'), zwei).not.toMatch(geheim);
+    }
+  });
+});

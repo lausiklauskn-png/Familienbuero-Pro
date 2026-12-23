@@ -10,6 +10,7 @@ import { spracheOhneRegeln } from '../../familienbuero/wpp-maske/pro-copilot-fre
 import type { MaskeTeile } from './bruecke';
 import { angabenAusText } from './tabellen-angaben';
 import { fremdeAngaben } from './fremd';
+import { neuesGedaechtnis } from './netz';
 import { PROFIL_ZU, ProfilZu } from './profil-lesen';
 import { glaetten } from './tor-dicht';
 
@@ -80,6 +81,7 @@ export const seitenZeilen = (seiten: unknown): string[] =>
 
 export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?: MaskeInfo) => Promise<Verdeckt> } {
   const erlaubt = new Set<string>();
+  let gemerkt: { stand: string; werte: Set<string> | null } | null = null;
   const zu = (grund: keyof typeof SPERRE): Verdeckt => ({
     texte: [],
     sperre: SPERRE[grund],
@@ -104,18 +106,30 @@ export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?
 
         // 1. Lernen, im Zusammenhang. Einträge bekommen ihre Beschriftung davor, sonst sähe man „Testfeld“ nichts an.
         const hier = felder ? ein.map((t, i) => (felder[i].label ? `${felder[i].label}: ${t}` : t)) : ein;
-        const gelernt = new Set<string>();
-        const lerner = m.tor(sicht, []);
-        for (const ganz of [(dok ? await u.dokText(dok) : []).join('\n'), hier.join('\n')])
+        const lernen = (ganz: string): Set<string> | null => {
+          const neu = new Set<string>();
           for (const s of stuecke(ganz)) {
-            const v = lerner.verdecken(s, {});
-            if (v.leck) return zu('leck');
+            // Je Stück ein frisches Tor: Merken bringt beim Lernen nichts und kostet bei langen Dokumenten viel Zeit.
+            const v = m.tor(sicht, []).verdecken(s, {});
+            if (v.leck) return null;
             for (const w of [...Object.values(v.map), ...angabenAusText(s), ...fremdeAngaben(s).map((f) => f.wert)])
-              for (const zeile of w.split('\n')) if (zeile.trim().length >= 3) gelernt.add(zeile.trim());
+              for (const zeile of w.split('\n')) if (zeile.trim().length >= 3) neu.add(zeile.trim());
           }
+          return neu;
+        };
+        // Das ganze Dokument einmal, nicht für jede Seite neu; ändert sich Text oder Profil, wird neu gelernt.
+        const ganzes = (dok ? await u.dokText(dok) : []).join('\n'),
+          stand = JSON.stringify([sicht, ganzes]);
+        if (gemerkt?.stand !== stand) gemerkt = { stand, werte: lernen(ganzes) };
+        const eigenes = lernen(hier.join('\n'));
+        if (!gemerkt.werte || !eigenes) return zu('leck');
+        const gelernt = new Set([...gemerkt.werte, ...eigenes]);
 
         // 2. Verdecken, Absatz für Absatz.
-        const tor = m.tor({ ...sicht, personen: [...new Set([...sicht.personen, ...gelernt])] }, []);
+        const tor = m.tor({ ...sicht, personen: [...new Set([...sicht.personen, ...gelernt])] }, [], {
+          profil: sicht,
+          gedaechtnis: neuesGedaechtnis(),
+        });
         const feste: Record<string, string> = {};
         let map: Record<string, string> = {};
         const aus: string[] = [];

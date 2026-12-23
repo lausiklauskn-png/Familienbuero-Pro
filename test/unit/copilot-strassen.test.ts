@@ -22,7 +22,8 @@ beforeAll(() => {
   tor = dichtesTor(p, LEER, []);
   nurMaske = claudeTor(p, LEER, []) as Tor;
 });
-const zu = (t: string, m: Tor = tor) => m.verdecken(t, {}).text;
+/** Jeder Text ein eigenes Gespräch: das Netz merkt sich sonst Namen aus dem Text davor. */
+const zu = (t: string, m: Tor = dichtesTor(p, LEER, [])) => m.verdecken(t, {}).text;
 
 // Von HS5 genannt; dann die übrigen Formen beider Vorlagen.
 const GENANNT = [
@@ -194,7 +195,7 @@ describe('Straßen, die die Maske nicht kennt', () => {
       `${'Ab - '.repeat(60)}Weg 5`,
     ]) {
       const ab = performance.now(),
-        r = tor.verdecken(t, {}),
+        r = (tor = dichtesTor(p, LEER, [])).verdecken(t, {}),
         dauer = performance.now() - ab;
       expect(dauer, `${t.slice(0, 40)}: ${dauer.toFixed(0)} ms`).toBeLessThan(2000);
       expect(r.leck).toBeFalsy();

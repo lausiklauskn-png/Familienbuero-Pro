@@ -19,6 +19,7 @@ import {
   type MaskeProfile,
 } from '../../familienbuero/maske/lib/maske-profil.ts';
 import type { MaskeTeile, ProfilWerk } from './bruecke';
+import { netzBauen } from './netz';
 import { dichtesTor } from './tor-dicht';
 
 /** Name dieser App in fremden Profilen (`APP_NAMEN` der Familienakte kennt ihn). */
@@ -66,7 +67,14 @@ export async function maskeLaden(doc: Document = document): Promise<MaskeTeile |
   const p = await modul25(doc);
   if (!p) return null;
   return {
-    tor: (profil, frei) => dichtesTor(p, profil as MaskeProfil, frei),
+    tor: (profil, frei, netz) =>
+      dichtesTor(
+        p,
+        profil as MaskeProfil,
+        frei,
+        netz && { profil: netz.profil as MaskeProfil, gedaechtnis: netz.gedaechtnis },
+      ),
+    netz: (profil, frei, gedaechtnis) => netzBauen(p, profil as MaskeProfil, frei, gedaechtnis),
     anweisung: (liste) => anweisungPruefer(liste as Pruefliste | null),
     gesundheit: (...texte) => isSensitiveHealthText(...texte),
     profil: profilWerk as ProfilWerk,

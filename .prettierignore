@@ -213,7 +213,7 @@ familienbuero/sprachkern.herkunft.json
 # Familienbüro Pro: Maske der Familienakte mit Pin (bin/maske-nachziehen.mjs) -- nie umformatieren.
 familienbuero/maske/
 familienbuero/wpp-maske/
-familienbuero/maske.herkunft.json
 
-# Familienbüro Pro: byte-gleiche alte Fassung der Masken-Regeln, nur als Vergleich für copilot-alt-neu.test.ts.
-test/unit/alt/
+# Eingefrorenes Tor der Fassung 0.1.18 (Netz unter der Maske), nie mehr ändern.
+familienbuero/maske-netz/
+familienbuero/maske.herkunft.json

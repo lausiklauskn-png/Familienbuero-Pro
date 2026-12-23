@@ -1,5 +1,6 @@
 // Familienbüro Pro: Netz für die Masken-Regeln (Empfehlung und Befunde HS-WPP, 23.12.2026). Dieselben Zufallstexte gehen einmal durch das
-// ganze Tor der veröffentlichten Fassung 0.1.18 (eingefroren unter test/unit/alt/) und einmal durch das neue: Kein Wort und keine Zahl darf
+// ganze Tor der veröffentlichten Fassung 0.1.18 (eingefroren unter familienbuero/maske-netz/) und einmal durch das neue, dann noch einmal
+// durch die ganze Brücke (Dokument offen und markiert, drei Nachrichten, „Kopieren und einfügen“): Kein Wort und keine Zahl darf
 // neu lesbar sein, und der Rückweg stimmt Zeichen für Zeichen. Alles erfunden.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -7,9 +8,12 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Pseudonymisierer } from '../../familienbuero/maske/lib/ki-auftrag.ts';
 import type { MaskeProfil } from '../../familienbuero/maske/lib/maske.ts';
+import { bruecke, type Bruecke, type MaskeTeile, type ProfilArt, type Umgebung } from '../../lib/copilot/bruecke';
+import { maskeLaden } from '../../lib/copilot/maske-anschluss';
 import { dichtesTor } from '../../lib/copilot/tor-dicht';
-import type { Tor } from '../../lib/kikern/lauf';
-import { dichtesTor as altesTor } from './alt/copilot-0.1.18/tor-dicht';
+import type { Antwort, Tor } from '../../lib/kikern/lauf';
+import { bruecke as alteBruecke } from './alt/bruecke-0.1.18';
+import { dichtesTor as altesTor } from '../../familienbuero/maske-netz/0.1.18/tor-dicht';
 
 const PROFILE: Record<string, Pick<MaskeProfil, 'feste'>> = {
   ohne: { feste: [] },
@@ -127,9 +131,12 @@ function texte(zahl: number, saat = 23): string[] {
     return text;
   });
 }
+const zeige = (...x: unknown[]) => process.stderr.write(`\n${x.join(' ')}\n`);
 /** Was im verdeckten Text noch zu lesen ist: Wort oder Zahl → wie oft. */
 function lesbar(text: string): Map<string, number> {
   const aus = new Map<string, number>();
+  // Der feste Satz einer Sperre stammt von der App, nicht aus dem Dokument.
+  text = text.replace(/<gesperrt[^>]*>ließ sich nicht sicher verdecken<\/gesperrt>/g, ' ');
   for (const w of text.replace(/⟦[^⟦⟧]*⟧/g, ' ').match(/[\p{L}\p{N}]+/gu) ?? []) aus.set(w, (aus.get(w) ?? 0) + 1);
   return aus;
 }
@@ -141,30 +148,117 @@ const HARMLOS = new Set(
     ...TITEL,
     ...ANREDE,
     ...SATZ.filter((x) => !/Mara|Mooskamp|\d{3}|@/.test(x)),
-    'Kuendigung Brief Anschrift Adresse Wohnort Geburtsort Straße Mail Sehr geehrte An',
+    'Eheleute Kuendigung Brief Anschrift Adresse Wohnort Geburtsort Straße Mail Sehr geehrte An',
   ]
     .join(' ')
     .match(/[\p{L}\p{N}]+/gu),
 );
+/** Wörter und Zahlen, die `neu` zeigt und `alt` nicht (oder seltener). */
+function mehrLesbar(alt: string, neu: string): string[] {
+  const vorher = lesbar(alt),
+    offen = alt.replace(/⟦[^⟦⟧]*⟧/g, ' ');
+  // „KuendigungMaraMüller“ stand als ein Wort da, „Müller“ allein ist dann nicht neu zu lesen.
+  const steckt = (w: string) => (/^\p{L}{4,}$/u.test(w) ? offen.split(w).length - 1 : 0);
+  return [...lesbar(neu)]
+    .filter(([w, k]) => !HARMLOS.has(w) && k > Math.max(vorher.get(w) ?? 0, steckt(w)))
+    .map(([w]) => w);
+}
 /** Texte, in denen `neu` etwas zeigt, das `alt` verdeckt hat, oder deren Rückweg nicht stimmt. */
-function neuLesbar(alt: Tor, neu: Tor, l: string[]): string[] {
+function neuLesbar(altBauen: () => Tor, neuBauen: () => Tor, l: string[], gesperrt: string[] = []): string[] {
   const aus: string[] = [];
   for (const t of l) {
-    const a = alt.verdecken(t, {}),
+    // Jeder Text ein eigenes Gespräch: das Netz merkt sich sonst, was in den vorigen stand.
+    const alt = altBauen(),
+      neu = neuBauen(),
+      a = alt.verdecken(t, {}),
       n = neu.verdecken(t, {});
     // Hält eine Seite den Text ganz zurück, geht dort nichts hinaus.
-    if (n.leck) continue;
+    if (n.leck) {
+      if (!a.leck) gesperrt.push(t);
+      continue;
+    }
     if (neu.zurueck(n.text, n.map).text !== t) aus.push(`Rückweg ← ${JSON.stringify(t)}`);
-    const vorher = lesbar(a.leck ? '' : a.text);
-    // „KuendigungMaraMüller“ stand als ein Wort da, „Müller“ allein ist dann nicht neu zu lesen.
-    const steckt = (w: string) =>
-      /^\p{L}{4,}$/u.test(w) ? (a.leck ? '' : a.text.replace(/⟦[^⟦⟧]*⟧/g, ' ')).split(w).length - 1 : 0;
-    const mehr = [...lesbar(n.text)]
-      .filter(([w, k]) => !HARMLOS.has(w) && k > Math.max(vorher.get(w) ?? 0, steckt(w)))
-      .map(([w]) => w);
+    const mehr = mehrLesbar(a.leck ? '' : a.text, n.text);
     if (mehr.length) aus.push(`${mehr.join(' ')} ← ${JSON.stringify(t)} → ${JSON.stringify(n.text)}`);
   }
   return aus;
+}
+
+// ── Derselbe Vergleich durch die ganze Brücke ──
+const PASST: Record<string, [ProfilArt, string, string[]][]> = {
+  ohne: [],
+  'mit Angaben': [['ich', 'Mara Müller-Lüdtke', ['0171 2345678', '03.05.1980']]],
+  'Name wie ein Titel': [
+    ['ich', 'Eva Mag', []],
+    ['familie', 'Jan Ing', []],
+  ],
+};
+type Bauen = (u: Umgebung) => Pick<Bruecke, 'schluessel' | 'einst' | 'profil' | 'gespraech' | 'kopie'>;
+/** Was in jeder Anfrage neu hinausgeht (letzte Nachricht), danach der kopierte Auftrag. */
+async function gesendet(bauen: Bauen, teile: MaskeTeile, profil: string, dok: string, fragen: string[]) {
+  const m = new Map<string, string>(),
+    speicher = {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  const hinaus: string[] = [];
+  let folge: unknown[][] = [];
+  const texteIn = (x: unknown): string[] =>
+    typeof x === 'string'
+      ? [x]
+      : Array.isArray(x)
+        ? x.flatMap(texteIn)
+        : x && typeof x === 'object'
+          ? texteIn((x as { text?: unknown; content?: unknown }).text ?? (x as { content?: unknown }).content)
+          : [];
+  const zeilen = dok.split('\n').map((text, i) => ({ ort: `Absatz ${i + 1}`, text }));
+  const b = bauen({
+    speicher,
+    sitzung: speicher,
+    dauerhaft: true,
+    maske: async () => teile,
+    pruefliste: async () => ({ pruefeMail: () => ({ stellen: [] }) }),
+    bote: () => ({
+      async sende(bitte) {
+        hinaus.push(texteIn(bitte.messages.at(-1)).join('\n'));
+        const content = folge.shift() ?? [{ type: 'text', text: 'Fertig.' }];
+        return {
+          id: 'm',
+          type: 'message',
+          role: 'assistant',
+          model: 'probe',
+          content,
+          stop_reason: content.some((c) => (c as { type: string }).type === 'tool_use') ? 'tool_use' : 'end_turn',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        } as unknown as Antwort;
+      },
+    }),
+    dokument: {
+      programm: () => 'text',
+      dokumentName: () => 'Brief.docx',
+      istMarkiert: () => true,
+      dokumentTeile: () => ({ programm: 'text', teile: zeilen }),
+      markierung: () => ({ programm: 'text', teile: [{ ort: 'Markierung', text: dok }] }),
+      bereich: () => ({ teile: [] }),
+      vorschlagPruefen: () => ({ ok: true }),
+      anwenden: async () => '',
+    },
+  } as Umgebung);
+  await b.schluessel.speichern('sk-ant-api03-' + 'erfunden'.repeat(12));
+  b.einst.schreiben({ euOk: true, grenzen: { jeAuftragEur: 5, jeTagEur: 1000 } });
+  for (const x of PASST[profil]) expect(await b.profil.anlegen(...x)).toEqual({ ok: true });
+  const g = b.gespraech(),
+    aus: string[] = [];
+  for (const [i, frage] of fragen.entries()) {
+    folge = i === 1 ? [[{ type: 'tool_use', id: 'r1', name: 'dokument_lesen', input: {} }]] : [];
+    const vorher = hinaus.length;
+    await g.fragen(frage, { sprache: async () => true, freigabe: async () => true });
+    // Je Frage gleich viele Stücke, auch wenn eine Seite gesperrt hat.
+    for (let k = 0; k < (i === 1 ? 2 : 1); k++) aus.push(hinaus[vorher + k] ?? '');
+  }
+  const k = await (b.kopie.auftrag as Bruecke['kopie']['auftrag'])('Bitte prüfen.', true, true, () => true);
+  return [...aus, k.ok ? k.text.replace(/^Hinweis: [^\n]*\n\n/, '') : ''];
 }
 
 describe('Neue Masken-Regeln gegen die Fassung 0.1.18', () => {
@@ -181,45 +275,90 @@ describe('Neue Masken-Regeln gegen die Fassung 0.1.18', () => {
     p = f.SbkimPseudonym as Pseudonymisierer;
   });
   it('die alten Regeln sind genau die der Fassung 0.1.18', () => {
-    const ordner = resolve(__dirname, 'alt/copilot-0.1.18');
+    const ordner = resolve('familienbuero/maske-netz/0.1.18');
     const alle = readdirSync(ordner)
       .sort()
       .map((n) => readFileSync(resolve(ordner, n), 'utf8'))
       .join('');
     expect(createHash('sha256').update(alle).digest('hex')).toBe(
-      '864763675237c01c1287563fbd3961819e5ff908696eff3e7ffb777f2381393b',
-    );
-    const b = readFileSync(resolve(__dirname, 'alt/pro-copilot-vorbereiten-1.0.32.mjs'));
-    expect(createHash('sha256').update(b).digest('hex')).toBe(
-      'dfd06277a57ceef25d19a970ccf2d1954ef46d577bed9786c869e663d685fbb0',
+      'a2978beac20cb1640888b2e6293bf066e7010523e0091dd059ff6d7744861766',
     );
   });
   it.each(Object.keys(PROFILE))(
     'nichts ist neu lesbar (Profil: %s)',
     (profil) => {
       const zahl = Number(process.env.ZAHL || 1500);
-      const l = neuLesbar(tor(altesTor, profil), tor(dichtesTor, profil), texte(zahl, Number(process.env.SAAT || 23)));
+      const gesperrt: string[] = [];
+      const l = neuLesbar(
+        () => tor(altesTor, profil),
+        () => tor(dichtesTor, profil),
+        texte(zahl, Number(process.env.SAAT || 23)),
+        gesperrt,
+      );
       if (process.env.ZAHL)
-        console.log(
+        zeige(
           profil,
           l.length,
+          `neu gesperrt: ${gesperrt.length}`,
           '\n' +
             l
               .sort((a, b) => a.length - b.length)
-              .slice(0, 25)
+              .slice(0, 6)
               .join('\n'),
         );
       expect(l.slice(0, 5)).toEqual([]);
+      // Neu gesperrt höchstens 1 von 500 dieser dichten Texte.
+      expect(gesperrt.length).toBeLessThanOrEqual(zahl / 500);
     },
     600000,
   );
   it('Gegenprobe: das Netz findet eine fehlende Regel', () => {
-    const ohneStrassen = { ...tor(dichtesTor, 'ohne') };
-    const echt = ohneStrassen.verdecken;
-    ohneStrassen.verdecken = (t, map) => {
-      const r = echt(t, map);
-      return { ...r, text: r.text.replace(/⟦ADRESSE-\d+⟧/g, (m) => r.map[m] ?? m) };
+    const ohneStrassen = () => {
+      const echt = tor(dichtesTor, 'ohne');
+      const verdecken: Tor['verdecken'] = (t, map) => {
+        const r = echt.verdecken(t, map);
+        return { ...r, text: r.text.replace(/⟦ADRESSE-\d+⟧/g, (m) => r.map[m] ?? m) };
+      };
+      return { ...echt, verdecken };
     };
-    expect(neuLesbar(tor(altesTor, 'ohne'), ohneStrassen, texte(300)).length).toBeGreaterThan(20);
+    expect(neuLesbar(() => tor(altesTor, 'ohne'), ohneStrassen, texte(300)).length).toBeGreaterThan(20);
   }, 60000);
+  it.each(Object.keys(PROFILE))(
+    'auch durch die ganze Brücke, über drei Nachrichten (Profil: %s)',
+    async (profil) => {
+      const zahl = Number(process.env.ZAHL || 400) / 4,
+        l = texte(zahl * 4, Number(process.env.SAAT || 23) + 1);
+      const neu = (await maskeLaden({ defaultView: { SbkimPseudonym: p } } as unknown as Document))!,
+        alt = { ...neu, tor: (x: unknown, frei: string[]) => altesTor(p, x as MaskeProfil, frei) } as MaskeTeile;
+      const aus: string[] = [];
+      let gesehen = 0;
+      for (let i = 0; i < zahl; i++) {
+        const [dok, ...fragen] = l.slice(i * 4, i * 4 + 4);
+        const a = await gesendet(alteBruecke as unknown as Bauen, alt, profil, dok, fragen),
+          n = await gesendet(bruecke, neu, profil, dok, fragen);
+        n.forEach((text, k) => {
+          if (text) gesehen++;
+          const mehr = mehrLesbar(a[k], text);
+          if (mehr.length)
+            aus.push(`${k}: ${mehr.join(' ')} ← ${JSON.stringify([dok, ...fragen])} → ${JSON.stringify(text)}`);
+        });
+      }
+      if (process.env.ZAHL)
+        zeige(
+          'BRUECKE',
+          profil,
+          aus.length,
+          'von',
+          gesehen,
+          '\n' +
+            aus
+              .sort((x, y) => x.length - y.length)
+              .slice(0, 4)
+              .join('\n'),
+        );
+      expect(gesehen).toBeGreaterThan(zahl * 3);
+      expect(aus.slice(0, 5)).toEqual([]);
+    },
+    900000,
+  );
 });

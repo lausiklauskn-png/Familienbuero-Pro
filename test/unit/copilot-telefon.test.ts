@@ -78,7 +78,7 @@ describe('Telefonnummern ohne Stichwort', () => {
     for (const f of FORMEN)
       for (const [v, h] of UMGEBUNG) {
         const klar = v + f + h,
-          r = tor.verdecken(klar, {});
+          r = (tor = dichtesTor(p, LEER, [])).verdecken(klar, {});
         if (r.leck || lesbar(f, r.text).length || (h.includes('0172') && /0172|345/.test(r.text)))
           offen.push(`${JSON.stringify(klar)} → ${JSON.stringify(r.text)}`);
         expect(tor.zurueck(r.text, r.map).text).toBe(klar);
@@ -114,7 +114,7 @@ describe('Telefonnummern ohne Stichwort', () => {
       for (const v of vor)
         for (const h of nach) {
           const klar = v + f + h,
-            r = tor.verdecken(klar, {});
+            r = (tor = dichtesTor(p, LEER, [])).verdecken(klar, {});
           if (r.leck || lesbar(f, r.text).length) offen.push(`${JSON.stringify(klar)} → ${JSON.stringify(r.text)}`);
           expect(tor.zurueck(r.text, r.map).text).toBe(klar);
         }
@@ -148,7 +148,7 @@ describe('Telefonnummern ohne Stichwort', () => {
       'Version 3.0.12345678',
       'Betrag 1.012.345,00',
     ])
-      expect(tor.verdecken(t, {}).text, t).toBe(t);
+      expect(dichtesTor(p, LEER, []).verdecken(t, {}).text, t).toBe(t);
   });
   // Die gepinnte Maske hält „000 000“ selbst für eine Nummer (kommt richtig zurück); diese Erkennung lässt Beträge in Ruhe.
   it('Beträge mit Tausendergruppen sind hier keine Nummer', () => {

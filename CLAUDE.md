@@ -245,16 +245,22 @@ Keine Zwischenfassung (Entscheidung HS5).
 - Gerechnet wird in `lib/copilot/ki-maske.ts` mit dem Tor des Co-Piloten: erst das ganze Dokument lernen, dann jeden Absatz einzeln verdecken. Einträge mit persönlicher Beschriftung gehen ganz
   verdeckt hinaus. „darf die KI sehen“ gilt hier nicht. In einer Sprache ohne Regeln wird gefragt.
 - Einstieg über Vite (`ki-maske-klon.ts`); die feste Adresse `dist/fb-ki-maske.js` schreibt `bin/ki-maske-adresse.mjs`.
-- „Mit KI erkennen“ (Seiten als Bild) ist aus, siehe Abschnitt Kern 1.2.15.
+- „Mit KI erkennen“ (Seiten als Bild) ist aus, siehe Abschnitt Kern 1.2.16.
 - Proben `ki-maske.test.ts` 9, Browser `ki-maske-probe.mjs` 18 (echte Oberfläche, Anfrage abgefangen; Gegenproben ohne Anschluss, ohne Maske, ohne Brücke). Keine echte Anfrage, nicht am Gerät.
 
 ### Unabhängige Prüfung durch HS-WPP (23.12.2026, Stand 6f24c28 nicht freigegeben, behoben)
 
-- **Ursache:** Was vorab verdeckt wird (Beschriftung, Fremdsprache, Rufnummer), nimmt der gepinnten Maske den Halt für das daneben („Dorf 7“ über „26912 Tönning“). `dicht` in `tor-dicht.ts` sieht darum
-  **zweimal** hin, mit und ohne diese Funde, und verdeckt die **Vereinigung** (`stellen`, `vereinen`). **Neue Funde immer als `dazu` hineingeben, nie in den zweiten Blick**, dann kann nichts neu lesbar werden.
-- Netz `copilot-alt-neu.test.ts`: Zufallstexte gegen den eingefrorenen Masken-Stand 0.1.18 (`test/unit/alt/`), Ziel 0 neu lesbar. Von Hand mehr: `ZAHL=10000 SAAT=5 npx vitest run …`.
+- **Ursache:** Was vorab verdeckt wird (Beschriftung, Fremdsprache, Rufnummer, was das offene Dokument oder eine frühere Nachricht verraten hat), nimmt der gepinnten Maske den Halt für das
+  daneben („Dorf 7“ über „26912 Tönning“).
+- **Das Netz** (`lib/copilot/netz.ts`, Vorschlag HS-WPP): Das ganze Tor der 0.1.18 läuft eingefroren mit (`familienbuero/maske-netz/0.1.18/`, **nie ändern**, Prüfsumme in der Probe), mit genau dem, was
+  es damals gewusst hätte (Profil und alte Regeln, eigenes Gedächtnis je Gespräch). Verdeckt wird die **Vereinigung** (`stellen`, `vereinen` in `tor-dicht.ts`); was das Netz sperrt oder woran es scheitert,
+  geht nicht hinaus. **Neue Funde nie an das Netz geben**, dann kann nichts neu lesbar werden.
+- Vergleich `copilot-alt-neu.test.ts`: Zufallstexte gegen 0.1.18, am Tor und durch die ganze Brücke (Dokument markiert, drei Nachrichten, Kopieren), Ziel 0 neu lesbar. Von Hand mehr:
+  `ZAHL=4000 SAAT=5 npx vitest run …` (rund 8 Minuten).
+- Werte hinter einer Beschriftung enden vor kleingeschriebenem Satz, Betrag und Datum. „Mit KI übersetzen“ lernt das ganze Dokument einmal (100 Seiten rund 11 s). `nummernEinsetzen` ersetzt für reine
+  Nummern das Suchmuster des Bausteins `werteVerdecken`, dessen Übersetzung je Nummer rund 170 ms kostete; Probe vergleicht beide.
 - Je Befund eine Probe in `copilot-befunde.test.ts`. Der Co-Pilot fragt jetzt auch bei Sprachen ohne Maskenregeln (einmal je Gespräch); lassen sich „Meine Angaben“ nicht öffnen, geht nichts hinaus.
-  Dann: „Erneut versuchen“, oder nach Rückfrage beiseitelegen (`fb-ki-profil-kopie-v1`, verschlossen, nie gelöscht); wird die Kopie wieder lesbar, lässt sie sich zurückholen. Die Angaben liegen **nicht
+  Dann: „Erneut versuchen“, oder nach Rückfrage beiseitelegen (`fb-ki-profil-kopie-v1`, verschlossen); wird die Kopie wieder lesbar, lässt sie sich zurückholen, sonst „Alte Kopie löschen“ mit Rückfrage. Ein „alles löschen“ hat das Familienbüro nicht. Die Angaben liegen **nicht
   im Tresor**, das Geheimnis liegt im selben Speicher: nirgends anderes behaupten.
 - Offen, wie in 0.1.18: „An Ida Brink, …“ mitten in der Zeile und „Eheleute Mara und Malte …“ hinter anderem Text können lesbar bleiben (kommt mit der gemeinsamen Maske).
 
@@ -638,9 +644,9 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
-## Workflow PDF Pro 1.0.33 und Kern 1.2.15 (23.12.2026, für 0.1.19)
+## Workflow PDF Pro 1.0.33 und Kern 1.2.16 (23.12.2026, für 0.1.19)
 
-- Kern von main @ `82e3d31`: Speicherloch im Lesekern behoben, `kiMaskePflicht` (ohne Maske sperrt auch der Kern), PDF ohne Reste Fassung 9 im Kern. „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
+- Kern von main @ `31bdc01` (1.2.16 ändert nur Hilfetexte, Datum der Datenschutzseite und das Löschen des Bildmodells). Seit 1.2.15: Speicherloch im Lesekern behoben, `kiMaskePflicht` (ohne Maske sperrt auch der Kern), PDF ohne Reste Fassung 9 im Kern. „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).
 - **„Mit KI erkennen“ ist im Familienbüro aus** (`WFP.wegeAus = ['kiErkennen']` in der Brücke; HS5 überließ die Wahl): es schickte ganze Seiten als Bild, das lässt sich nicht verdecken, und Felder findet
   die App auch auf dem Gerät. „Mit Chrome übersetzen“ und „Mit ChatGPT übersetzen“ bleiben, beide sagen „unverdeckt“ und gehen erst auf einen eigenen Tipp.
 - **Datenschutzseite** `workflow-pdf/impressum.html` weicht kontrolliert ab (`patchImpressum` in `bin/wfpdf-nachziehen.mjs`): Maske statt „Klartext“, ohne den ausgeschalteten Weg, eigenes Datum.

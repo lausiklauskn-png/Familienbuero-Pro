@@ -49,6 +49,24 @@ describe('Maske für „Mit KI übersetzen“', () => {
     expect(mit.texte[0]).not.toMatch(GEHEIM);
     expect((await bauen().verdecken(seite, { dok: 'd1' })).texte[0]).toContain('Testfeld');
   });
+  it('lernt das ganze Dokument einmal, nicht für jede Seite; ein geänderter Text wird neu gelernt', async () => {
+    let gelernt = 0,
+      dok = ['Sehr geehrte Frau Mara Testfeld,\nLindenweg 12\n' + 'Der Termin bleibt bestehen.\n'.repeat(40)];
+    const zaehlt: MaskeTeile = {
+      ...echt,
+      tor: (...a) => {
+        const t = echt.tor(...a);
+        return { ...t, verdecken: (x, m) => (x.length > 1000 && gelernt++, t.verdecken(x, m)) };
+      },
+    };
+    const k = bauen({ maske: async () => zaehlt, dokText: async () => dok });
+    for (let i = 0; i < 5; i++)
+      expect((await k.verdecken([`Seite ${i}: Testfeld kommt.`], { dok: 'd1' })).texte[0]).not.toMatch(GEHEIM);
+    expect(gelernt).toBe(1);
+    dok = [dok[0] + 'Herr Jorin Mooskamp'];
+    expect((await k.verdecken(['Mooskamp kommt.'], { dok: 'd1' })).texte[0]).not.toContain('Mooskamp');
+    expect(gelernt).toBe(2);
+  });
   it('Einträge: was die Beschriftung als persönlich ausweist, geht ganz verdeckt hinaus', async () => {
     const texte = ['Testfeld', '4321', 'zwei Wochen'];
     const felder = [

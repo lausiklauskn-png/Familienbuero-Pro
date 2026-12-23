@@ -26,7 +26,7 @@ const WARE =
 
 /** „Kinder: keine“, „Adresse: siehe oben“, „Straße: fehlt“: da steht, dass nichts dasteht. */
 const NICHTS =
-  /^(?:(?:siehe|s\.|wie|vgl\.?|laut|kein(?:e[rsnm]?)?|nicht|noch|ohne|wird|werden|liegt|bitte|steht|gleich|unter|see|same as|not)(?:[ :].*)?|fehlt|fehlen|unbekannt|entfällt|offen|folgt|leer|nein|ja|dito|unverändert|verschiedene?|diverse|alle|beide|mehrere|anbei|oben|unten|n\/a|none|unknown|missing|above|below|tba|tbd)$/iu;
+  /^(?:(?:siehe|s\.|wie|vgl\.?|laut|kein(?:e[rsnm]?)?|nicht|noch|ohne|wird|werden|liegt|bitte|steht|gleich|unter|see|same as|not)(?:[ :].*)?|fehlt|fehlen|unbekannt|entfällt|offen|folgt|leer|nein|ja|dito|unverändert|verschiedene?|diverse|alle|beide|mehrere|anbei|oben|unten|n\/a|none|unknown|missing|above|below|tba|tbd|eine?r?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|one|two|three|four|five)$/iu;
 
 const putzen = (t: string) =>
   t
@@ -153,22 +153,52 @@ const TRENNER: Array<{ da: RegExp; teilen: (zeile: string, spalten: number) => s
 const ohneRand = (t: string) => t.replace(/^[\s"'*_•·–-]+|[\s"'*_]+$/g, '');
 /** Die Beschriftung am Ende eines Stücks (vor seinem Doppelpunkt) und was davor steht: hinter dem letzten Komma, sonst die letzten Wörter
  *  („0431 987654 Ansprechpartner“). Mitten im Satz („… sagte die Mutter:“) zählt ein Wort nicht als Beschriftung. */
-function amEnde(stueck: string): { sorte: Sorte | null; davor: string } | null {
+function amEnde(stueck: string): { sorte: Sorte | null; davor: string; text: string } | null {
   const komma = stueck.lastIndexOf(','),
     nachKomma = ohneRand(stueck.slice(-80).slice(stueck.slice(-80).lastIndexOf(',') + 1));
-  if (istKopf(nachKomma)) return { sorte: sorteVon(nachKomma), davor: komma < 0 ? '' : stueck.slice(0, komma) };
+  if (istKopf(nachKomma))
+    return { sorte: sorteVon(nachKomma), davor: komma < 0 ? '' : stueck.slice(0, komma), text: nachKomma };
   const worte = [...stueck.slice(-80).matchAll(/\S+/g)],
     ab0 = Math.max(0, stueck.length - 80);
   for (let k = Math.max(1, worte.length - 4); k < worte.length; k++) {
     const ab = ab0 + worte[k].index!,
       text = ohneRand(stueck.slice(ab));
     if (/^(?:\p{Lu}|geb|e-)/u.test(text) && istKopf(text) && !/^[\p{Ll}-]+$/u.test(worte[k - 1][0]))
-      return { sorte: sorteVon(text), davor: stueck.slice(0, ab) };
+      return { sorte: sorteVon(text), davor: stueck.slice(0, ab), text };
   }
   return null;
 }
+const EIN_DATUM =
+  /^\d{1,2}\. ?(?:\d{1,2}\. ?(?:\d{2,4})?|(?:Jan|Feb|Mär|Mrz|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\p{L}*\.?(?: \d{2,4})?)(?!\d)/iu;
+/** Anschrift oder Ort am Anfang des Werts: „Siedlung 12 bitte zahlen Sie …“ und „Husum, den 3. Mai 2026“ enden vor dem Satz, dem Betrag oder
+ *  dem Datum. Klein geschrieben gehören nur Verbindungswörter und Hausnummern-Buchstaben dazu. */
+function nurOrt(wert: string): string {
+  const w = wert.split(/\s+/);
+  let n = 0;
+  for (; n < w.length; n++) {
+    const x = w[n].replace(/[,;.]+$/, '');
+    if (EIN_DATUM.test(w.slice(n).join(' ')) && !/^(?:des|der|vom)$/i.test(w[n - 1] ?? '')) break;
+    if (/^(?:€|EUR|Euro)$/i.test(w[n + 1] ?? '') || /^\d+[.,]\d{2}$/.test(x)) break;
+    if (
+      /^\p{Ll}/u.test(x) &&
+      !/^(?:[a-z]|am|an|auf|bei|beim|da|de|del|den|der|des|di|im|in|la|le|ob|of|op|the|und|unter|van|von|vor|zu|zum|zur)$/.test(
+        x,
+      ) &&
+      !(n === 0 && w.length <= 3)
+    )
+      break;
+  }
+  // „Husum, den“: das Verbindungswort am Ende gehört zum Rest.
+  while (n && n < w.length && /^\p{Ll}{2,}[,.]?$/u.test(w[n - 1])) n--;
+  return w
+    .slice(0, n)
+    .join(' ')
+    .replace(/[,;]+$/, '');
+}
 /** Eine Nummer, ein Datum oder eine E-Mail am Anfang des Werts; der Satz dahinter gehört nicht dazu. */
-function nurZahl(wert: string): string {
+function nurZahl(wert: string, vorn: string): string {
+  // „Tel.: 11. August 2026“: ein Datum ist nur hinter „geboren“ eine Angabe.
+  if (EIN_DATUM.test(wert) && !/geb|birth|dob/i.test(vorn)) return '';
   const mail = /\S+@\S+/.exec(wert)?.[0];
   if (mail) return mail.replace(/[,;.)]+$/, '');
   const w = wert.split(/\s+/);
@@ -176,6 +206,19 @@ function nurZahl(wert: string): string {
   while (n < w.length && (/\d/.test(w[n]) || /^(?:[/()+–-]+|\p{Lu}{1,4}|\p{Lu}\p{Ll}{2,8}\.?)$/u.test(w[n]))) n++;
   while (n && !/\d/.test(w[n - 1])) n--;
   return n ? w.slice(0, n).join(' ') : wert;
+}
+const NUR_ORT = /^(?:ort|city|town)$/iu;
+function persoenlichDaneben(zeile: string, nr: number, zeilen: string[]): boolean {
+  return [zeile, zeilen[nr - 1] ?? '', zeilen[nr + 1] ?? ''].some((z) =>
+    z
+      .slice(0, 400)
+      .split(':')
+      .slice(0, -1)
+      .some((x) => {
+        const e = amEnde(x);
+        return Boolean(e?.sorte) && !NUR_ORT.test(e!.text) && !/^(?:kontakt|ansprech)/iu.test(e!.text);
+      }),
+  );
 }
 /** Satzende („Kornmarkt 7. Frist bis …“), nicht Abkürzung („St. James“), Tag („Straße des 17. Juni“) oder Titel („Prof. Ida …“, „Dipl. …“). */
 const SATZENDE =
@@ -185,7 +228,7 @@ const SATZENDE =
  * Beschriftung reicht bis zum Doppelpunkt, ihr Wert bis zur nächsten Beschriftung. Kein Suchmuster über die ganze Zeile: die Zeit wächst nur
  * mit ihrer Länge.
  */
-function ausBeschriftung(zeile: string): string[] {
+function ausBeschriftung(zeile: string, nr: number, zeilen: string[]): string[] {
   const aus: string[] = [];
   for (const stueck of zeile.split(/[;|\t]/)) {
     const teile = stueck.split(':'),
@@ -193,6 +236,9 @@ function ausBeschriftung(zeile: string): string[] {
     for (let i = 0; i + 1 < teile.length; i++) {
       const sorte = enden[i]?.sorte;
       if (!sorte) continue;
+      const vorn = enden[i]!.text;
+      // „Ort: Turnhalle“ ist erst dann ein Wohnort, wenn daneben noch etwas Persönliches steht (wie in Tabellen).
+      if (NUR_ORT.test(vorn) && !persoenlichDaneben(zeile, nr, zeilen)) continue;
       const werte = [teile[i + 1]];
       // Dahinter folgt noch eine Beschriftung: ihr Wort gehört nicht mehr zum Wert. Ist sie unbekannt, gilt beides.
       if (i + 2 < teile.length) {
@@ -204,7 +250,8 @@ function ausBeschriftung(zeile: string): string[] {
       for (const roh of werte) {
         let wert = roh.slice(0, 200).split(SATZENDE)[0];
         wert = putzen(wert).replace(/^[\s"'*_]+|[\s"'*_.]+$/g, '');
-        if (sorte === 'zahl') wert = nurZahl(wert);
+        if (sorte === 'zahl') wert = nurZahl(wert, vorn);
+        if (sorte === 'ort') wert = nurOrt(wert);
         if (passt(sorte, wert)) aus.push(wert);
         else if (sorte === 'name') {
           // „Name: Mara Testfeld wohnt in …“: die großgeschriebenen Wörter am Anfang.

@@ -490,6 +490,17 @@ describe('Wer ist wer?, Freigaben, Kopierweg, Profil', () => {
     expect(await namen()).toEqual(['Ida Osterloh', 'Erik Beispielmann']);
     expect((await w.b.profil.lesen()).kopie).toBe(false);
   });
+  it('die alte Kopie lässt sich löschen, die jetzigen Angaben bleiben', async () => {
+    const w = welt();
+    await w.b.profil.anlegen('ich', 'Erik Beispielmann', []);
+    w.speicher.setItem('fb-ki-geraet-v1', JSON.stringify('b'.repeat(64)));
+    w.b.profil.neuAnfangen();
+    await w.b.profil.anlegen('ich', 'Ida Osterloh', []);
+    expect(await w.b.profil.lesen()).toMatchObject({ kopie: false, alteKopien: 1 });
+    expect(w.b.profil.kopienLoeschen()).toBe(true);
+    expect(w.speicher.getItem('fb-ki-profil-kopie-v1')).toBeNull();
+    expect(await w.b.profil.lesen()).toMatchObject({ alteKopien: 0, zeilen: [{ anzeige: 'Ida Osterloh' }] });
+  });
   it('lässt sich keine Kopie ablegen, bleibt alles, wie es ist', async () => {
     const speicher = lager();
     const setItem = (k: string, v: string) => {
