@@ -317,11 +317,11 @@ Nachgestellt mit einem erfundenen Scan (gerade, 1,5° schief, mit Rand und Texts
 **Workflow PDF 1.2.6 im Klon** (main @ `39dc2de`): lange Arbeit im Hintergrund schreibt über `WFP.dokSetzen` nur ihre eigenen Angaben. Die Brücke reicht es
 unverändert durch; `wfpdf-datenverlust-probe.mjs` 12, Drehen beim Tippen in `wpp-dokument-probe.mjs` 61, je mit Gegenprobe.
 
-## Veröffentlichung 0.1.19 – Android, Windows (23.12.2026)
+## Veröffentlichung 0.1.19 – Android, Windows, Web-App (23.12.2026)
 
 Von main `7d8d544` (#67): `android-v0.1.19` (Lauf 51297223817, APK 258 000 626 B, SHA-256 `4bab6781…c29c`, versionCode 119), `windows-v0.1.19` (Lauf 51297227241, Setup
-220 524 439 B, SHA-256 `ae79b038…92a9`). Nachweis `docs/VEROEFFENTLICHUNG-0.1.19.json` – **nicht erneut ausgeben; nächste Fassung 0.1.20.**
-⚠ **Web-App:** Pages lief für `7d8d544` nicht, weil in der Squash-Nachricht `[skip` + ` ci]` aus Zwischen-Commits stand. **Diesen Vermerk in keinem Commit mehr verwenden**, er landet beim Zusammenführen auf `main`.
+220 524 439 B, SHA-256 `ae79b038…92a9`), Pages (Lauf 51299886519). Nachweis `docs/VEROEFFENTLICHUNG-0.1.19.json` – **nicht erneut ausgeben; nächste Fassung 0.1.20.**
+⚠ Pages musste HS5 von Hand starten: In der Squash-Nachricht stand der Vermerk, mit dem GitHub Läufe überspringt (aus Zwischen-Commits). **Ihn in keinem Commit mehr verwenden.**
 
 ## Veröffentlichung 0.1.18 – Android, Windows, Web-App (22.12.2026)
 

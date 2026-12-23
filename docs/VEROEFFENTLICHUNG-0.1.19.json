@@ -4,12 +4,12 @@
   "source": {
     "android": "7d8d5441030179eda6e91ad687864d409f90138f",
     "windows": "7d8d5441030179eda6e91ad687864d409f90138f",
-    "pwa": null
+    "pwa": "7d8d5441030179eda6e91ad687864d409f90138f"
   },
   "pullRequest": [67],
   "recordedUtc": "2026-12-23T09:40:00Z",
   "freigabe": "Vollfreigabe Klaus, 22.12.2026, laut Hauptsitzung HS5; zusammengeführt und ausgelöst von HS5.",
-  "inhalt": "Android und Windows. Frühere Scans aus dem Dokument heraus lesen, Schriftart gelesener Zeilen. Datenschutz: „Mit KI übersetzen“ im PDF-Teil nur noch verdeckt; die Maske kennt Beschriftungen, russische und englische Angaben, und das Tor der 0.1.18 läuft als Netz mit. Diktat und Mikrofon enden sicher. PDF-Teil: Kern Workflow PDF 1.2.16, Bausteine aus Workflow PDF Pro 1.0.33.",
+  "inhalt": "Android, Windows und Web-App. Frühere Scans aus dem Dokument heraus lesen, Schriftart gelesener Zeilen. Datenschutz: „Mit KI übersetzen“ im PDF-Teil nur noch verdeckt; die Maske kennt Beschriftungen, russische und englische Angaben, und das Tor der 0.1.18 läuft als Netz mit. Diktat und Mikrofon enden sicher. PDF-Teil: Kern Workflow PDF 1.2.16, Bausteine aus Workflow PDF Pro 1.0.33.",
   "releases": [
     {
       "tag": "android-v0.1.19",
@@ -48,9 +48,9 @@
     },
     {
       "tag": "pwa (GitHub Pages)",
-      "run": null,
-      "conclusion": "nicht ausgeliefert",
-      "note": "Beim Anlegen dieses Nachweises war online noch 0.1.18 (75ab13e). Die Squash-Nachricht von #67 enthielt den Überspring-Vermerk für die CI, darum lief für 7d8d544 kein Pages-Lauf. HS5 ist informiert."
+      "run": 51299886519,
+      "conclusion": "success",
+      "note": "Von Hand gestartet (HS5), weil der Lauf beim Zusammenführen ausblieb: Die Squash-Nachricht von #67 enthielt den Überspring-Vermerk. Geprüft sind Lauf und Auslieferung aus 7d8d544 (Fassung 0.1.19); Paket und Seite selbst sind aus dieser Sitzung nicht abrufbar."
     }
   ],
   "vorabGeprueft": {
