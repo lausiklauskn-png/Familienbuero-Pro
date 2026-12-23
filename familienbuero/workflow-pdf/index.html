@@ -29,10 +29,11 @@
 <script>try{var l=JSON.parse(localStorage.getItem('wfpdf_sprache_v1')||'{}').lang;if(l&&l!=='de'){var h=document.documentElement;h.setAttribute('data-ue-wartet','');if(l==='ar')h.dir='rtl';setTimeout(function(){h.removeAttribute('data-ue-wartet')},4000)}}catch(e){}</script>
 <style>html[data-ue-wartet] body{visibility:hidden}</style>
 <link rel="stylesheet" href="native/pro-bedienung.css?v=cd2b3e6307">
-<link rel="stylesheet" href="native/pro-markieren.css?v=9b42e92c74">
+<link rel="stylesheet" href="native/pro-markieren.css?v=840f6a387e">
 <link rel="stylesheet" href="native/pro-zusammen.css?v=e527dd4e83">
-<link rel="stylesheet" href="native/native-dokument.css?v=507e7d7af9">
-<link rel="stylesheet" href="native/native-einstellungen.css?v=8fdfc429a8">
+<link rel="stylesheet" href="native/pro-text-aendern.css?v=9364d32255">
+<link rel="stylesheet" href="native/native-dokument.css?v=3c470e6a14">
+<link rel="stylesheet" href="native/native-einstellungen.css?v=a4c37aa4d6">
 <link rel="stylesheet" href="../fb-wfpdf-thema.css?v=5">
 </head>
 <body>
@@ -190,16 +191,23 @@
 <script defer src="assets/sicherung.js?v=4"></script>
 <script defer src="assets/netz.js?v=1"></script>
 <script defer src="assets/stapel.js?v=4"></script>
-<script defer src="native/native-texte.js?v=4feefa2ce4"></script>
+<script defer src="native/native-texte.js?v=ebb845e4e7"></script>
 <script defer src="native/pro-bedienung.js?v=32f9221fb6"></script>
-<script defer src="native/native-ocr.js?v=3158f567b0"></script>
-<script defer src="native/pro-markieren.js?v=49dc814da7"></script>
+<script defer src="native/native-ocr.js?v=7144784f7f"></script>
+<script defer src="native/pro-markieren.js?v=955d5fb8bf"></script>
 <script defer src="native/pro-ziehen.js?v=2f66bdf34b"></script>
 <script defer src="native/pro-zusammen.js?v=82cce920bc"></script>
-<script defer src="native/pro-pdf-rein.js?v=e0e5edb6ad"></script>
-<script defer src="native/native-pdf-rein.js?v=d86949ffed"></script>
-<script defer src="native/native-dokument.js?v=f9b9b7d07a"></script>
-<script defer src="native/native-einstellungen.js?v=146dfccf64"></script>
+<script defer src="native/pro-pdf-rein.js?v=e0ad3d257e"></script>
+<script defer src="native/native-pdf-rein.js?v=c900796f92"></script>
+<script defer src="native/textkern/text-kern.js?v=4e64477f85"></script>
+<script defer src="native/textkern/text-bild.js?v=0272439269"></script>
+<script defer src="native/textkern/text-aendern.js?v=97584bf17e"></script>
+<script defer src="native/textkern/text-umgebung.js?v=1f743fea8d"></script>
+<script defer src="native/pro-text-aendern.js?v=0570933179"></script>
+<script defer src="native/native-dokument.js?v=01035e04f2"></script>
+<script defer src="native/native-scan-gerade.js?v=c99e570e9f"></script>
+<script defer src="native/native-seiten-gerade.js?v=31ec0610b8"></script>
+<script defer src="native/native-einstellungen.js?v=ca9b855070"></script>
 <script defer src="../fb-wpp-einstellungen.js?v=1"></script>
 <script defer src="assets/app.js?v=92"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->

@@ -18,6 +18,7 @@
 //      Freigaben.inGebrauch nein sagt (Fehler aus Private Brain Pro 1.0.67: sonst verlöre der Arbeitsplatz oder das Backup den Zugriff).
 //   6. Handy-Ränder (22.12.2026): FensterRaender byte-gleich aus Workflow-PDF-Pro (handy/vorlagen/fenster/, Pin HERKUNFT.json) samt Einzeltest;
 //      eine Zeile nach super.onCreate. Capacitors eigener Abstand ist dafür aus (SystemBars.insetsHandling in capacitor.config.json).
+//      Dazu TastaturHilfe (23.12.2026): verbindet die Bildschirmtastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist.
 //   7. AndroidDiktatPluginTest: das Diktat-Plugin auf nachgestelltem Android (Robolectric, nur für Tests, nicht in der APK).
 //   3. MainActivity meldet die Plugins an; Manifest: RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, Abfrage RECOGNIZE_SPEECH;
 //      Gradle: androidx.webkit (für den Schreibkanal).
@@ -175,6 +176,14 @@ import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (tastaturHilfe != null) tastaturHilfe.beruehrt(e);
+        return super.dispatchTouchEvent(e);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SprachfensterPlugin.class);
@@ -184,6 +193,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(de.familyprojekt.dateiorganizer.DoUpdatesPlugin.class);
         super.onCreate(savedInstanceState);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this);
+        if (bridge != null) tastaturHilfe = new de.familyprojekt.fenster.TastaturHilfe(this, bridge.getWebView());
     }
 }
 `;
@@ -216,6 +226,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(p, inhalt);
   }
   console.log(
-    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Fensterränder · Mikrofon · androidx.webkit`,
+    `Spracheingabe eingebaut: ${appId} · Sprachfenster · Android-Diktat · Modell-Ablage (ohne COOP/COEP, Freigabe geprüft) · Arbeitsplatz · Tresor-Paket · Fensterränder · Tastatur · Mikrofon · androidx.webkit`,
   );
 }

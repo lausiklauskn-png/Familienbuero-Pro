@@ -17,17 +17,30 @@
  * Fassung 3 (Abnahme HS-WPP, 21.12.2026): jeder Schritt ist ein Auftrag und trägt die Kennung SEINES Dokuments. Eine Warteschlange
  *   arbeitet sie der Reihe nach ab; schnelle Striche gehen nicht verloren und sind sofort zu sehen. Vor dem Speichern wird geprüft, ob noch
  *   dasselbe Dokument mit demselben Stand offen ist. Rückgängig (Hinweis und Strg+Z) gilt nur für das Dokument, zu dem der Schritt gehört.
- * Fassung 4.1 (Eil-Fassung aus 3 mit „PDF ohne Reste“, 22.12.2026; Farbleiste, Notizzettel und schiefe Scans der Fassungen 4 bis 6 des
- *   Sammelstands fehlen, die Behebungen aus dessen 5 und 7 sind drin):
- *   kein Strich geht verloren. Ein Strich gehört vom Aufsetzen an zu seinem Dokument, samt Seiten und Bytes. Scheitert das Lesen des Seitentexts
- *   (die PDF wurde gerade ersetzt), wird es wiederholt statt „kein Text“ zu melden. Bricht das System den Finger ab, gilt der gezogene Strich.
- *   Wartende Schritte liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen;
- *   was sich nicht speichern lässt, bleibt vorgemerkt und wird über o.geblieben genannt. Ein Zug ins Leere gilt bis zum Zeilenende.
+ * Fassung 4 (Klaus' Gerätetest 1.0.30, 22.12.2026): nach dem Strich steht die kleine Leiste (Farben, Unterstreichen, Notiz, Löschen) direkt
+ *   ÜBER der Stelle, reicht der Platz nicht daneben, nie auf der Markierung; sie geht beim Weiterarbeiten von selbst, und ein Strich, der auf
+ *   ihr beginnt, gilt dem Blatt darunter. Notizen sind ein Notizzettel mit Stift links vor der Zeile (≥ 24 px), auch an Markierungen; Maus
+ *   darüber zeigt den Text, Tipp öffnet ihn, ✓ „Notiz fertig“ speichert und schließt.
+ * Fassung 5 (Befund Datei-Organizer, 22.12.2026): endet oder beginnt ein Zug im Leeren (neben, über oder unter dem Text), gilt er bis zum Ende
+ *   bzw. ab dem Anfang der Zeile statt nur für das erste Wort.
+ * Fassung 6 (HS-WPP, 22.12.2026): schiefe Scans. Ein Stück darf als sechstes Feld die vier Ecken der Schrift tragen – [text, x, y, w, h,
+ *   [x0,y0, x1,y1, x2,y2, x3,y3]] in % der Seite, oben links, oben rechts, unten rechts, unten links (aus dem Lesekern Fassung 3). Auswahl,
+ *   Vorschau und gespeicherte QuadPoints liegen dann auf der Zeile. Stücke ohne das Feld gelten wie bisher.
+ * Fassung 7 (Befund B6, 22.12.2026: ein Strich ging verloren): ein Strich gehört vom Aufsetzen an zu seinem Dokument, samt Seiten und Bytes –
+ *   Wechsel, Zurück oder ein Neuzeichnen mitten darin nehmen ihn nicht mehr mit. Scheitert das Lesen des Seitentexts (die PDF wurde gerade
+ *   ersetzt), wird es wiederholt statt „kein Text“ zu melden. Bricht das System den Finger ab, gilt der gezogene Strich. Wartende Schritte
+ *   liegen, bis sie gespeichert sind, in o.notstand der App und werden nach einem Abbruch beim nächsten Start nachgetragen.
+ *   Was sich nicht speichern lässt, bleibt vorgemerkt und wird über o.geblieben genannt. Enthält alles aus der Eil-Fassung 4.1 (auch: ein
+ *   entferntes Zeichen geht samt Notiztext aus der Datei).
+ * Fassung 8 (Notiz-Entwurf, HS-WPP 22.12.2026): während des Schreibens liegt der Notiztext als EIN Entwurf im Notstand (nach 0,5 s Pause, beim
+ *   Weitertippen alle 2 s, immer überschrieben). Endet die App ohne jedes Ereignis, trägt der nächste Start ihn nach; wurde die Notiz inzwischen
+ *   geändert, bleibt er vorgemerkt. Braucht o.notstand.ersetzen(nr, { op }).
+ *   Dazu (23.12.2026): der Notizzettel bleibt stehen, während der Seitentext neu gelesen wird.
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 4.1, PROGRAMM = 'Workflow PDF Pro'; // 4: ein entferntes Zeichen geht samt Notiztext aus der Datei; 4.1: dazu kein verlorener Strich (22.12.2026)
+  var FASSUNG = 8, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -47,10 +60,43 @@
       var t = s[0], x = +s[1], y = +s[2], w = +s[3], h = +s[4], n = Math.max(1, t.length);
       if (!(w > 0 && h > 0)) return;
       var re = /\S+/g, m;
-      while ((m = re.exec(t))) out.push({ text: m[0], x: x + w * m.index / n, y: y, w: Math.max(0.3, w * m[0].length / n), h: h });
+      var e = !window.__markOhneEcken && Array.isArray(s[5]) && s[5].length === 8 && s[5].every(isFinite) ? eckenAus(s[5]) : null;
+      while ((m = re.exec(t))) {
+        if (!e) { out.push({ text: m[0], x: x + w * m.index / n, y: y, w: Math.max(0.3, w * m[0].length / n), h: h }); continue; }
+        var te = teilEcken(e, m.index / n, (m.index + m[0].length) / n); out.push(Object.assign({ text: m[0], e: te }, kastenUm(te)));
+      }
     });
     return out;
   }
+  /* ---------- Schiefe Zeilen: Ecken e = [[x, y] oben links, oben rechts, unten rechts, unten links] in % der Seite. verh = Höhe/Breite der Seite,
+     weil Prozent in x und y verschieden lang sind. */
+  function eckenAus(f) { return [[f[0], f[1]], [f[2], f[3]], [f[4], f[5]], [f[6], f[7]]]; }
+  function teilEcken(e, a, b) { var p = function (u, v, k) { return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k]; }; return [p(e[0], e[1], a), p(e[0], e[1], b), p(e[3], e[2], b), p(e[3], e[2], a)]; }
+  function kastenUm(e) { var xs = e.map(function (p) { return p[0]; }), ys = e.map(function (p) { return p[1]; }), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys); return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y }; }
+  function winkelVon(e, verh) { return Math.atan2((e[1][1] - e[0][1]) * verh, e[1][0] - e[0][0]); }
+  /* Drehung, die die Zeilen der Seite waagerecht legt (Median der Wörter mit Ecken, nach Länge); null = die Seite ist gerade */
+  function geradeRechnen(ws, verh) {
+    var l = ws.filter(function (w) { return w.e; }).map(function (w) { return [winkelVon(w.e, verh), w.w]; }).sort(function (a, b) { return a[0] - b[0]; }), halb = l.reduce(function (n, x) { return n + x[1]; }, 0) / 2, a = 0;
+    l.some(function (x) { halb -= x[1]; a = x[0]; return halb <= 0; }); if (Math.abs(a) < 0.0008) return null;
+    var c = Math.cos(a), s = Math.sin(a);
+    return { hin: function (p) { var y = p[1] * verh; return [p[0] * c + y * s, (-p[0] * s + y * c) / verh]; }, zurueck: function (p) { var y = p[1] * verh; return [p[0] * c - y * s, (p[0] * s + y * c) / verh]; } };
+  }
+  function rechteck(r) { return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]; }
+  /* Rahmen → Stil in %: gerade wie bisher, schief um die Mitte gedreht. rand = Zugabe in % ringsum */
+  function lageCss(r, verh, rx, ry) {
+    rx = rx || 0; ry = ry || 0; verh = verh || 1.414;
+    if (!r.e) return 'left:' + (r.x - rx) + '%;top:' + (r.y - ry) + '%;width:' + (r.w + 2 * rx) + '%;height:' + (r.h + 2 * ry) + '%';
+    var a = winkelVon(r.e, verh), b = Math.hypot(r.e[1][0] - r.e[0][0], (r.e[1][1] - r.e[0][1]) * verh), h = Math.hypot(r.e[3][0] - r.e[0][0], (r.e[3][1] - r.e[0][1]) * verh) / verh;
+    var cx = (r.e[0][0] + r.e[2][0]) / 2, cy = (r.e[0][1] + r.e[2][1]) / 2;
+    return 'left:' + r2(cx - b / 2 - rx) + '%;top:' + r2(cy - h / 2 - ry) + '%;width:' + r2(b + 2 * rx) + '%;height:' + r2(h + 2 * ry) + '%;transform:rotate(' + r2(a * 180 / Math.PI) + 'deg)';
+  }
+  /* Wörter einer Zeile → ein Rahmen, der ihr folgt */
+  function umschliessen(ws, verh) {
+    var g = geradeRechnen(ws, verh), q = ws.map(function (w) { return kastenUm((w.e || rechteck(w)).map(g ? g.hin : function (p) { return p; })); });
+    var x0 = Math.min.apply(null, q.map(function (k) { return k.x; })), y0 = Math.min.apply(null, q.map(function (k) { return k.y; })), r = { x: x0, y: y0, w: Math.max.apply(null, q.map(function (k) { return k.x + k.w; })) - x0, h: Math.max.apply(null, q.map(function (k) { return k.y + k.h; })) - y0 };
+    return g ? schraeg(r, g) : r;
+  }
+  function schraeg(r, g) { var e = rechteck(r).map(g.zurueck).map(function (p) { return [r2(p[0]), r2(p[1])]; }), k = kastenUm(e); return { x: r2(k.x), y: r2(k.y), w: r2(k.w), h: r2(k.h), e: e }; }
   function schneidet(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
   /* Auswahl wie in einem Lesegerät: vom Wort am Anfang des Zugs bis zum Wort am Ende, in Lesereihenfolge; gezeichnet je Zeile ein Rahmen. */
   function zeilen(ws) {
@@ -89,7 +135,13 @@
     for (var i = 0; i <= 100; i++) { var x = a.x + (b.x - a.x) * i / 100, y = a.y + (b.y - a.y) * i / 100; if (ws.some(function (w) { return x >= w.x && x <= w.x + w.w && y >= w.y - w.h * 0.3 && y <= w.y + w.h * 1.3; })) return true; }
     return false;
   }
-  function auswahl(ws, von, bis) {
+  function auswahl(ws, von, bis, verh) {
+    var g = ws.some(function (w) { return w.e; }) ? geradeRechnen(ws, verh || 1.414) : null; if (!g) return auswahlGerade(ws, von, bis);
+    // Schiefe Seite: auf der geradegelegten Seite wählen, sonst zerfiele eine Zeile in Stufen
+    var pkt = function (p) { var q = g.hin([p.x, p.y]); return { x: q[0], y: q[1] }; };
+    return auswahlGerade(ws.map(function (w) { return Object.assign({ text: w.text }, kastenUm((w.e || rechteck(w)).map(g.hin))); }), pkt(von), bis ? pkt(bis) : bis).map(function (r) { return Object.assign(schraeg(r, g), { text: r.text }); });
+  }
+  function auswahlGerade(ws, von, bis) {
     if (!ws.length) return [];
     var z = zeilen(ws), folge = []; z.forEach(function (l) { l.ws.forEach(function (w) { folge.push(w); }); });
     var a = naechstes(folge, von), b = naechstes(folge, bis || von);
@@ -107,6 +159,7 @@
   function zuPdf(t, X, Y) { var a = t[0], b = t[1], c = t[2], d = t[3], e = t[4], f = t[5], det = a * d - b * c; return [(d * (X - e) - c * (Y - f)) / det, (-b * (X - e) + a * (Y - f)) / det]; }
   function zuAnzeige(t, x, y) { return [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]; }
   function quad(seite, r) {
+    if (r.e) { var q = [0, 1, 3, 2].map(function (i) { return zuPdf(seite.t, r.e[i][0] / 100 * seite.w, r.e[i][1] / 100 * seite.h); }); return q[0].concat(q[1], q[2], q[3]); }
     var X = r.x / 100 * seite.w, Y = r.y / 100 * seite.h, W = r.w / 100 * seite.w, H = r.h / 100 * seite.h;
     var ol = zuPdf(seite.t, X, Y), or = zuPdf(seite.t, X + W, Y), ul = zuPdf(seite.t, X, Y + H), ur = zuPdf(seite.t, X + W, Y + H);
     return ol.concat(or, ul, ur); // QuadPoints: oben links, oben rechts, unten links, unten rechts (wie Acrobat)
@@ -115,7 +168,14 @@
     var xs = [], ys = [];
     for (var i = 0; i < 8; i += 2) { var p = zuAnzeige(seite.t, q[i], q[i + 1]); xs.push(p[0]); ys.push(p[1]); }
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-    return { x: r2(x0 / seite.w * 100), y: r2(y0 / seite.h * 100), w: r2((x1 - x0) / seite.w * 100), h: r2((y1 - y0) / seite.h * 100) };
+    var aus = { x: r2(x0 / seite.w * 100), y: r2(y0 / seite.h * 100), w: r2((x1 - x0) / seite.w * 100), h: r2((y1 - y0) / seite.h * 100) };
+    // schiefe Markierung (eigene und fremde): Ecken entlang der langen Kante; senkrechte Schrift bleibt beim Kasten
+    var a = Math.atan2(ys[1] - ys[0], xs[1] - xs[0]); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+    if (Math.abs(a) > 0.0008 && Math.abs(a) < 0.7 && !window.__markOhneEcken) {
+      var c = Math.cos(a), s = Math.sin(a), us = xs.map(function (x, i) { return x * c + ys[i] * s; }), vs = xs.map(function (x, i) { return -x * s + ys[i] * c; }), u0 = Math.min.apply(null, us), u1 = Math.max.apply(null, us), v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
+      aus.e = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(function (p) { return [r2((p[0] * c - p[1] * s) / seite.w * 100), r2((p[0] * s + p[1] * c) / seite.h * 100)]; });
+    }
+    return aus;
   }
   function farbeVon(rgb) {
     if (!rgb || rgb.length < 3) return FARBEN[0];
@@ -162,7 +222,7 @@
         var art = ARTEN.indexOf(m.art) >= 0 ? m.art : 'Highlight';
         var quads = []; m.rahmen.forEach(function (r) { quads = quads.concat(quad(info, r)); });
         var rect = huelle(quads);
-        dict = { Type: 'Annot', Subtype: art, Rect: rect, QuadPoints: quads, C: f.rgb, F: 4, NM: L.PDFString.of(id), T: L.PDFString.of(m.titel || PROGRAMM), M: L.PDFString.of(pdfDatum(new Date())),
+        dict = { Type: 'Annot', Subtype: art, Rect: rect, QuadPoints: quads, C: f.rgb, F: 4, NM: L.PDFString.of(id), T: L.PDFHexString.fromText(m.titel || PROGRAMM), M: L.PDFString.of(pdfDatum(new Date())),
           Contents: L.PDFHexString.fromText(m.notiz != null ? m.notiz : m.rahmen.map(function (r) { return r.text || ''; }).join(' ').slice(0, 500)), P: page.ref };
         if (art === 'Highlight') dict.CA = 1;
         if (!window.__markOhneAp) {
@@ -176,26 +236,37 @@
     });
     return { bytes: await doc.save({ useObjectStreams: false }), ids: ids };
   }
-  /* Notiz (Klaus: am RAND der Seite, nicht über Text, mit kurzem Strich zur Stelle): /Text-Anmerkung, Symbol am linken bzw. rechten Rand,
-     die Stelle steht als /WPPAnker [x% y%] darin (andere Programme zeigen das Notiz-Symbol am Rand und den Text). */
+  /* Notiz (Klaus: am RAND der Seite, links vor der Textzeile, nie über Text): /Text-Anmerkung; die Stelle steht als /WPPAnker [x% y%] darin
+     (andere Programme zeigen das Symbol am Rand und den Text). Nur wenn links kein Platz ist, rechts. */
   var NOTIZ_PT = 16;
   function notizLage(info, anker, woerter) {
-    var links = anker.x < 50, br = NOTIZ_PT / info.w * 100, hh = NOTIZ_PT / info.h * 100;
-    var textL = 100, textR = 0; (woerter || []).forEach(function (w) { if (Math.abs(w.y - anker.y) < 15) { textL = Math.min(textL, w.x); textR = Math.max(textR, w.x + w.w); } });
-    var x = links ? Math.max(0.5, Math.min(2, textL - br - 1)) : Math.min(100 - br - 0.5, Math.max(98 - br, textR + 1));
+    var br = NOTIZ_PT / info.w * 100, hh = NOTIZ_PT / info.h * 100, luft = 7 / info.w * 100;
+    var textL = 100, textR = 0; (woerter || []).forEach(function (w) { if (w.y < anker.y + hh && w.y + w.h > anker.y - hh) { textL = Math.min(textL, w.x); textR = Math.max(textR, w.x + w.w); } });
+    if (textL > textR) { textL = 10; textR = 90; } // keine Zeile auf dieser Höhe
+    var links = textL >= br + luft || textL >= 100 - textR, x = links ? Math.max(0, textL - br - luft) : Math.min(100 - br, textR + luft);
     if (window.__markNotizMitte) x = anker.x; // nur Gegenprobe: Notiz über dem Text
     return { x: x, y: Math.max(0, Math.min(100 - hh, anker.y - hh / 2)), w: br, h: hh, links: links };
+  }
+  /* Notizzettel mit Stift – in der App als SVG, im PDF dieselbe Form als Erscheinungsbild (24er-Raster). Kein Farbkästchen: das sah aus wie
+     eine Markierung (Klaus). Die Farbe steht nur als Streifen oben. */
+  function zettelSvg(css) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" data-kein-strich><path d="M3 1.5H14L18 5.5V22.5H3Z" fill="#fff" stroke="#16181d" stroke-width="1.5" stroke-linejoin="round"/><path d="M3.7 2.2H13.7V5.8H3.7Z" fill="' + css + '"/><path d="M14 1.5V5.5H18" fill="none" stroke="#16181d" stroke-width="1.2"/>' +
+      '<path d="M6 9.5H15M6 13H12.5M6 16.5H10" stroke="#555b66" stroke-width="1.3" stroke-linecap="round"/><path d="M20.3 9L23 11.7L14 20.7L10.4 21.6L11.3 18Z" fill="#1d4ed8" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/></svg>';
+  }
+  function zettelAp(w, h, rgb) {
+    var P = function (x, y) { return zahl(x * w / 24) + ' ' + zahl(h - y * h / 24); }, weg = function (l) { return l.map(function (p, i) { return P(p[0], p[1]) + (i ? ' l' : ' m'); }).join(' '); }, d = zahl(w / 24 * 1.4);
+    return '1 J 1 j ' + d + ' w 1 1 1 rg 0.09 0.09 0.11 RG ' + weg([[3, 1.5], [14, 1.5], [18, 5.5], [18, 22.5], [3, 22.5]]) + ' h B ' + rgb.map(zahl).join(' ') + ' rg ' + weg([[3.7, 2.2], [13.7, 2.2], [13.7, 5.8], [3.7, 5.8]]) + ' h f ' +
+      weg([[14, 1.5], [14, 5.5], [18, 5.5]]) + ' S 0.33 0.36 0.4 RG ' + [[9.5, 15], [13, 12.5], [16.5, 10]].map(function (z) { return weg([[6, z[0]], [z[1], z[0]]]) + ' S'; }).join(' ') + ' 0.11 0.31 0.85 rg ' + weg([[20.3, 9], [23, 11.7], [14, 20.7], [10.4, 21.6], [11.3, 18]]) + ' h f';
   }
   function notizDict(L, ctx, page, info, m, f, id) {
     var r = m.rahmen && m.rahmen[0] || notizLage(info, m.anker, m.woerter), X = r.x / 100 * info.w, Y = r.y / 100 * info.h;
     var a = zuPdf(info.t, X, Y), b = zuPdf(info.t, X + r.w / 100 * info.w, Y + r.h / 100 * info.h);
     var rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-    var dict = { Type: 'Annot', Subtype: 'Text', Rect: rect, Name: 'Comment', C: f.rgb, F: 4 | 8 | 16, NM: L.PDFString.of(id), T: L.PDFString.of(m.titel || PROGRAMM),
+    var dict = { Type: 'Annot', Subtype: 'Text', Rect: rect, Name: 'Comment', C: f.rgb, F: 4 | 8 | 16, NM: L.PDFString.of(id), T: L.PDFHexString.fromText(m.titel || PROGRAMM),
       M: L.PDFString.of(pdfDatum(new Date())), Contents: L.PDFHexString.fromText(m.notiz || ''), P: page.ref, Open: false };
     if (m.anker) dict.WPPAnker = [Math.round(m.anker.x * 100) / 100, Math.round(m.anker.y * 100) / 100];
     if (!window.__markOhneAp) {
-      var w = rect[2] - rect[0], h = rect[3] - rect[1], c = f.rgb.map(zahl).join(' ');
-      var ap = c + ' rg 0.2 0.2 0.2 RG 0.8 w 0.5 0.5 ' + zahl(w - 1) + ' ' + zahl(h - 1) + ' re B 0.2 0.2 0.2 rg ' + [0.3, 0.5, 0.7].map(function (k) { return zahl(w * 0.2) + ' ' + zahl(h * k) + ' ' + zahl(w * 0.6) + ' 0.8 re f'; }).join(' ');
+      var w = rect[2] - rect[0], h = rect[3] - rect[1], ap = zettelAp(w, h, f.rgb);
       dict.AP = { N: ctx.register(ctx.stream(ap, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, w, h] })) };
     }
     return dict;
@@ -267,7 +338,7 @@
   var KATEGORIEN = FARBEN.map(function (f) { return f.name; }).concat(['Unterstrichen', 'Notizen']);
 
   /* ---------- Oberfläche ----------
-     binden({ seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
+     binden({ programm? = Name der App (Text oder Funktion), seitenElemente, seitenInfo, bytes, stuecke, speichern, meldung, neuZeichnen?, seitenWurzel?: '#seiten', zuSeite?(i, yProzent),
        kennung?() = Kennung des offenen Dokuments oder null, geschlossen?: { lesen(k) → { bytes, seiten } | null, schreiben(k, bytes), folge?(k, tun) = nacheinander } = ein Dokument, das nicht offen ist,
        speichern(bytes, was, ausgangsBytes) darf mit einem Fehler abweisen, wenn ausgangsBytes nicht mehr zum offenen Dokument gehören })
      Modi: 'markieren' (ziehen über Wörter) · 'radieren' (antippen = weg) · 'kopieren' (ziehen = Text in die Zwischenablage) · 'notiz' (antippen =
@@ -277,7 +348,7 @@
   function satz(text, dazu) { return Object.assign(new Error(text), { satz: true }, dazu); }
   function binden(o) {
     var S = { modus: null, farbe: 'Gelb', unter: false, marken: [], markenK: null, schlange: [], laufend: [], laeuft: false, schritte: [], verborgen: new Set(), geblieben: new Map() };
-    var stueckCache = new Map(), stueckK = null, textZeilen = new Map(); // textZeilen: Seite → Wörter, sobald geladen (für den Strich der Notiz)
+    var stueckCache = new Map(), stueckK = null, textZeilen = new Map(), zeilenAlt = new Map(); // textZeilen: Seite → Wörter, sobald geladen (für den Strich der Notiz)
     /* Kennung des offenen Dokuments; null = keins offen. Reicht die App nichts hinein, gilt das offene Dokument des Workflow-PDF-Kerns. */
     function kennung() {
       if (o.kennung) return o.kennung();
@@ -318,40 +389,61 @@
       els.forEach(function (el) {
         var i = +el.dataset.i, l = lage(el); l.dataset.modus = S.modus || '';
         l.querySelectorAll(':scope > :not(.pm-flaeche)').forEach(function (x) { x.remove(); }); // die Tippfläche bleibt: an ihr hängt der Finger
+        var nz = notizen(el); nz.textContent = ''; var belegt = [];
         da.filter(function (m) { return m.seite === i && !S.verborgen.has(kategorie(m)); }).forEach(function (m) {
           if (m.art === 'Text') {
             var r = m.rahmen[0]; if (!r) return;
-            var n = document.createElement('button'); n.type = 'button'; n.className = 'pm-notiz'; n.dataset.markId = m.id; n.dataset.farbe = m.farbe;
-            n.setAttribute('aria-label', 'Notiz: ' + (m.notiz || 'leer')); n.title = m.notiz || 'Notiz';
-            n.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + Math.max(r.w, 2) + '%;height:' + Math.max(r.h, 1.4) + '%';
-            if (geht.has(m.id)) n.dataset.geht = '';
             if (m.anker) l.appendChild(strich(i, r, m.anker));
-            l.appendChild(n); return;
+            nz.appendChild(zettel(m, r, geht.has(m.id))); belegt.push(r); return;
           }
           m.rahmen.forEach(function (r) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'pm-marke'; b.dataset.markId = m.id; b.dataset.art = m.art; b.dataset.farbe = m.farbe;
             b.setAttribute('aria-label', (m.art === 'Highlight' ? 'Markierung ' + m.farbe : 'Unterstreichung') + (S.modus === 'radieren' ? ' entfernen' : ' bearbeiten'));
             b.tabIndex = S.modus === 'radieren' || !S.modus ? 0 : -1;
-            b.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + r.w + '%;height:' + r.h + '%';
+            b.style.cssText = lageCss(r, verh(i));
             if (geht.has(m.id)) b.dataset.geht = '';
             l.appendChild(b);
           });
+          if (hatNotiz(m) && !window.__markOhneZettel) markenZettel(nz, el, i, m, belegt, geht.has(m.id));
         });
         // Striche, die noch in der Warteschlange stehen: sofort zu sehen
-        auftraege.forEach(function (a) { if (a.offen && a.offen.seite === i && !window.__markOffenUnsichtbar) a.offen.rahmen.forEach(function (r) { l.appendChild(balken(r, a.offen.art, a.offen.farbe, true)); }); });
+        auftraege.forEach(function (a) { if (a.offen && a.offen.seite === i && !window.__markOffenUnsichtbar) a.offen.rahmen.forEach(function (r) { l.appendChild(balken(r, a.offen.art, a.offen.farbe, true, i)); }); });
       });
       vorschau();
     }
-    function balken(r, art, farbe, offen) {
+    /* Notizzettel: eigene Schicht OHNE Multiplizieren (sonst schiene das Symbol im PDF durch). Mindestens 24 px; er wächst vom Text weg. */
+    function notizen(el) { var n = el.querySelector(':scope > .pm-notizen'); if (!n) { n = document.createElement('div'); n.className = 'pm-notizen'; el.appendChild(n); } return n; }
+    function hatNotiz(m) { return m.art !== 'Text' && m.notizGesetzt && !!m.notiz; }
+    function zettel(m, r, geht) {
+      var n = document.createElement('button'); n.type = 'button'; n.className = 'pm-notiz'; n.dataset.markId = m.id; n.dataset.farbe = m.farbe; if (m.art !== 'Text') n.dataset.zuMarke = '';
+      n.setAttribute('aria-label', 'Notiz: ' + (m.notiz || 'leer')); n.innerHTML = zettelSvg((FARBEN.find(function (f) { return f.name === m.farbe; }) || FARBEN[0]).css);
+      n.style.cssText = (r.x + r.w / 2 < 50 ? 'right:' + r2(100 - r.x - r.w) : 'left:' + r.x) + '%;top:' + r2(r.y + r.h / 2) + '%;width:' + r.w + '%;';
+      if (geht) n.dataset.geht = '';
+      return n;
+    }
+    /* Wörter der Seite für Zettel und Strich. Werden sie neu gelesen (Seiten neu gezeichnet), gelten bis dahin die letzten: sonst verschwand der Zettel
+       auf langsamen Geräten für einen Augenblick, obwohl die Notiz gespeichert ist, und ein Tipp darauf ging ins Leere (CI 51224534515). */
+    function zeilenFuer(i) {
+      if (textZeilen.has(i)) return textZeilen.get(i);
+      stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {});
+      return window.__markZettelWeg ? null : zeilenAlt.get(i) || null;
+    }
+    function markenZettel(nz, el, i, m, belegt, geht) {
+      var ws = zeilenFuer(i), info = o.seitenInfo()[i], z = m.rahmen[0]; if (!z || !info || !ws) return;
+      var r = notizLage(info, { x: z.x, y: z.e ? (z.e[0][1] + z.e[3][1]) / 2 : z.y + z.h / 2 }, ws), hoch = 26 / Math.max(1, el.clientHeight) * 100;
+      for (var n = 0; n < 40; n++) { var trifft = belegt.find(function (b) { return Math.abs(b.x - r.x) < 6 && Math.abs(b.y + b.h / 2 - r.y - r.h / 2) < hoch; }); if (!trifft) break; r.y = trifft.y + trifft.h / 2 + hoch - r.h / 2 + 0.01; } // zwei Notizen an einer Zeile: untereinander
+      belegt.push(r); nz.appendChild(zettel(m, r, geht));
+    }
+    function verh(i) { var s = o.seitenInfo()[i]; return s && s.w ? s.h / s.w : 1.414; }
+    function balken(r, art, farbe, offen, i) {
       var v = document.createElement('i'); v.className = 'pm-vorschau'; v.dataset.art = art; v.dataset.farbe = farbe; if (offen) v.dataset.offen = '';
-      v.style.cssText = 'left:' + r.x + '%;top:' + r.y + '%;width:' + r.w + '%;height:' + r.h + '%'; return v;
+      v.style.cssText = lageCss(r, verh(i)); return v;
     }
     /* Notiz → Stelle: kurzer Strich NUR im Rand (vom Symbol bis vor den Text), dazu ein Punkt unter dem Wort. Nie durch den Text –
        dort sah er aus wie eine Durchstreichung (Abnahme). */
     function strich(i, r, anker) {
-      var ws = textZeilen.get(i), y = r.y + r.h / 2, links = r.x + r.w / 2 < anker.x, x0 = links ? r.x + r.w : r.x, x1 = links ? x0 + 2 : x0 - 2, py = anker.y;
-      if (!ws) stuecke(i).then(function () { if (textZeilen.has(i)) zeichnen(); }, function () {});
-      else {
+      var ws = zeilenFuer(i), y = r.y + r.h / 2, links = r.x + r.w / 2 < anker.x, x0 = links ? r.x + r.w : r.x, x1 = links ? x0 + 2 : x0 - 2, py = anker.y;
+      if (ws) {
         ws.forEach(function (w) { if (w.y < y + 0.2 && w.y + w.h > y - 0.2) { if (links && w.x + w.w > x0) x1 = Math.min(x1, w.x - 0.4); if (!links && w.x < x0) x1 = Math.max(x1, w.x + w.w + 0.4); } });
         x1 = links ? Math.max(x0, x1) : Math.min(x0, x1);
         var wort = ws.find(function (w) { return anker.x >= w.x && anker.x <= w.x + w.w && anker.y >= w.y && anker.y <= w.y + w.h; }); if (wort) py = wort.y + wort.h;
@@ -372,7 +464,7 @@
       return textAlt.get(k + '#' + i) || [];
     }
     async function stuecke(i) {
-      var k = kennung(); if (k !== stueckK) { stueckCache.clear(); textZeilen.clear(); stueckK = k; }
+      var k = kennung(); if (k !== stueckK) { stueckCache.clear(); textZeilen.clear(); zeilenAlt.clear(); stueckK = k; }
       if (!stueckCache.has(i)) stueckCache.set(i, stueckeHolen(i, k).then(function (s) { if (stueckK === k) textZeilen.set(i, woerter(s)); return s; }));
       var p = stueckCache.get(i); p.catch(function () { if (stueckCache.get(i) === p) stueckCache.delete(i); }); // ein Lesefehler ist kein „kein Text“ und bleibt nicht gemerkt
       return p;
@@ -380,19 +472,20 @@
     // Speichern zeichnet die Seiten neu: ein laufender Strich findet sein neues Seitenelement wieder
     function seiteVon(i) { return o.seitenElemente().find(function (el) { return +el.dataset.i === i; }) || null; }
     function punkt(el, e) { var r = el.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100 }; }
-    var zug = null, zugEnde = [], endeKette = Promise.resolve();
+    var zug = null, ueberLeiste = null, zugEnde = [], endeKette = Promise.resolve();
     function zugWeg() { zug = null; vorschauWeg(); zugEnde.splice(0).forEach(function (f) { f(); }); }
     function vorschauWeg() { o.seitenElemente().forEach(function (el) { el.querySelectorAll('.pm-vorschau:not([data-offen])').forEach(function (x) { x.remove(); }); }); }
     function los(e) {
       if (zug && zug.id != null && zug.id !== e.pointerId) { zugWeg(); return; } // zweiter Finger = Spreizen, kein Strich
-      var mk = e.target.closest && e.target.closest('.pm-marke, .pm-notiz');
+      if (blatt && blatt.kurz && blatt.contains(e.target)) { if (S.modus === 'markieren' || S.modus === 'kopieren') ueberLeiste = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+      var mk = e.target.closest && e.target.closest('.pm-marke, .pm-notiz'), zt = mk && mk.classList.contains('pm-notiz') ? mk : null;
       if (mk && (!S.modus || S.modus === 'radieren' || (S.modus === 'notiz' && mk.classList.contains('pm-notiz')))) {
         e.preventDefault(); e.stopPropagation();
-        if (S.modus === 'radieren') radieren(mk.dataset.markId); else bearbeiten(mk.dataset.markId, mk);
+        if (S.modus === 'radieren') { if (zt && zt.dataset.zuMarke != null) aendernUI(mk.dataset.markId, { notiz: '' }); else radieren(mk.dataset.markId); } else bearbeiten(mk.dataset.markId, mk);
         return;
       }
       if (!S.modus || S.modus === 'radieren') return;
-      var l = e.target.closest && e.target.closest('.pm-lage');
+      var l = zt ? lage(zt.closest('.pm-notizen').parentElement) : e.target.closest && e.target.closest('.pm-lage');
       // Liegt gerade ein Hinweis („Markiert · Rückgängig“) über der Zeile, gilt der Strich trotzdem dem Blatt darunter (nur sein Knopf nicht)
       if (!l && e.target.closest && e.target.closest('[role="status"]') && !e.target.closest('button, a')) { var unten = document.elementsFromPoint(e.clientX, e.clientY).find(function (x) { return x.closest('.pm-lage'); }); l = unten && unten.closest('.pm-lage'); }
       if (!l) return;
@@ -400,20 +493,34 @@
       e.preventDefault();
       var k = kennung(); if (k == null) return;
       if (S.modus === 'notiz') { var pt = punkt(el, e); stuecke(i).catch(function () { return []; }).then(function (st) { if (kennung() === k) notizNeu(i, pt, woerter(st)); }); return; }
+      strichAn(l, e, zt && zt.dataset.markId);
+    }
+    /* zettelId: der Finger steht auf einem Notizzettel – ohne Ziehen öffnet er die Notiz, sonst ist es ein Strich */
+    function strichAn(l, e, zettelId) {
+      var el = l.parentElement, i = +el.dataset.i, k = kennung(); if (k == null) return;
       try { (l.querySelector(':scope > .pm-flaeche') || l).setPointerCapture(e.pointerId); } catch (_) {}
-      var z = zug = { id: e.pointerId, i: i, k: k, modus: S.modus, art: S.unter ? 'Underline' : 'Highlight', farbe: S.farbe, von: punkt(el, e), bis: punkt(el, e), ws: null, seiten: o.seitenInfo(), bytes: o.bytes(), x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY };
+      var z = zug = { id: e.pointerId, i: i, k: k, modus: S.modus, art: S.unter ? 'Underline' : 'Highlight', farbe: S.farbe, von: punkt(el, e), bis: punkt(el, e), ws: null, x: e.clientX, y: e.clientY, zettelId: zettelId || null, finger: e.pointerType !== 'mouse', seiten: o.seitenInfo(), bytes: o.bytes(), lx: e.clientX, ly: e.clientY };
       if (z.modus === 'markieren') abdruckVon(z.bytes); // früh rechnen: beim Ende der App liegt er dann schon im Notstand
       z.wsP = stuecke(i).then(function (s) { z.ws = woerter(s); vorschau(); return z.ws; }).catch(function (x) { z.fehler = x; });
     }
     function vorschau() {
       vorschauWeg(); if (!zug || !zug.ws || zug.k !== kennung()) return;
       var el = seiteVon(zug.i); if (!el) return; var l = lage(el);
-      auswahl(zug.ws, zug.von, zug.bis).forEach(function (r) { l.appendChild(balken(r, zug.modus === 'kopieren' ? 'Kopieren' : zug.art, zug.farbe)); });
+      auswahl(zug.ws, zug.von, zug.bis, verh(zug.i)).forEach(function (r) { l.appendChild(balken(r, zug.modus === 'kopieren' ? 'Kopieren' : zug.art, zug.farbe, false, zug.i)); });
     }
-    function zieh(e) { if (!zug || zug.id !== e.pointerId) return; var el = seiteVon(zug.i); if (el) { var pb = punkt(el, e); if (isFinite(pb.x) && isFinite(pb.y)) zug.bis = pb; } zug.lx = e.clientX; zug.ly = e.clientY; vorschau(); }
+    function zieh(e) {
+      if (ueberLeiste && ueberLeiste.id === e.pointerId && Math.hypot(e.clientX - ueberLeiste.x, e.clientY - ueberLeiste.y) > 8) {
+        // Ein Strich, der auf der kleinen Leiste beginnt, gilt dem Blatt darunter
+        var u = ueberLeiste; ueberLeiste = null; blattZu();
+        var unten = window.__markLeisteStoert ? null : document.elementsFromPoint(u.x, u.y).find(function (x) { return x.closest('.pm-lage'); });
+        if (unten) strichAn(unten.closest('.pm-lage'), { pointerId: u.id, clientX: u.x, clientY: u.y, pointerType: e.pointerType });
+      }
+      if (!zug || zug.id !== e.pointerId) return; var el = seiteVon(zug.i); if (el) { var pb = punkt(el, e); if (isFinite(pb.x) && isFinite(pb.y)) zug.bis = pb; } zug.lx = e.clientX; zug.ly = e.clientY; vorschau(); }
     function ende(e) {
+      if (ueberLeiste && ueberLeiste.id === e.pointerId) ueberLeiste = null;
       if (!zug || zug.id !== e.pointerId) return;
       var z = zug, fertig = async function () {
+        if (z.zettelId && Math.hypot(e.clientX - z.x, e.clientY - z.y) < 8) { if (kennung() === z.k) bearbeiten(z.zettelId); return; }
         // Der Text lädt noch: der Zug selbst liegt schon im Notstand (Anfang und Ende), auch wenn die App jetzt endet oder das Lesen scheitert
         var zm = z.modus === 'markieren' ? neueMarke(z.i, null, z.art, z.farbe) : null, zw = zm && { k: z.k, seiten: z.seiten, druck: abdruckVon(z.bytes), wo: [z.i] }, zugOp = zm && { zug: { m: zm, von: z.von, bis: z.bis } };
         if (zm && !z.ws) { zw.op = zugOp; merken(zw); }
@@ -424,9 +531,10 @@
         }
         var ohne = function () { if (zw && zw.nr) vergessen([zw]); };
         if (!z.ws.length) { ohne(); o.meldung('Auf dieser Seite ist noch kein Text erkannt. Erst „OCR“ einschalten, dann markieren.'); return; }
-        var rahmen = auswahl(z.ws, z.von, z.bis); if (!rahmen.length) { ohne(); return; }
+        var si = z.seiten && z.seiten[z.i], rahmen = auswahl(z.ws, z.von, z.bis, si && si.w ? si.h / si.w : 1.414); if (!rahmen.length) { ohne(); return; }
         if (z.modus === 'kopieren') { kopieren(rahmen.map(function (r) { return r.text; }).join('\n')); return; }
-        ablegen(Object.assign(zm, { rahmen: rahmen }), zw); // nicht darauf warten: der nächste Strich darf sofort kommen
+        var m = Object.assign(zm, { rahmen: rahmen }), fertigP = ablegen(m, zw); // nicht darauf warten: der nächste Strich darf sofort kommen
+        if (zug === z && kennung() === z.k && S.modus === 'markieren' && !window.__markOhneLeiste) blattAuf(m, { kurz: true, fertig: fertigP, x: e.clientX, finger: z.finger });
       };
       endeKette = endeKette.then(fertig).catch(function (x) { console.error(x); }).then(function () { if (zug === z) zugWeg(); });
       z.id = null; // Finger ist weg; die Vorschau bleibt, bis der Auftrag in der Schlange steht
@@ -476,11 +584,33 @@
       } catch (_) {} // ohne Text bleibt die Markierung trotzdem
       return e;
     }
-    function imRahmen(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+    function imRahmen(r, x, y) {
+      if (!r.e) return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+      return r.e.every(function (p, i) { var q = r.e[(i + 1) % 4]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0; });
+    }
     function merken(a) {
       if (!o.notstand || !a.op || a.nr || window.__markOhneNotstand) return;
       a.nr = Promise.resolve().then(function () { return o.notstand.merken(window.__markNotstandVoll ? { k: a.k, op: a.op, wo: a.wo, seiten: a.seiten } : { k: a.k, op: opSchlank(a.op), wo: a.wo, seiten: nurSeiten(a.seiten, a.wo, function (p) { return { w: p.w, h: p.h, t: p.t }; }) }); }).catch(function (e) { console.warn('Notstand der Markierungen', e); return null; });
       Promise.all([a.nr, a.druck]).then(function (x) { if (x[0] != null && x[1] && !a.erledigt) return o.notstand.druck(x[0], nurSeiten(x[1], a.wo, function (d) { return d; })); }).catch(function () {});
+    }
+    function zeilenGleich(t) { return String(t || '').replace(/\r\n?/g, '\n'); }
+    function textKurz(t) { return kurz(new TextEncoder().encode(zeilenGleich(t))); } // Prüfwert statt Text: der alte Wortlaut gehört nicht in den Notstand
+    function notizText(m) { return m.notizGesetzt ? m.notiz : ''; }
+    /* Entwurf zum offenen Notizfeld: schreiben() bei jeder Eingabe, weg() sobald der Text ein Schritt ist (oder unverändert) */
+    function entwurf(tx, her, vorher) {
+      var e = null, uhr = null, seit = 0, jetzt = function () {
+        clearTimeout(uhr); uhr = null; seit = 0; var v = tx.value, h = her(); if (!o.notstand || !o.notstand.ersetzen || window.__markOhneEntwurf) return;
+        if (v === vorher()) { weg(); return; }
+        var m = h.m, neuId = !fremd(m.id) ? m.id : (m.neu = m.neu || neueKennung()), op = { aendern: { m: m, neu: { notiz: v }, neuId: neuId, vorher: textKurz(vorher()) } };
+        if (!e) { e = { k: h.k, op: op, wo: [m.seite], seiten: h.seiten, druck: h.druck }; merken(e); return; }
+        Promise.resolve(e.nr).then(function (nr) { if (nr != null) return o.notstand.ersetzen(nr, { op: opSchlank(op) }); }).catch(function (x) { console.warn('Entwurf der Notiz', x); });
+      };
+      // Erst gehen, wenn der Schritt, der ihn ablöst, selbst im Notstand liegt – dazwischen stünde der Text nirgends
+      function weg() {
+        clearTimeout(uhr); uhr = null; seit = 0; if (!e || window.__markEntwurfBleibt) return; var alt = e; e = null;
+        S.entwurfWeg = Promise.all([S.entwurfWeg].concat(S.schlange.concat(S.laufend).map(function (a) { return a.nr; }))).then(function () { return vergessen([alt]); });
+      }
+      return { weg: weg, schreiben: function () { var t = Date.now(); seit = seit || t; clearTimeout(uhr); uhr = setTimeout(jetzt, Math.max(0, Math.min(500, seit + 2000 - t))); } };
     }
     async function vergessen(batch) {
       batch.forEach(function (a) { a.erledigt = true; });
@@ -490,10 +620,16 @@
     function opBau(op, k) {
       return async function (b, s) {
         if (op.zug) {
-          var zg = op.zug, ra = auswahl(woerter(await o.stuecke(zg.m.seite, k).catch(function (e) { console.warn('Seitentext lesen', e); throw satz(UNLESBAR); })), zg.von, zg.bis);
+          var zg = op.zug, zi = s[zg.m.seite], ra = auswahl(woerter(await o.stuecke(zg.m.seite, k).catch(function (e) { console.warn('Seitentext lesen', e); throw satz(UNLESBAR); })), zg.von, zg.bis, zi && zi.w ? zi.h / zi.w : 1.414);
           if (!ra.length) throw satz('An dieser Stelle ist kein Text erkannt.'); return wieder(b, s, [Object.assign({}, zg.m, { rahmen: ra })]);
         }
-        if (op.aendern) { var x = op.aendern, da = finden(await lesen(b, s), x.m); return da ? { bytes: (await aendern(b, s, da.id, Object.assign({}, x.neu, { id: x.neuId }))).bytes } : {}; }
+        if (op.aendern) {
+          var x = op.aendern, da = finden(await lesen(b, s), x.m);
+          // Entwurf einer Notiz: nie einen anderen Stand überschreiben, nie still fallen lassen
+          if (x.vorher != null && !da) throw satz('Die Markierung zu dieser Notiz gibt es nicht mehr.', { passt: false });
+          if (x.vorher != null && !window.__markEntwurfBlind && textKurz(notizText(da)) !== x.vorher && zeilenGleich(notizText(da)) !== zeilenGleich(x.neu.notiz)) throw satz('Die Notiz wurde inzwischen geändert – nichts überschrieben.', { passt: false });
+          return da ? { bytes: (await aendern(b, s, da.id, Object.assign({}, x.neu, { id: x.neuId }))).bytes } : {};
+        }
         if (op.alles) { var ids = (await lesen(b, s)).filter(function (m) { return op.alles === true || kategorie(m) === op.alles; }).map(function (m) { return m.id; }); return ids.length ? mehrereEntfernen(b, s, ids) : {}; }
         var w = op.weg ? (await weg(b, s, op.weg)).bytes : null, r = op.rein ? (await wieder(w || b, s, op.rein)).bytes : null; return { bytes: r || w };
       };
@@ -501,8 +637,10 @@
     /* → { eingetragen: Zahl, abgelehnt: [{ nr, k, seiten, grund, passt }] }. Was nicht ging, bleibt im Notstand (passt: false = die Seiten sind andere,
        sonst nur gerade nicht möglich); den Satz dazu sagt die App. Nur Schritte gelöschter Dokumente gehen ohne Wort mit. */
     async function nachtragen() { return o.notstand ? einspielen(await o.notstand.lesen()) : { eingetragen: 0, abgelehnt: [] }; }
+    // Nummern unter 0 vergibt die App, solange ihre Ablage zu ist (−1, −2, …): sie sind jünger als alle abgelegten
+    function folge(nr) { return nr < 0 ? 1e12 - nr : nr; }
     async function einspielen(l) {
-      var auf = l.slice().sort(function (a, b) { return a.nr - b.nr; }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
+      var auf = l.slice().sort(function (a, b) { return folge(a.nr) - folge(b.nr); }).map(function (e) { return { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: Promise.resolve(e.druck || null), nr: Promise.resolve(e.nr), nachtrag: true, bau: async function (b, s) { await textDazu(e); return opBau(e.op, e.k)(b, s); } }; });
       await Promise.all(auf.map(auftrag));
       return { eingetragen: auf.filter(function (a) { return a.gespeichert; }).length, abgelehnt: auf.map(function (a) { return a.geblieben; }).filter(Boolean) };
     }
@@ -512,7 +650,7 @@
     /* Vor dem Sperren, Wechseln der Ablage und im Hintergrund: offener Notiztext wird ein Schritt, dann alles speichern */
     function sichern() { if (blatt && blatt.zwischen) blatt.zwischen(); return ruhe(); }
     /* Wartet, bis alle angenommenen Striche gespeichert sind (Seiten ordnen: sonst fehlten sie dem „Rückgängig“) */
-    async function ruhe() { for (;;) { await endeKette; await ohneZug(); var l = S.schlange.concat(S.laufend || []); if (!l.length && !S.laeuft) return; await new Promise(function (r) { setTimeout(r, 20); }); } }
+    async function ruhe() { for (;;) { await endeKette; await ohneZug(); await S.entwurfWeg; var l = S.schlange.concat(S.laufend || []); if (!l.length && !S.laeuft) return; await new Promise(function (r) { setTimeout(r, 20); }); } }
     function ohneZug() { return zug && zug.id != null ? new Promise(function (r) { zugEnde.push(r); }) : Promise.resolve(); }
     async function laufen() {
       if (S.laeuft) return; S.laeuft = true;
@@ -594,6 +732,8 @@
           });
           if (!geschrieben) continue; // währenddessen gespeichert, gelöscht oder wieder geöffnet: von vorn
           var jetzt = kennung() === k ? o.bytes() : null; if (jetzt && !gleich(jetzt, by)) try { await o.speichern(by, 'markierungen', jetzt); } catch (e) { console.warn('Markieren: schon in der Datei, offener Stand folgt beim nächsten Öffnen', e); } }
+        // Entfernte oder geänderte Notizen stecken sonst weiter in aufgehobenen Fassungen (App: kopienNachziehen in native-dokument.js)
+        if (o.abgelegt) try { await o.abgelegt(k, quelle, by, liste.map(function (a) { return a.op; })); } catch (e) { console.error('Markieren: aufgehobene Fassung', e); }
         return erg;
       }
       throw satz('Das Dokument wird gerade anderweitig geändert – bitte noch einmal.');
@@ -632,8 +772,8 @@
       return fehlt.length ? mehrereEinfuegen(bytes, seiten, fehlt) : { bytes: null };
     }
 
-    function programm() { return PROGRAMM; }
-    function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen }; }
+    function programm() { return (typeof o.programm === 'function' ? o.programm() : o.programm) || PROGRAMM; }
+    function neueMarke(i, rahmen, art, farbe) { return { id: neueKennung(), seite: i, art: art || (S.unter ? 'Underline' : 'Highlight'), farbe: farbe || S.farbe, rahmen: rahmen, titel: programm() }; }
     function markieren(i, rahmen, art, farbe) { return ablegen(neueMarke(i, rahmen, art, farbe)); }
     // her = { k, seiten, druck }: zu welchem Dokument der Schritt gehört; ohne = das offene
     function vonHier(her) { return her ? { k: her.k, seiten: her.seiten, druck: her.druck, nr: her.nr } : {}; }
@@ -675,40 +815,97 @@
           if (zeigen) melden('Markierung geändert.', st);
         } });
     }
-    function notizNeu(i, anker, ws) {
-      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, anker: anker, rahmen: [notizLage(o.seitenInfo()[i], anker, ws)], notiz: '' };
+    function notizNeu(i, anker, ws, text) {
+      var m = { id: neueKennung(), seite: i, art: 'Text', farbe: S.farbe, titel: programm(), anker: anker, rahmen: [notizLage(o.seitenInfo()[i], anker, ws)], notiz: text || '' };
       return auftrag({ wo: [i], op: { rein: [m] }, bau: async function (b, s) { return { bytes: (await einfuegen(b, s, m)).bytes, wert: m.id }; },
         nach: function (e, zeigen) {
           S.stand.notizen++; schritt(this, function (h) { return auftrag(Object.assign({ weg: [m.id], op: { weg: [m] }, bau: function (b, s) { return weg(b, s, [m]); } }, h)); });
-          if (zeigen) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
+          if (zeigen && !text) bearbeiten(m.id, document.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'), true);
         } });
     }
-    /* Kleine Leiste an einer Markierung oder Notiz (Farbe, Art, Notiz, Entfernen). Am Handy als Blatt über dem Dokument, nie über der Zeile. */
-    var blatt = null;
+    /* Kleine Leiste an einer Markierung oder Notiz. Kurz (nach dem Strich, Tipp auf eine Markierung ohne Notiz): Farben, Art, Notiz, Löschen.
+       Mit Notiz: dazu das Textfeld und ✓ „Notiz fertig“; am Handy als Blatt über dem Dokument, damit die Tastatur Platz hat. */
+    var blatt = null, hinweis = null;
     function blattZu() { if (blatt) { blatt.remove(); blatt = null; } }
-    function bearbeiten(id, an, neu) {
-      if (blatt) blatt.schliessen(); var m = markeVon(id); if (!m) return;
-      var her = { m: m, k: kennung(), seiten: o.seitenInfo(), druck: abdruckVon(o.bytes()) }; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
-      blatt = document.createElement('div'); blatt.className = 'pm-blatt'; blatt.id = 'pmBlatt'; blatt.setAttribute('role', 'dialog'); blatt.setAttribute('aria-label', m.art === 'Text' ? 'Notiz' : 'Markierung'); blatt.dataset.markId = id;
-      var farbe = FARBEN.map(function (f) { return '<button type="button" class="pm-farbe" data-pm-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" aria-pressed="' + (f.name === m.farbe) + '" style="background:' + f.css + '"></button>'; }).join('');
-      var art = m.art === 'Text' ? '' : '<button type="button" class="pm-k" data-pm-art aria-label="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '" title="' + (m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung') + '">' + (m.art === 'Highlight' ? 'U̲' : '▮') + '</button>';
-      blatt.innerHTML = '<div class="pm-blatt-zeile">' + farbe + art + '<button type="button" class="pm-k pm-weg" data-pm-weg aria-label="Entfernen" title="Entfernen">🗑</button><button type="button" class="pm-k" data-pm-zu aria-label="Schließen" title="Schließen">×</button></div>' +
-        '<textarea class="pm-notiztext" data-pm-notiz rows="' + (m.art === 'Text' ? 3 : 2) + '" placeholder="' + (m.art === 'Text' ? 'Notiz' : 'Notiz zur Markierung') + '" aria-label="Notiz">' + esc(m.notizGesetzt ? m.notiz : '') + '</textarea>';
-      document.body.appendChild(blatt);
-      var r = an ? an.getBoundingClientRect() : { left: 20, top: 100, bottom: 120, width: 0 }, bw = blatt.offsetWidth, bh = blatt.offsetHeight;
-      if (innerWidth <= 600) { var unten = r.top > innerHeight / 2; blatt.classList.add('pm-blatt-handy'); blatt.style.top = unten ? '8px' : (innerHeight - bh - 8) + 'px'; }
-      else { blatt.style.left = Math.max(4, Math.min(innerWidth - bw - 4, r.left)) + 'px'; blatt.style.top = (r.bottom + bh + 8 < innerHeight ? r.bottom + 6 : Math.max(4, r.top - bh - 6)) + 'px'; }
-      var q = function (s) { return blatt.querySelector(s); }, tx = q('[data-pm-notiz]'), notizVorher = tx.value;
-      blatt.querySelectorAll('[data-pm-farbe]').forEach(function (b) { b.onclick = function () { var f = b.dataset.pmFarbe; blattZu(); aendernUI(id, tx.value !== notizVorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); /* ohne neue Notiz bleibt die alte stehen */ }; });
-      if (q('[data-pm-art]')) q('[data-pm-art]').onclick = function () { blattZu(); aendernUI(id, { art: m.art === 'Highlight' ? 'Underline' : 'Highlight' }, her); };
-      q('[data-pm-weg]').onclick = function () { blattZu(); radierenM(her.m, her); };
-      var schliessen = function () { var v = tx.value; blattZu(); if (v !== notizVorher) aendernUI(id, { notiz: v }, her); };
-      q('[data-pm-zu]').onclick = schliessen;
-      tx.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && m.art !== 'Text') { e.preventDefault(); schliessen(); } if (e.key === 'Escape') { e.stopPropagation(); schliessen(); } });
-      blatt.schliessen = schliessen; blatt.k = her.k;
-      blatt.zwischen = function () { if (tx.value !== notizVorher) { notizVorher = tx.value; aendernUI(id, { notiz: notizVorher }, her); } };
-      if (neu || m.art === 'Text') tx.focus({ preventScroll: true });
+    function bearbeiten(id, an, neu) { var m = markeVon(id); if (m) blattAuf(m, { kurz: !neu && m.art !== 'Text' && !hatNotiz(m), an: an, neu: neu }); else if (blatt) blatt.schliessen(); }
+    /* Freie Fläche des Dokuments (ohne Kopf und Leisten) */
+    function flaeche() { var f = wurzelEl && wurzelEl.parentElement ? wurzelEl.parentElement.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight }; return { l: Math.max(0, f.left), t: Math.max(0, f.top), r: Math.min(innerWidth, f.right), b: Math.min(innerHeight, f.bottom) }; }
+    /* Die markierte Stelle in Bildschirmpunkten (alle Zeilen); eine Notiz: ihr Zettel */
+    function stelle(m) {
+      var el = seiteVon(m.seite); if (!el) return null;
+      if (m.art === 'Text') { var n = el.querySelector('.pm-notiz[data-mark-id="' + m.id + '"]'); if (n) { var q = n.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; } }
+      var s = el.getBoundingClientRect(), ra = m.rahmen || [], min = function (f) { return Math.min.apply(null, ra.map(f)); }, max = function (f) { return Math.max.apply(null, ra.map(f)); }; if (!ra.length) return null;
+      return { l: s.left + min(function (r) { return r.x; }) / 100 * s.width, r: s.left + max(function (r) { return r.x + r.w; }) / 100 * s.width, t: s.top + min(function (r) { return r.y; }) / 100 * s.height, b: s.top + max(function (r) { return r.y + r.h; }) / 100 * s.height };
     }
+    /* Über der Stelle beim Zeiger · kein Platz: rechts, links daneben · über dem Kopf · zuletzt darunter. Nie auf der Markierung. */
+    function stellen() {
+      if (!blatt) return; var z = stelle(blatt.m), f = flaeche(), bw = blatt.offsetWidth, bh = blatt.offsetHeight, ab = blatt.finger ? 12 : 6;
+      if (!z) { if (blatt.kurz) blattZu(); return; }
+      if (blatt.kurz && (z.b < f.t || z.t > f.b)) { blattZu(); return; } // aus dem Bild gerollt
+      if (!blatt.kurz && innerWidth <= 600) { blatt.classList.add('pm-blatt-handy'); blatt.style.left = ''; blatt.style.top = (z.t > innerHeight / 2 ? 8 : innerHeight - bh - 8) + 'px'; blatt.dataset.lage = 'blatt'; return; }
+      var el = seiteVon(blatt.m.seite).getBoundingClientRect(), zx = blatt.zx == null ? (z.l + z.r) / 2 : el.left + blatt.zx * el.width;
+      var x = Math.max(f.l + 4, Math.min(f.r - bw - 4, zx - bw / 2)), y, wo, mitte = Math.max(f.t + 2, Math.min(f.b - bh - 2, (Math.max(z.t, f.t) + Math.min(z.b, f.b)) / 2 - bh / 2));
+      if (window.__markLeisteDrunter) { y = z.b + 6; wo = 'unter'; }
+      else if (z.t - ab - bh >= f.t) { y = z.t - ab - bh; wo = 'ueber'; }
+      else if (z.r + 8 + bw <= f.r) { x = z.r + 8; y = mitte; wo = 'rechts'; }
+      else if (z.l - 8 - bw >= f.l) { x = z.l - 8 - bw; y = mitte; wo = 'links'; }
+      else if (z.t - ab - bh >= 4) { y = z.t - ab - bh; wo = 'ueber'; }
+      else { y = Math.min(innerHeight - bh - 4, z.b + ab); wo = 'unter'; }
+      blatt.style.left = Math.round(x) + 'px'; blatt.style.top = Math.round(y) + 'px'; blatt.dataset.lage = wo;
+    }
+    function blattAuf(m, q) {
+      if (blatt) blatt.schliessen(); hinweisWeg();
+      var her = { m: m, k: kennung(), seiten: o.seitenInfo(), druck: abdruckVon(o.bytes()) }, id = m.id; // das Blatt gehört zu diesem Dokument, auch wenn beim Schließen schon ein anderes offen ist
+      var da = q.fertig || Promise.resolve(), b = blatt = document.createElement('div'), text = m.art === 'Text';
+      b.className = 'pm-blatt' + (q.kurz ? ' pm-kurz' : ''); b.id = 'pmBlatt'; b.setAttribute('role', q.kurz ? 'toolbar' : 'dialog'); b.setAttribute('aria-label', text ? 'Notiz' : 'Markierung'); b.dataset.markId = id;
+      b.m = m; b.k = her.k; b.kurz = !!q.kurz; b.finger = !!q.finger;
+      var sr = seiteVon(m.seite), zr = q.an ? q.an.getBoundingClientRect() : null, zx = q.x != null ? q.x : zr ? zr.left + zr.width / 2 : null; if (sr && zx != null) { sr = sr.getBoundingClientRect(); b.zx = (zx - sr.left) / sr.width; }
+      var kn = function (cls, daten, wort, zeichen) { return '<button type="button" class="pm-k' + cls + '" ' + daten + ' aria-label="' + wort + '" title="' + wort + '">' + zeichen + '</button>'; };
+      var farbe = FARBEN.map(function (f) { return '<button type="button" class="pm-farbe" data-pm-farbe="' + f.name + '" aria-label="' + f.name + '" title="' + f.name + '" aria-pressed="' + (f.name === m.farbe) + '" style="background:' + f.css + '"></button>'; }).join('');
+      var artWort = function () { return her.m.art === 'Highlight' ? 'Als Unterstreichung' : 'Als Markierung'; }, artZeichen = function () { return her.m.art === 'Highlight' ? 'U̲' : '▮'; };
+      b.innerHTML = '<div class="pm-blatt-zeile">' + farbe + (text ? '' : kn('', 'data-pm-art', artWort(), artZeichen())) + (q.kurz ? kn('', 'data-pm-notiz-auf', 'Notiz dazu', zettelSvg('#ffe066')) : kn(' pm-fertig', 'data-pm-fertig', 'Notiz fertig', '✓')) +
+        kn(' pm-weg', 'data-pm-weg', 'Entfernen', '🗑') + (q.kurz ? '' : kn('', 'data-pm-zu', 'Schließen', '×')) + '</div>' +
+        (q.kurz ? '' : '<textarea class="pm-notiztext" data-pm-notiz rows="' + (text ? 3 : 2) + '" placeholder="' + (text ? 'Notiz' : 'Notiz zur Markierung') + '" aria-label="Notiz">' + esc(m.notizGesetzt ? m.notiz : '') + '</textarea>');
+      document.body.appendChild(b); stellen();
+      var s = function (x) { return b.querySelector(x); }, tx = s('[data-pm-notiz]'), vorher = tx ? tx.value : '', schliessen, ent = tx && entwurf(tx, function () { return her; }, function () { return vorher; });
+      if (ent) tx.addEventListener('input', ent.schreiben);
+      var entWeg = function () { if (ent) ent.weg(); };
+      b.querySelectorAll('[data-pm-farbe]').forEach(function (k) { k.onclick = function () {
+        var f = k.dataset.pmFarbe;
+        if (tx) { blattZu(); aendernUI(id, tx.value !== vorher ? { farbe: f, notiz: tx.value } : { farbe: f }, her); entWeg(); /* ohne neue Notiz bleibt die alte stehen */ return; }
+        if (f === her.m.farbe) return;
+        aendernUI(id, { farbe: f }, her); neuerStand({ farbe: f });
+        b.querySelectorAll('[data-pm-farbe]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === k)); });
+      }; });
+      // Kurze Leiste bleibt nach der Farbwahl stehen; die Wahl gilt auch für die nächsten Striche
+      function neuerStand(neu) { her = Object.assign({}, her, { m: Object.assign({}, her.m, neu) }); b.m = her.m; if (!q.fertig) return; if (neu.farbe) S.farbe = neu.farbe; if (neu.art) S.unter = neu.art === 'Underline'; if (o.wahlGeaendert) o.wahlGeaendert(); }
+      if (s('[data-pm-art]')) s('[data-pm-art]').onclick = function () {
+        var art = her.m.art === 'Highlight' ? 'Underline' : 'Highlight'; if (tx) blattZu();
+        aendernUI(id, tx && tx.value !== vorher ? { art: art, notiz: tx.value } : { art: art }, her); entWeg(); if (tx) return;
+        neuerStand({ art: art }); this.textContent = artZeichen(); this.title = artWort(); this.setAttribute('aria-label', artWort());
+      };
+      s('[data-pm-weg]').onclick = function () { blattZu(); radierenM(her.m, her); entWeg(); }; // gleich in die Schlange: der Strich davor steht schon darin
+      if (s('[data-pm-notiz-auf]')) s('[data-pm-notiz-auf]').onclick = function () { da.then(function () { if (kennung() !== her.k) return; var stand = markeVon(id); if (stand) blattAuf(Object.assign({}, stand, { farbe: her.m.farbe, art: her.m.art }), { neu: true, x: q.x, an: q.an }); }); };
+      schliessen = function () { var v = tx ? tx.value : ''; if (blatt === b) blattZu(); else b.remove(); if (tx && v !== vorher && !window.__markNotizVerwerfen) aendernUI(id, { notiz: v }, her); entWeg(); };
+      if (s('[data-pm-zu]')) s('[data-pm-zu]').onclick = schliessen; if (s('[data-pm-fertig]')) s('[data-pm-fertig]').onclick = schliessen;
+      b.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === tx && !e.shiftKey && !text) { e.preventDefault(); schliessen(); } if (e.key === 'Escape') { e.stopPropagation(); schliessen(); } });
+      b.schliessen = schliessen;
+      b.zwischen = function () { if (tx && tx.value !== vorher) { vorher = tx.value; aendernUI(id, { notiz: vorher }, her); } entWeg(); };
+      if (tx && (q.neu || text)) tx.focus({ preventScroll: true });
+    }
+    /* Maus oder Tastatur auf dem Notizzettel: der Text steht sofort daneben */
+    function hinweisWeg() { if (hinweis) { hinweis.remove(); hinweis = null; } }
+    function hinweisAuf(n) {
+      hinweisWeg(); var m = markeVon(n.dataset.markId); if (blatt || !m || !m.notiz || window.__markOhneHinweis) return;
+      hinweis = document.createElement('div'); hinweis.className = 'pm-hinweis'; hinweis.id = 'pmHinweis'; hinweis.setAttribute('role', 'tooltip'); hinweis.dataset.keinUe = ''; hinweis.dir = 'auto'; hinweis.textContent = m.notiz;
+      document.body.appendChild(hinweis); var r = n.getBoundingClientRect(), h = hinweis.offsetHeight, w = hinweis.offsetWidth;
+      hinweis.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left)) + 'px'; hinweis.style.top = (r.top - h - 6 >= 4 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    }
+    document.addEventListener('pointerover', function (e) { var n = e.pointerType === 'mouse' && e.target.closest && e.target.closest('.pm-notiz'); if (n) hinweisAuf(n); else hinweisWeg(); }, true);
+    document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('.pm-notiz:focus-visible')) hinweisAuf(e.target); });
+    document.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('.pm-notiz')) hinweisWeg(); });
+    // Tastatur (Enter/Leertaste): Zettel und Markierung öffnen wie mit einem Tipp – der Zeiger geht über pointerdown
+    document.addEventListener('click', function (e) { var n = e.detail === 0 && e.target.closest && e.target.closest('.pm-notiz, .pm-marke'); if (n) { if (S.modus === 'radieren') radieren(n.dataset.markId); else { bearbeiten(n.dataset.markId, n); var k = blatt && !blatt.contains(document.activeElement) && blatt.querySelector('button'); if (k) k.focus(); } } });
     // Tipp daneben schließt das Blatt (und speichert die Notiz)
     document.addEventListener('pointerdown', function (e) { if (blatt && !e.target.closest('#pmBlatt') && !(e.target.closest && e.target.closest('.pm-marke, .pm-notiz'))) blatt.schliessen(); }, true);
     /* Filter je Farbe (nur Anzeige): ausgeblendete Kategorien zeichnet die Seite nicht – solange etwas ausgeblendet ist, zeichnet pdf.js die
@@ -755,15 +952,21 @@
     });
     // Zeichnet die App ihre Seiten neu, kommt die Schicht im selben Takt zurück – sonst träfe ein schneller Strich ins Leere
     var wurzelEl = document.querySelector(o.seitenWurzel || '#seiten');
-    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); }).observe(wurzelEl, { childList: true });
+    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); if (blatt && blatt.kurz) stellen(); hinweisWeg(); }).observe(wurzelEl, { childList: true });
+    // Die kurze Leiste folgt der Stelle (Neuzeichnen, Rollen); wer mit dem Rad weiterblättert oder tippt, arbeitet weiter: sie geht
+    document.addEventListener('scroll', function () { hinweisWeg(); if (blatt && blatt.kurz) stellen(); }, true);
+    ['wheel', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (blatt && blatt.kurz && e.key !== 'Tab' && !blatt.contains(e.target)) blattZu(); }, { capture: true, passive: true }); });
+    window.addEventListener('resize', function () { if (blatt && blatt.kurz) stellen(); });
     window.addEventListener('popstate', function () { if (blatt) blatt.schliessen(); });
     S.stand = { markiert: 0, radiert: 0, geaendert: 0, notizen: 0, kopiert: null };
     return {
       modus: function (m) { S.modus = m || null; if (blatt) blatt.schliessen(); document.documentElement.dataset.pmModus = S.modus || ''; zeichnen(); },
       farbe: function (f) { if (f) S.farbe = f; return S.farbe; },
       unterstreichen: function (j) { if (typeof j === 'boolean') S.unter = j; return S.unter; },
-      neu: function () { stueckCache.clear(); textZeilen.clear(); return marken(); },
+      neu: function () { textZeilen.forEach(function (w, i) { zeilenAlt.set(i, w); }); stueckCache.clear(); textZeilen.clear(); return marken(); },
       zeichnen: zeichnen, markieren: markieren, radieren: radieren, rueckgaengig: rueckgaengig, aendern: aendernUI, bearbeiten: bearbeiten,
+      /* Notiz mit fertigem Text neben die Stelle anker {x, y} in % (Copilot); → Kennung */
+      notieren: function (i, anker, text) { return stuecke(i).catch(function () { return []; }).then(function (st) { return notizNeu(i, anker, woerter(st), text); }); },
       ruhe: ruhe, sichern: sichern, nachtragen: nachtragen, nochmal: nochmal, verwerfen: verwerfen, filter: filterSetzen, verborgen: function () { return Array.from(S.verborgen); }, zaehlen: zaehlen, springen: springen, KATEGORIEN: KATEGORIEN, kategorie: kategorie,
       farbeLoeschen: function (kat) { return loeschenWo(function (m) { return kategorie(m) === kat; }, false, kat); },
       alleLoeschen: function () { return loeschenWo(function () { return true; }, true); },
@@ -772,5 +975,5 @@
   }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, binden: binden });
+  window.WFPMarkieren = Object.freeze({ FASSUNG: FASSUNG, FARBEN: FARBEN, ARTEN: ARTEN, KATEGORIEN: KATEGORIEN, woerter: woerter, auswahl: auswahl, umschliessen: umschliessen, lageCss: lageCss, teilEcken: teilEcken, kastenUm: kastenUm, quad: quad, quadZuRahmen: quadZuRahmen, einfuegen: einfuegen, mehrereEinfuegen: mehrereEinfuegen, lesen: lesen, entfernen: entfernen, mehrereEntfernen: mehrereEntfernen, aendern: aendern, kategorie: kategorie, zettelSvg: zettelSvg, binden: binden });
 })();

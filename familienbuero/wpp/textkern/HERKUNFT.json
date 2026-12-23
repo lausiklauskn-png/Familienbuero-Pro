@@ -1,0 +1,148 @@
+{
+  "_": "Gemeinsamer Baustein „Text ändern“ für alle Apps mit PDF oder Texterkennung. QUELLE IST DIESES REPO (Workflow PDF Pro). Nur hier ändern, dann node tools/native/textkern-pins.mjs --schreiben; die anderen Apps übernehmen den ganzen Ordner byte-gleich.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "pfad": "native/textkern/",
+  "fassung": 1,
+  "beschreibung": "SCHNITTSTELLE.md",
+  "braucht": [
+    "pdf-lib 1.17 (globalThis.PDFLib)",
+    "nur Browser/WebView: pdf.js 3.11 (pdfjsLib) für text-umgebung.js"
+  ],
+  "schriften": {
+    "Liberation Sans/Serif/Mono": {
+      "quelle": "Debian/Ubuntu-Paket fonts-liberation 1:2.1.5-3 (unverändert)",
+      "massgleich": "Arial, Times New Roman, Courier New",
+      "lizenz": "SIL Open Font License 1.1 – schriften/OFL-Liberation.txt"
+    },
+    "Carlito": {
+      "quelle": "Debian/Ubuntu-Paket fonts-crosextra-carlito 20230309-2 (unverändert)",
+      "massgleich": "Calibri",
+      "lizenz": "SIL Open Font License 1.1 – schriften/OFL-Carlito.txt"
+    }
+  },
+  "nachziehen": [
+    {
+      "app": "Workflow PDF Pro",
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "ablage": "native/textkern/",
+      "stand": "eingebaut (Bedienung: native/pro-text-aendern.js)"
+    },
+    {
+      "app": "Meine Familienakte",
+      "repo": "lausiklauskn-png/Meine-Familienakte",
+      "ablage": "public/textkern/ (Vorschlag)",
+      "stand": "offen"
+    },
+    {
+      "app": "Private Akte",
+      "repo": "lausiklauskn-png/Private-Akte",
+      "stand": "offen"
+    },
+    {
+      "app": "Familienbüro Pro",
+      "stand": "offen"
+    },
+    {
+      "app": "Datei-Organizer",
+      "stand": "offen (nur Textschicht berichtigen)"
+    },
+    {
+      "app": "Private Brain Pro",
+      "stand": "offen"
+    }
+  ],
+  "dateien": {
+    "SCHNITTSTELLE.md": {
+      "sha256": "ff7406a4aba0ddb8afb2eb6b02130cdd4869c3ecbf62a91a3ed87f4bccfad0d5",
+      "bytes": 9678
+    },
+    "schriften/Carlito-Bold.ttf": {
+      "sha256": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
+      "bytes": 682468
+    },
+    "schriften/Carlito-BoldItalic.ttf": {
+      "sha256": "b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517",
+      "bytes": 808508
+    },
+    "schriften/Carlito-Italic.ttf": {
+      "sha256": "0b019225e58d702bfedcbd35c21696769f8ee115cb6343f84c2f240312450d1c",
+      "bytes": 615236
+    },
+    "schriften/Carlito-Regular.ttf": {
+      "sha256": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595",
+      "bytes": 628032
+    },
+    "schriften/LiberationMono-Bold.ttf": {
+      "sha256": "626655e94dd82f3f42549daf995c921b0915fa8ab1f4b839559e8892ea41d240",
+      "bytes": 308068
+    },
+    "schriften/LiberationMono-BoldItalic.ttf": {
+      "sha256": "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813",
+      "bytes": 284184
+    },
+    "schriften/LiberationMono-Italic.ttf": {
+      "sha256": "a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215",
+      "bytes": 281608
+    },
+    "schriften/LiberationMono-Regular.ttf": {
+      "sha256": "395fa5ab8d40c8eba390ced528744ea75a7f69aabf3e68b6f925ca0e39a27370",
+      "bytes": 319624
+    },
+    "schriften/LiberationSans-Bold.ttf": {
+      "sha256": "3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582",
+      "bytes": 414568
+    },
+    "schriften/LiberationSans-BoldItalic.ttf": {
+      "sha256": "c80fa7f2ffa0e01d4d8dcd6a6d1e43eda665222d1b4db597dde1174c456006cf",
+      "bytes": 409108
+    },
+    "schriften/LiberationSans-Italic.ttf": {
+      "sha256": "830c5fa600505fb4c1a271b4271c53c44bae43f492b2a240d0e98a3a7a380121",
+      "bytes": 415920
+    },
+    "schriften/LiberationSans-Regular.ttf": {
+      "sha256": "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144",
+      "bytes": 410820
+    },
+    "schriften/LiberationSerif-Bold.ttf": {
+      "sha256": "9e66c25e20868756bf12eb24a520a4552727c9cd108f577f7ae33e3c0110e39c",
+      "bytes": 370196
+    },
+    "schriften/LiberationSerif-BoldItalic.ttf": {
+      "sha256": "379010e87421a883f7bbfa7936d23dfe0257a54ce850819b74556e9f2c615a8a",
+      "bytes": 376892
+    },
+    "schriften/LiberationSerif-Italic.ttf": {
+      "sha256": "eaeaf7f2b12544ecde64290c1fa7ec403ff70fd58b313637b265400b20249242",
+      "bytes": 375760
+    },
+    "schriften/LiberationSerif-Regular.ttf": {
+      "sha256": "705903ae1382f0150f115d6f10a30f5b2f3d6ade649c474afe6366c39174fb65",
+      "bytes": 393692
+    },
+    "schriften/OFL-Carlito.txt": {
+      "sha256": "207ec1cf5426235729d4a5b869377e41b6aacf17abd181480096a1a05ef80b65",
+      "bytes": 5484
+    },
+    "schriften/OFL-Liberation.txt": {
+      "sha256": "f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9",
+      "bytes": 5756
+    },
+    "text-aendern.js": {
+      "sha256": "97584bf17e9332f89373ae1025dd1b5d73802afdba4fcdd83c9bb1dcb1c7aa32",
+      "bytes": 47429
+    },
+    "text-bild.js": {
+      "sha256": "02724392699e34540599ce73cdddf85d1ab0a6e8cc51c76e2d5749c4be76cce5",
+      "bytes": 26424
+    },
+    "text-kern.js": {
+      "sha256": "4e64477f85f14cc0dc0d8fb0baeb13a38df5bd5df94a26402824f99ab60c7427",
+      "bytes": 58814
+    },
+    "text-umgebung.js": {
+      "sha256": "1f743fea8d593c4320ff745a5d6d374cc986300de3daa2e076f934fb98327008",
+      "bytes": 2420
+    }
+  }
+}

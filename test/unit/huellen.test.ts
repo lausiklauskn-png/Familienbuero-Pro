@@ -129,7 +129,20 @@ describe('Hüllen (Android, Windows)', () => {
       /super\.onCreate\(savedInstanceState\);\n\s*de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/,
     );
     const pin = JSON.parse(lies('handy/vorlagen/fenster/HERKUNFT.json'));
-    expect(Object.keys(pin.dateien)).toEqual(['FensterRaender.java', 'FensterRaenderTest.java']);
+    expect(Object.keys(pin.dateien)).toEqual([
+      'FensterRaender.java',
+      'FensterRaenderTest.java',
+      'TastaturHilfe.java',
+      'TastaturHilfeTest.java',
+    ]);
+    // Tastatur, die nach dem Antippen mit nichts verbunden ist: angelegt nach dem Start, jede Berührung kommt an und geht weiter.
+    const haupt = r[`${java}/MainActivity.java`];
+    expect(haupt).toMatch(
+      /anInhalt\(this\);
+\s*if \(bridge != null\) tastaturHilfe = new de\.familyprojekt\.fenster\.TastaturHilfe\(this, bridge\.getWebView\(\)\);/,
+    );
+    expect(haupt).toMatch(/tastaturHilfe\.beruehrt\(e\);
+\s*return super\.dispatchTouchEvent\(e\);/);
     for (const [d, sha] of Object.entries(pin.dateien)) {
       const inhalt = r[`/p/app/src/${d.includes('Test') ? 'test' : 'main'}/java/de/familyprojekt/fenster/${d}`];
       expect(createHash('sha256').update(inhalt).digest('hex'), d).toBe(sha);
