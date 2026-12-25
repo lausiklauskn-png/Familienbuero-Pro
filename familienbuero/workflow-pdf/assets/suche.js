@@ -12,7 +12,10 @@
    · ohne Leerzeichen und Satzzeichen („KD-4711" = „kd 4711" = „KD4711")
    · Daten zusätzlich als JJJJMMTT („26.9.2026" = „2026-09-26"); ein Datum ohne Jahr
      („26.09.") passt auf jedes Jahr.
-   Jedes Suchwort muss irgendwo im Dokument stehen (Name, Feld oder Seitentext). */
+   Jedes Suchwort muss irgendwo im Dokument stehen (Name, Feld oder Seitentext).
+
+   Seit 1.2.18 versteht sie Alltagswörter („ich suche meine Krankschreibungen“ = Arbeitsunfähigkeitsbescheinigung) und lässt Füllwörter weg. Die Liste steht in
+   assets/alltagswoerter.js (aus der Familienakte, nie hier ergänzen). Fehlt sie, sucht diese Datei wie vorher Wort für Wort. */
 (function () {
   'use strict';
 
@@ -49,14 +52,39 @@
     return null;
   }
 
+  const AL = () => globalThis.__WFP_ALLTAG || null;
+  /* Suchwörter einer Frage: { roh, k, datum } · mit alltag: eine Sache aus der Liste, egal wie sie im Text heißt · mit wahl: hilft beim Ordnen, muss aber nicht
+     dastehen („Unterlagen“, neben einem Alltagswort auch „Bescheinigung“). Füllwörter („ich suche meine …“) fallen weg, solange sonst etwas übrig bleibt. */
   function anfrage(q) {
-    return String(q || '').trim().split(/\s+/).filter(Boolean)
+    const alle = String(q || '').trim().split(/\s+/).filter(Boolean)
       .map(roh => ({ roh, k: kompakt(roh), datum: datumVonWort(roh) }))
-      .filter(t => t.k || t.datum);
+      .filter(t => t.k || t.datum), A = AL();
+    if (!A || !alle.length) return alle;
+    const teile = t => A.norm(t.roh).split(' ').filter(x => x && x !== '.'), { gruppen, rest } = A.alltagsFrage(alle.map(t => teile(t).join(' ')).join(' '));
+    // Welche Wörter gehören zu einer Sache aus der Liste? Der Rest steht in seiner Reihenfolge in „rest“.
+    const uebrig = rest.split(' ').filter(Boolean), bleibt = [], weg = []; let i = 0;
+    for (const t of alle) { const p = teile(t); let n = 0; for (const x of p) if (uebrig[i] === x) { i++; n++; } (n === p.length ? bleibt : weg).push(t); }
+    const wort = t => A.norm(t.roh), sachen = gruppen.map(g => { const eig = weg.filter(t => A.alltagsFrage(wort(t)).gruppen.some(x => x.id === g.id)); return { roh: (eig.length ? eig : weg).map(t => t.roh).join(' '), k: '', datum: null, alltag: g.id }; });
+    const sinn = bleibt.filter(t => t.datum || !A.FUELL.has(wort(t))); if (!sachen.length && !sinn.length) return alle;
+    const aus = sachen.concat(sinn.map(t => (A.DOKUMENT.has(wort(t)) || (sachen.length && A.PAPIER.has(wort(t))) ? Object.assign(t, { wahl: true }) : t)));
+    if (aus.every(t => t.wahl)) for (const t of aus) delete t.wahl;
+    return aus;
   }
-  // Ein Text, einmal für viele Suchen vorbereitet.
-  const bereite = text => ({ k: kompakt(text), d: daten(text) });
+  // Ein Text, einmal für viele Suchen vorbereitet. text: Zeichenkette oder Funktion, die sie liefert (gebraucht erst bei einem Alltagswort).
+  const bereite = (text, spaeter) => ({ k: kompakt(text), d: daten(text), t: spaeter || text });
+  /* Steht die Sache aus der Liste da? 'art' = das Papier selbst ist genannt, 'erwaehnt' = nur umschrieben. Einmal je Text gerechnet. Auch über Trennstellen
+     hinweg („Arbeitsunfähigkeits-“ | „bescheinigung“), dann nur mit langen Wörtern: kurze stünden zusammengeschoben auch in fremden Wörtern. */
+  let _lang = null;
+  function alltagIn(b, id) {
+    const A = AL(); if (!A) return null;
+    if (!b.a) b.a = new Map(); if (b.a.has(id)) return b.a.get(id);
+    if (!_lang) _lang = new Map(A.GRUPPEN.map(g => [g.id, g.art.filter(f => f.split(' ').every(w => w.length > 3)).map(kompakt).filter(f => f.length >= 10)]));
+    if (b.n === undefined) b.n = A.norm(typeof b.t === 'function' ? b.t() : b.t);
+    let art = A.alltagsImText(b.n, id); if (art !== 'art' && (_lang.get(id) || []).some(f => b.k.includes(f))) art = 'art';
+    b.a.set(id, art); return art;
+  }
   function trifft(tok, b) {
+    if (tok.alltag) return !!alltagIn(b, tok.alltag);
     if (tok.datum) {
       if (tok.datum.ganz && b.d.includes(tok.datum.ganz)) return true;
       if (tok.datum.ohneJahr && b.d.some(x => x.slice(4) === tok.datum.ohneJahr)) return true;
@@ -69,7 +97,7 @@
   function vorbereiten(seiten) {
     return (seiten || []).map(items => {
       const it = (items || []).map(a => ({ s: a[0], x: a[1], y: a[2], w: a[3], h: a[4], e: Array.isArray(a[5]) && a[5].length === 8 ? a[5] : undefined, b: bereite(a[0]) }));
-      return { it, b: bereite(it.map(a => a.s).join(' ')) };
+      return { it, b: bereite(it.map(a => a.s).join(' '), () => it.map(a => a.s).join(' ')) };
     });
   }
 
@@ -94,21 +122,34 @@
     const out = [], it = seite.it;
     for (let i = 0; i < it.length; i++) if (trifft(tok, it[i].b)) out.push({ von: i, bis: i });
     if (out.length) return out;
-    for (let n = 2; n <= 3 && !out.length; n++) for (let i = 0; i + n <= it.length; i++) {
+    for (let n = 2; n <= (tok.alltag ? 4 : 3) && !out.length; n++) for (let i = 0; i + n <= it.length; i++) {
       const teil = it.slice(i, i + n);
-      if (trifft(tok, bereite(teil.map(a => a.s).join('')))) out.push({ von: i, bis: i + n - 1 });
+      if (trifft(tok, bereite(teil.map(a => a.s).join(tok.alltag ? ' ' : '')))) out.push({ von: i, bis: i + n - 1 });
     }
     return out;
+  }
+
+  const KOPF = 400;   // Zeichen am Anfang der ersten Seite: dort steht, was für ein Papier es ist (wie in der Familienakte)
+  function stufe(doc, felder, seiten, toks, papier) {
+    const name = bereite(doc.name), sachen = toks.filter(t => t.alltag).map(t => t.alltag);
+    if (toks.every(t => trifft(t, name))) return 3;
+    if (sachen.length && AL().papierArten(AL().norm(String(doc.name || ''))).some(a => !sachen.includes(a))) return 0;
+    const s0 = (seiten || [])[0]; if (s0 && !s0.kopf) s0.kopf = bereite(s0.it.map(a => a.s).join(' ').slice(0, KOPF));
+    const vorn = [name, ...felder.map(f => bereite(f.value)), ...(s0 ? [s0.kopf] : [])];
+    if (toks.every(t => vorn.some(b => trifft(t, b)))) return 2;
+    return !sachen.length || papier ? 1 : 0;
   }
 
   /* Ein Dokument durchsuchen.
      doc: { name, ordner?, fields: [{ id, label, value, page, x, y, w, h }] }
      seiten: vorbereitet (siehe oben) oder null, wenn der Seitentext noch fehlt.
-     Rückgabe: null (passt nicht) oder { punkte, funde: [...], treffer }.
+     Rückgabe: null (passt nicht) oder { punkte, funde: [...], treffer, stufe }.
+       stufe: 3 = der Name sagt es · 2 = ein Feld oder der Anfang der ersten Seite · 1 = irgendwo · 0 = nur beiläufig (der Name nennt ein anderes Papier, oder die
+       gesuchte Sache ist nur umschrieben). So steht die Krankschreibung vor der Gehaltsabrechnung, in der das Wort nebenbei vorkommt.
        fund: { art: 'name'|'ordner'|'feld'|'seite', wort, page, feldId, label, text, boxen: [{x,y,w,h}] } */
   function sucheDok(doc, seiten, toks) {
     if (!toks.length) return null;
-    const funde = []; let punkte = 0;
+    const funde = []; let punkte = 0, papier = 0;
     const felder = (doc.fields || []).filter(f => typeof f.value === 'string' && f.value && !/^data:/.test(f.value));
     for (const tok of toks) {
       let hier = 0;
@@ -122,17 +163,17 @@
       (seiten || []).forEach((seite, p) => {
         if (!trifft(tok, seite.b)) return;
         const st = stellen(tok, seite);
-        hier++; punkte += 1;
+        hier++; punkte += 1; if (tok.alltag && alltagIn(seite.b, tok.alltag) === 'art') papier++;
         const um = st[0] ? seite.it.slice(Math.max(0, st[0].von - 3), st[0].bis + 4).map(a => a.s).join(' ') : '';
         funde.push({ art: 'seite', wort: tok.roh, page: p, text: kurz(um, 110), anzahl: st.length || 1,
           boxen: st.slice(0, 30).map(s => huelle(seite.it.slice(s.von, s.bis + 1))) });
       });
-      if (!hier) return null;   // jedes Wort muss irgendwo stehen
+      if (!hier && !tok.wahl) return null;   // jedes Wort muss irgendwo stehen
     }
     // Trefferzahl: jede Fundstelle zählt, auf einer Seite jede Stelle einzeln (Klaus 2026-09-26:
     // „mit kleinen Zahlen, dass man sieht, die Trefferquote bei dem ist viel höher als bei dem")
     const treffer = funde.reduce((n, f) => n + (f.anzahl || 1), 0);
-    return { punkte, funde, treffer };
+    return { punkte, funde, treffer, stufe: stufe(doc, felder, seiten, toks.filter(t => !t.wahl), papier) };
   }
 
   const API = { falte, kompakt, daten, datumVonWort, anfrage, bereite, trifft, vorbereiten, sucheDok, lageSchief };

@@ -84,8 +84,28 @@
   // Deshalb werden die Einträge DIESER Wurzel aus "transformers-cache"
   // entfernt, bevor HuggingFace gefragt wird — nur sie, nie der ganze
   // Speicher (er ist auf einer geteilten Adresse für alle Apps derselbe).
+  //
+  // ⚠ NUR DIE EIGENE KOPIE (2026-12-23): liegt die Wurzel NICHT im Ordner
+  // dieser Seite (z. B. family-projekt.de/models/ für mehrere Apps), nutzen
+  // Nachbarn dieselben Einträge. Dann wird nichts gelöscht; läge der zweite
+  // Weg unter demselben Pfad, wird der Zwischenspeicher nur übergangen.
+  // Preis: eine wirklich verdorbene geteilte Kopie bleibt liegen, jeder Start
+  // dieser App geht dann wieder über den zweiten Weg.
   var MODEL_CACHE_NAME = "transformers-cache"; // = transformers.js 2.17.2 hub.js
-  var modelFallback = null; // null | {from, reason, droppedCacheEntries}
+  var modelFallback = null; // null | {from, reason, droppedCacheEntries, sharedKept}
+  var skipBrowserCache = false;
+
+  function absoluteUrl(path) {
+    try { return new global.URL(path, global.location && global.location.href).href; }
+    catch (_u) { return String(path); }
+  }
+
+  // Eigen ist eine Wurzel nur, wenn sie im Ordner der Seite liegt.
+  function isOwnRoot(root) {
+    if (!global.location || !global.location.href) return false;
+    var folder = absoluteUrl("./");
+    return /^https?:/.test(folder) && absoluteUrl(root).indexOf(folder) === 0;
+  }
 
   function configuredModelRoot() {
     var v = global ? global[MODEL_ROOT_SETTING] : null;
@@ -238,6 +258,7 @@
 
   function configureModelSource(env, source) {
     if (!env) return;
+    if (skipBrowserCache) env.useBrowserCache = false;
     if (source === "local") {
       // Modell liegt im Repo (models/…): nur lokal laden, echtes Offline.
       env.allowLocalModels = true;
@@ -288,6 +309,7 @@
       source: modelSource, // "local" | "remote"
       localRoot: modelRoot,
       defaultRoot: LOCAL_MODEL_ROOT,
+      skipCache: skipBrowserCache,
     };
   }
 
@@ -302,6 +324,7 @@
       '  if(pipe) return;',
       '  T=await import(cfg.cdn);',
       '  const env=T.env;',
+      '  if(cfg.skipCache)env.useBrowserCache=false;',
       '  if(cfg.source==="local"){env.allowLocalModels=true;env.localModelPath=cfg.localRoot;env.allowRemoteModels=false;}',
       '  else {env.allowLocalModels=false;env.allowRemoteModels=true;env.localModelPath=cfg.defaultRoot;}',
       '  pipe=await T.pipeline("feature-extraction",cfg.model,{progress_callback:function(d){self.postMessage({type:"progress",data:d});}});',
@@ -460,11 +483,15 @@
         // scheitert weiter wie bisher (ModelLoadError unten).
         if (modelSource !== "local") throw err;
         var from = modelRoot;
-        var dropped = await dropCachedModel(from);
+        var own = isOwnRoot(from);
+        var dropped = own ? await dropCachedModel(from) : 0;
+        // Der zweite Weg sucht zuerst unter LOCAL_MODEL_ROOT im Zwischenspeicher.
+        skipBrowserCache = !own && absoluteUrl(from) === absoluteUrl(LOCAL_MODEL_ROOT);
         modelFallback = {
           from: from,
           reason: String((err && err.message) || err),
           droppedCacheEntries: dropped,
+          sharedKept: !own,
         };
         if (typeof console !== "undefined" && console.warn) {
           console.warn(

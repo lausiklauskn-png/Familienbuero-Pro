@@ -296,6 +296,8 @@ label.haken { display: flex; gap: 8px; align-items: center; font-weight: 400; ma
 .bedeutung-leiste .knopf{white-space:normal;text-align:left;max-width:100%}
 .dok[data-schwach] .naehe-zahl{background:#EEE;color:#555}
 .bed-kopf{grid-column:1/-1;margin:14px 0 2px;font-weight:700}
+/* Angebot bei ausgeschalteter Bedeutungssuche: eine ruhige Zeile unter den Treffern */
+.bed-angebot{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-weight:400}
 .bed-grenze{grid-column:1/-1;margin-top:4px}
 .naehe-zahl{background:#DCE8FF;color:#1c3a7a}
 .fund[data-art="bedeutung"]{border-color:#3d6fd6;background:rgba(61,111,214,.18)}
@@ -493,10 +495,8 @@ body.zieht .dok-gitter,body.zieht .ordner-leiste{touch-action:none}
 .scan .scan-zu{flex:0 0 auto;min-width:36px;min-height:32px;padding:2px 10px;font-size:1.1rem;line-height:1}
 .scan .scan-tabs .modus-k{white-space:nowrap;min-height:0;height:28px;padding:0 8px;font-size:.85rem;line-height:1;overflow:hidden;text-overflow:ellipsis}
 
-/* Impressum & Datenschutz unter der Bibliothek (Klaus 2026-09-27) */
-.rechtfuss{text-align:center;font-size:.8rem;margin:22px 0 6px;opacity:.75}
-.rechtfuss a{color:inherit}
-.rechtfuss-zeile{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:0 0 10px}.rechtfuss-zeile .rechtfuss-version{margin:0}
+/* Fuß der Bibliothek: Version und Update-Fähnchen (der Link zum Impressum steht seit 1.2.17 nur in den Einstellungen) */
+.rechtfuss-zeile{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:22px 0 10px}.rechtfuss-zeile .rechtfuss-version{margin:0}
 .update-fahne{padding:1px 8px;border:0;border-radius:4px 4px 4px 0;background:#c62828;color:#fff;font:inherit;font-size:.75rem;font-weight:600;line-height:1.5;cursor:pointer;white-space:nowrap}.update-fahne[hidden]{display:none}
 .rechtfuss-version{text-align:center;font-size:.75rem;margin:0 0 10px;opacity:.65}.rechtfuss-version[hidden]{display:none}
 .einst-version{text-align:center;margin:10px 0 0;opacity:.7}

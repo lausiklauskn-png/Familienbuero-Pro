@@ -29,7 +29,7 @@ export const BRUECKE_ZEILE =
 export const THEMA_ZEILE = '<link rel="stylesheet" href="../fb-wfpdf-thema.css?v=5">';
 export const SW_ERSATZ = '<!-- Familienbüro Pro: kein eigener Service Worker im Klon -->';
 export const MYCEL_ERSATZ = '<!-- Familienbüro Pro: kein Mycel-Knoten im Klon -->';
-export const ANSCHLUSS_ZEILE = '<script defer src="../fb-wpp-anschluss.js?v=1"></script>';
+export const ANSCHLUSS_ZEILE = '<script defer src="../fb-wpp-anschluss.js?v=2"></script>';
 /** Bereitet den Einstellungsdialog des Klons für die Liste vor; braucht pro-bedienung.js und lesekern-anschluss.js. */
 export const EINSTELLUNGEN_ZEILE = '<script defer src="../fb-wpp-einstellungen.js?v=1"></script>';
 /** Die Zeilen der Bausteine aus Workflow PDF Pro (Adresse mit Prüfsumme aus familienbuero/wpp.herkunft.json). */

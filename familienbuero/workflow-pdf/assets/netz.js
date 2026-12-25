@@ -155,7 +155,7 @@
   }
 
   // ---------- Antworten an/aus ----------
-  let lauf = { an: false, mitAusschnitt: false, anzahl: 0 };
+  let lauf = { an: false, beginnt: false, mitAusschnitt: false, anzahl: 0 };
   let texteLive = new Map();
   const namenCache = new Map();
   const embed = () => W.SbkimEmbedding;
@@ -174,6 +174,31 @@
     return k;
   }
 
+  /* Riegel an Modul 23 (configure({ canAnswer }), Sage #1221): gefragt vor dem Suchen UND noch einmal kurz vor dem Absenden. Ohne „Im Netz antworten“ geht
+     nichts hinaus, auch nicht über den Knopf im Mycel-Fenster. Modul 23 kennt nur EINE Angabe, die letzte gewinnt. Damit eine Hülle, die ihre Sperre dort
+     meldet, und dieser Riegel sich nicht überschreiben, merkt sich configure hier die fremde Angabe: Sagt einer Nein, bleibt es Nein. */
+  let fremderRiegel = null;
+  async function darfAntworten() {
+    const wir = () => lauf.an || lauf.beginnt;
+    if (!wir()) return false;
+    if (fremderRiegel === null) return true;
+    if (typeof fremderRiegel !== 'function') return false;
+    try { return (await fremderRiegel()) === true && wir(); } catch { return false; }
+  }
+  function riegeln() {
+    const r = rdv(); if (!r || typeof r.configure !== 'function') return false;
+    if (!r.configure.__wfpRiegel) {
+      const echt = r.configure;
+      r.configure = function (o) {
+        if (o && typeof o === 'object' && o.canAnswer !== undefined && o.canAnswer !== darfAntworten) { fremderRiegel = o.canAnswer; o = Object.assign({}, o, { canAnswer: darfAntworten }); }
+        return echt.call(this, o);
+      };
+      r.configure.__wfpRiegel = true;
+    }
+    r.configure({ canAnswer: darfAntworten });
+    return true;
+  }
+
   async function an({ mitAusschnitt = false } = {}) {
     const r = rdv(), m = W.SbkimMatch, e = embed();
     if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: 'Das Mycel ist noch nicht geladen.' };
@@ -182,16 +207,17 @@
       return { ok: false, grund: 'Erst in der Bibliothek die Suche nach Bedeutung einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.' };
     if (mitAusschnitt && !eigen()) return { ok: false, grund: 'Mit Ausschnitt nur im eigenen Netz (Netz-Box im Mycel-Fenster).' };
     if (lauf.an) aus();
-    lauf = { an: false, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
+    const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
+      riegeln();
       if (typeof e.init === 'function') await e.init();
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
       r.configure({ prepareCorpus: korpus, match: mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : null });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
       if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || 'Anmelden im Netz fehlgeschlagen.' }; }
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
-      lauf.an = !!(res && res.ok);
-      if (!lauf.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
+      dieser.an = !!(res && res.ok) && lauf === dieser && dieser.beginnt; dieser.beginnt = false;   // währenddessen ausgeschaltet: aus bleibt aus
+      if (!dieser.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
       // Erst NACH enableAnswering: Modul 23 legt dort einmal eine feste Liste aus prepareCorpus ab (ensureAnswerCorpus). Die Funktion
       // ersetzt sie, damit jede Frage den aktuellen Stand liest (neue Dokumente ohne Aus/An).
       m.setLocalCorpus(korpus);
@@ -200,7 +226,7 @@
   }
   function aus() {
     const r = rdv(), m = W.SbkimMatch;
-    lauf.an = false; lauf.mitAusschnitt = false; texteLive = new Map();
+    lauf.an = false; lauf.beginnt = false; lauf.mitAusschnitt = false; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
     try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
     try { if (m && typeof m.setLocalCorpus === 'function') m.setLocalCorpus(null); } catch { /* fail-soft */ }
@@ -259,6 +285,6 @@
   };
   addEventListener('load', () => setTimeout(wieder, 2000));
 
-  W.WFPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, stueckeAus, lesen, an, aus, stand,
+  W.WFPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, stueckeAus, lesen, an, aus, stand, riegeln,
     abschnittHtml, binden, JE_DOK, GESAMT, ENDE, LABEL_MAX });
 })();
