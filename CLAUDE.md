@@ -652,6 +652,15 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
+## Suche im PDF-Teil: Kern 1.2.18 (Klaus 25.12.2026, für 0.1.20)
+
+- Die Suche nach Bedeutung läuft nach jeder Wortsuche; Alltagswörter („Krankschreibung“) finden die Arbeitsunfähigkeitsbescheinigung. Eingeschaltet bleibt sie an, Neues wird still eingeordnet,
+  geladen wird das Modell nur nach einem Tipp. 500 Dokumente hängen nicht (der Kern legt Karten in Stücken nach).
+- `fb-wpp-anschluss.js?v=2`: `window.WFPEinordnenPause` lässt das stille Einordnen warten, solange der Knopf „OCR“ liest oder jemand tippt oder wischt.
+- Keine neue Datenbank, kein neuer Schlüssel; Brücke unverändert. Geladene KI-Modelle überstehen ein Update (`sw-modelle-bleiben.test.ts`).
+- Probe `wfpdf-suche-probe.mjs` 27 (in `pdf-proben.mjs`, mit Gegenproben ohne Wortliste und ohne Anschluss; `FOTOS=<Ordner>`). Sprachmodell gestellt.
+- Grenzen: die Wortliste kennt nur Deutsch, ein einzelnes Wort findet ohne sie nicht sicher. Nicht am Gerät.
+
 ## Workflow PDF Pro 1.0.33 und Kern 1.2.16 (23.12.2026, für 0.1.19)
 
 - Kern von main @ `31bdc01` (1.2.16 ändert nur Hilfetexte, Datum der Datenschutzseite und das Löschen des Bildmodells). Seit 1.2.15: Speicherloch im Lesekern behoben, `kiMaskePflicht` (ohne Maske sperrt auch der Kern), PDF ohne Reste Fassung 9 im Kern. „Mit KI übersetzen“ geht über unsere Maske (Abschnitt oben).

@@ -74,10 +74,18 @@
   const bereite = (text, spaeter) => ({ k: kompakt(text), d: daten(text), t: spaeter || text });
   /* Steht die Sache aus der Liste da? 'art' = das Papier selbst ist genannt, 'erwaehnt' = nur umschrieben. Einmal je Text gerechnet. Auch über Trennstellen
      hinweg („Arbeitsunfähigkeits-“ | „bescheinigung“), dann nur mit langen Wörtern: kurze stünden zusammengeschoben auch in fremden Wörtern. */
-  let _lang = null;
+  let _lang = null, _sieb = null;
+  /* Schnelles Sieb vor der genauen Prüfung: ohne eines der langen Wörter und ohne ein kurzes („AU“) kann die Sache nicht dastehen. Die meisten Seiten sind damit
+     fertig; bei 500 Dokumenten hing die erste Suche sonst fast eine Sekunde. */
+  function kannSein(b, id) {
+    if (!_sieb) _sieb = new Map(AL().GRUPPEN.map(g => { const formen = g.art.concat(g.sonst).map(f => f.split(' ').sort((x, y) => y.length - x.length)[0]), kurz = formen.filter(w => w.length <= 3).flatMap(w => [w, AL().norm(w), w.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')]);
+      return [g.id, { lang: [...new Set(formen.filter(w => w.length > 3).map(kompakt))], kurz: kurz.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + kurz.join('|') + ')(?![\\p{L}\\p{N}])', 'iu') : null }]; }));
+    const s = _sieb.get(id); return !!s && (s.lang.some(w => b.k.includes(w)) || !!(s.kurz && s.kurz.test(String(typeof b.t === 'function' ? b.t() : b.t).normalize('NFC'))));
+  }
   function alltagIn(b, id) {
     const A = AL(); if (!A) return null;
     if (!b.a) b.a = new Map(); if (b.a.has(id)) return b.a.get(id);
+    if (b.n === undefined && !kannSein(b, id)) { b.a.set(id, null); return null; }
     if (!_lang) _lang = new Map(A.GRUPPEN.map(g => [g.id, g.art.filter(f => f.split(' ').every(w => w.length > 3)).map(kompakt).filter(f => f.length >= 10)]));
     if (b.n === undefined) b.n = A.norm(typeof b.t === 'function' ? b.t() : b.t);
     let art = A.alltagsImText(b.n, id); if (art !== 'art' && (_lang.get(id) || []).some(f => b.k.includes(f))) art = 'art';

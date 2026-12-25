@@ -128,7 +128,9 @@ const eingeordnet = (pg) =>
 const gerechnet = (pg, q) =>
   pg.waitForFunction((q) => window.__wfpdf.bedeutung.BED.ergebnis?.frage === q, q, { timeout: 20000 });
 const foto = async (pg, name) => {
-  if (FOTOS) await pg.screenshot({ path: `${FOTOS}/${name}.png` });
+  if (!FOTOS) return;
+  await pg.waitForTimeout(1200); // die Liste rollt weich an die Treffer
+  await pg.screenshot({ path: `${FOTOS}/${name}.png` });
 };
 
 // ---------- 1. Aus und an, Handy und Tablet ----------
