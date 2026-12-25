@@ -78,7 +78,7 @@
   /* Schnelles Sieb vor der genauen Prüfung: ohne eines der langen Wörter und ohne ein kurzes („AU“) kann die Sache nicht dastehen. Die meisten Seiten sind damit
      fertig; bei 500 Dokumenten hing die erste Suche sonst fast eine Sekunde. */
   function kannSein(b, id) {
-    if (!_sieb) _sieb = new Map(AL().GRUPPEN.map(g => { const formen = g.art.concat(g.sonst).map(f => f.split(' ').sort((x, y) => y.length - x.length)[0]), kurz = formen.filter(w => w.length <= 3).flatMap(w => [w, AL().norm(w), w.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')]);
+    if (!_sieb) _sieb = new Map(AL().GRUPPEN.map(g => { const formen = g.art.concat(g.sonst).map(f => f.split(' ').filter(w => !AL().FUELL.has(w)).sort((x, y) => y.length - x.length)[0]), kurz = formen.filter(w => w.length <= 3).flatMap(w => [w, AL().norm(w), w.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')]);
       return [g.id, { lang: [...new Set(formen.filter(w => w.length > 3).map(kompakt))], kurz: kurz.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + kurz.join('|') + ')(?![\\p{L}\\p{N}])', 'iu') : null }]; }));
     const s = _sieb.get(id); return !!s && (s.lang.some(w => b.k.includes(w)) || !!(s.kurz && s.kurz.test(String(typeof b.t === 'function' ? b.t() : b.t).normalize('NFC'))));
   }

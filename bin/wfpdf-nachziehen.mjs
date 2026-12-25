@@ -97,7 +97,7 @@ export function patchImpressum(html) {
   return s
     .replace(CHARSET, CHARSET + '\n' + WEGE_ZEILE)
     .replace(KLARTEXT, VERDECKT)
-    .replace(STAND, 'Stand: 23.12.2026.');
+    .replace(STAND, 'Stand: 25.12.2026.');
 }
 
 export function istGepatcht(html) {

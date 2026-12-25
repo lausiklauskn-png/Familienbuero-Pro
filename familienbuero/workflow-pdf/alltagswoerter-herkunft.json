@@ -2,13 +2,13 @@
   "_": "Alltagswörter der Suche: Quelle Meine-Familienakte. Nur per Werkzeug, nie von Hand.",
   "quelle": {
     "repo": "lausiklauskn-png/Meine-Familienakte",
-    "commit": "29cf4242499d6efa93de0d4f392c980d1ad64ab1",
+    "commit": "f899907ed24240d061079b63a5bb9531fde6bfd9",
     "pfad": "lib/"
   },
   "quellen": {
-    "alltagswoerter.ts": "af23132fcd7d5e1673254e73df83784720d83b5d387b4f393bb5e2d2f7f97760",
+    "alltagswoerter.ts": "9bdbdd0835ba10499d1360c6ef0438506016c35739c577f6aab45dbfc4fbf477",
     "family-search.ts": "55514049783b5769fb59a6c10389162ddece8b0d21cdc987606a361333639ee1"
   },
   "ziel": "assets/alltagswoerter.js",
-  "zielSha256": "8a71fa5664dacafeb44314f0a03a21b1e02a83539cdea48382ea51de821f3332"
+  "zielSha256": "e1ccf6baabdd06c8d2a9208f25b732a0ba7b28c249e331938251c909d58d36b2"
 }

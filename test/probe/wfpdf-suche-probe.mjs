@@ -230,6 +230,20 @@ soll(p.tippen === true && p.ocr === true, 'beim Tippen und während der Texterke
 const ohne = await pause(['fb-wpp-anschluss.js']);
 soll(ohne.tippen === null, 'Gegenprobe: ohne Anschluss fragt niemand');
 
+// ---------- 2b. „HU / AU“ heißt Abgasuntersuchung, nicht Krankschreibung ----------
+{
+  const { c, pg } = await seite({});
+  const tuev = 'Werkstatt März 2026';
+  await einlesen(pg, [...UNTERLAGEN, [tuev, ['Prüfbericht HU / AU, Fahrzeug bestanden, Plakette zugeteilt.']]]);
+  await suchen(pg, 'Krankschreibung');
+  const krank = await namen(pg);
+  await suchen(pg, 'TÜV');
+  const auto = await namen(pg);
+  soll(krank[0] === AU && !krank.includes(tuev), `TÜV-Bericht ist keine Krankschreibung: ${krank.join(' | ')}`);
+  soll(auto.length === 1 && auto[0] === tuev, `„TÜV“ → ${auto.join(' | ')}`);
+  await c.close();
+}
+
 // ---------- 3. Gegenprobe: ohne Wortliste steht die Bescheinigung beim einzelnen Wort nicht oben ----------
 {
   const { c, pg } = await seite({ weg: ['assets/alltagswoerter.js'] });

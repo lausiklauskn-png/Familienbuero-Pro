@@ -1,14 +1,14 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "da23a82df56544fec400b1c7385cb94b0b7c96a0",
+  "commit": "51114779527f8f5dfaf72b04144e0953c92369d6",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
     "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
-    "alltagswoerter-herkunft.json": "1f751f66f304917544c0b0109830eff81a0d9ff5c83f7c259cf9c59801f20b4f",
-    "assets/alltagswoerter.js": "8a71fa5664dacafeb44314f0a03a21b1e02a83539cdea48382ea51de821f3332",
+    "alltagswoerter-herkunft.json": "aae41aeed470b523b855e5dfd1530c37edd7f4655456aec0dd14370548b36f12",
+    "assets/alltagswoerter.js": "e1ccf6baabdd06c8d2a9208f25b732a0ba7b28c249e331938251c909d58d36b2",
     "assets/app.js": "cc16b26d434885861a3538f3297653c5e062c586ebbebaff1a7d2990503ed24c",
     "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
     "assets/bildbeschreibung.js": "171b8815fd99b4e28bab1907732e8f918512994aed1f69c703695eae4fec5cef",
@@ -57,7 +57,7 @@
     "assets/stapel/trennblatt.pdf": "6be38cac5938ab3e2a39c0a4b0b0343e9024847f439d6b81fe95b7f5d60006b0",
     "assets/strich.js": "1629b6aee47d2098b704499c4ff826c8d856f7d1c6ccd5c914bf4d2d1582fc52",
     "assets/style.css": "af5d74fcb9aae9d6c7acc24e881da6147405fb0fc5ae5abdc824c85972e07919",
-    "assets/suche.js": "bbaeb1f595b291cd9a4ec65708d4f1d4cd06b85216659ffc755327c479e814a0",
+    "assets/suche.js": "04553d0aecfdc92f3cec6d0012dd8a0bf21b5c4b9692c6e451b02df57a4a80e8",
     "assets/uebersetzung.js": "6169ce3f2d7d43d80cb4ed9b640090f2b8939c82f9f6868150a1cba706a27e6f",
     "assets/zip.js": "5c5a721c9a13aa551f453b3d42f9c4fcbe49555276a70ff53959e01caba0dce3",
     "beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf": "ca8e18992b36652d92f961083136a85f6adfdaec3445ca5a74999d41e42b224f",
@@ -73,7 +73,7 @@
     "icons/w-floh-120.webp": "425e099d38080f199dd13230c2b05c70ffe2d1f76ef249b423bca5157a49aa05",
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
-    "impressum.html": "7c63d59bfd8a48905438756de4a402112d7dd51e31f9f014e86e41e926981949",
+    "impressum.html": "644ac4091123c381d62570f3ab51cde6283e5e810a782c784b505c600ad11dbe",
     "index.html": "a29cce58077219d3034b7fa772dd0c7a1e43cc13290a02bf205f973bc8b9c5f3",
     "lesekern-herkunft.json": "51abdd8e278cb7d8f4b87ab1ffed836d8fbcd50a659430f1dd2df684f2a3d3ff",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
@@ -113,7 +113,7 @@
   },
   "abweichungen": {
     "impressum.html": {
-      "quelle": "c70537ac785440d435e262e44fc28964d8660183d3c32a09c4bfa17bab21dde3"
+      "quelle": "048a9200b8918ba01d4337aed1d6ac78c1da2c0c9ebca872666bf8687fec5cd1"
     },
     "index.html": {
       "quelle": "521bc189c01704291053bd8827e43ca0f993c38c6bbbb0dec6a812e27e77f1e0"

@@ -1,4 +1,4 @@
-/* AUTOMATISCH ERZEUGT – nicht von Hand ändern. Quelle: lausiklauskn-png/Meine-Familienakte lib/alltagswoerter.ts und family-search.ts @ 29cf4242499d6efa93de0d4f392c980d1ad64ab1.
+/* AUTOMATISCH ERZEUGT – nicht von Hand ändern. Quelle: lausiklauskn-png/Meine-Familienakte lib/alltagswoerter.ts und family-search.ts @ f899907ed24240d061079b63a5bb9531fde6bfd9.
    Werkzeug: tools/alltagswoerter-uebernehmen.mjs, Prüfsummen: alltagswoerter-herkunft.json */
 (function () {
 'use strict';
@@ -17,7 +17,7 @@ const ALLTAGS_GRUPPEN                           = [
   { id: "gehaltsabrechnung", art: ["gehaltsabrechnung", "lohnabrechnung", "entgeltabrechnung", "verdienstabrechnung", "bezügeabrechnung", "gehaltsnachweis", "gehaltsmitteilung", "lohnzettel", "gehaltszettel", "lohnstreifen", "lohnschein"], sonst: ["abrechnung der brutto"], bereiche: [ARBEIT, "Finanzen & Konten"] },
   { id: "fahrzeugschein", art: ["fahrzeugschein", "zulassungsbescheinigung teil i", "zulassungsbescheinigung teil 1", "kfz schein"], sonst: [], bereiche: [AUTO, RAD] },
   { id: "fahrzeugbrief", art: ["fahrzeugbrief", "zulassungsbescheinigung teil ii", "zulassungsbescheinigung teil 2", "kfz brief"], sonst: [], bereiche: [AUTO, RAD] },
-  { id: "hauptuntersuchung", art: ["hauptuntersuchung", "tüv", "hu bericht", "hu prüfbericht"], sonst: ["prüfplakette"], bereiche: [AUTO, RAD] },
+  { id: "hauptuntersuchung", art: ["hauptuntersuchung", "tüv", "hu bericht", "hu prüfbericht", "hu au", "au hu", "hu und au", "au und hu"], sonst: ["prüfplakette"], bereiche: [AUTO, RAD] },
   { id: "bussgeld", art: ["strafzettel", "knöllchen", "bußgeld", "verwarnungsgeld", "verwarnung"], sonst: ["ordnungswidrigkeit"], bereiche: [AUTO, AMT] },
   { id: "fuehrerschein", art: ["führerschein", "fahrerlaubnis"], sonst: [], bereiche: [AUTO, PERSON] },
   { id: "impfpass", art: ["impfpass", "impfausweis", "impfbuch"], sonst: [], bereiche: [GESUND] },
@@ -29,24 +29,30 @@ const mitE = (t        ) => t.toLocaleLowerCase("de").replace(/ß/g, "ss").repla
 /** Eine Form als Muster über normalisierten Text (klein, ohne Punkte über den Buchstaben). */
 function muster(form        )           {
   return [...new Set([flach(form), mitE(form)])].map((f) => f.split(" ").map((w, i, alle) => w.length <= 3 ? `(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`
-    : `${alle.length > 1 || w.length < 8 ? `(?<![\\p{L}\\p{N}])${w}\\p{L}{0,3}(?![\\p{L}\\p{N}])` : `${w}\\p{L}*`}`).join("[\\s.\\-]+"));
+    : `${alle.length > 1 || w.length < 8 ? `(?<![\\p{L}\\p{N}])${w}\\p{L}{0,3}(?![\\p{L}\\p{N}])` : `${w}\\p{L}*`}`).join("[\\s./\\-]+"));
 }
 
-const FERTIG           = ALLTAGS_GRUPPEN.map((gruppe) => ({ gruppe, art: new RegExp(gruppe.art.flatMap(muster).join("|"), "u"), alle: new RegExp([...gruppe.art, ...gruppe.sonst].flatMap(muster).join("|"), "u") }));
+
+const bauen = (g               , gilt                            = () => true)         => ({ art: new RegExp(g.art.filter(gilt).flatMap(muster).join("|"), "u"), alle: new RegExp([...g.art, ...g.sonst].filter(gilt).flatMap(muster).join("|"), "u") });
+/** „AU“ heißt am Auto Abgasuntersuchung (Fund der Privaten Akte: „HU / AU“ im Prüfbericht galt als Krankschreibung). Ist im selben Text oder in der Frage von HU, TÜV oder
+ *  Abgasuntersuchung die Rede, zählt die Abkürzung nicht als Krankschreibung – ausgeschriebene Wörter („arbeitsunfähig“ …) zählen weiter. */
+const AM_AUTO = /(?<![\p{L}\p{N}])(?:hu|asu|tuv|tuev)(?![\p{L}\p{N}])|hauptuntersuchung|abgasuntersuchung|pru?e?fplakette/u;
+const gilt = (f        , text        )         => f.ohneAu && AM_AUTO.test(text) ? f.ohneAu : f;
+const FERTIG           = ALLTAGS_GRUPPEN.map((gruppe) => ({ gruppe, ...bauen(gruppe), ...(gruppe.id === "krankschreibung" ? { ohneAu: bauen(gruppe, (form) => !/^au( |$)/.test(form)) } : {}) }));
 const JE = new Map(FERTIG.map((f) => [f.gruppe.id, f]));
 
 /** Alltagswörter in einer normalisierten Frage; `rest` = die Frage ohne sie. */
 function alltagsFrage(normalisiert        )                                             {
   const gruppen                  = []; let rest = normalisiert;
-  for (const f of FERTIG) { let dabei = false; for (;;) { const m = rest.match(f.alle); if (!m || !m[0]) break; dabei = true; rest = `${rest.slice(0, m.index)} ${rest.slice(m.index  + m[0].length)}`; } if (dabei) gruppen.push(f.gruppe); }
+  for (const f of FERTIG) { const { alle } = gilt(f, normalisiert); let dabei = false; for (;;) { const m = rest.match(alle); if (!m || !m[0]) break; dabei = true; rest = `${rest.slice(0, m.index)} ${rest.slice(m.index  + m[0].length)}`; } if (dabei) gruppen.push(f.gruppe); }
   return { gruppen, rest: rest.replace(/\s+/g, " ").trim() };
 }
 /** Steht die Sache im normalisierten Text? „art“ = das Papier selbst ist genannt, „erwaehnt“ = nur umschrieben. */
 function alltagsImText(normalisiert        , id        )                            {
-  const f = JE.get(id); return !f ? null : f.art.test(normalisiert) ? "art" : f.alle.test(normalisiert) ? "erwaehnt" : null;
+  const f = JE.get(id); if (!f) return null; const m = gilt(f, normalisiert); return m.art.test(normalisiert) ? "art" : m.alle.test(normalisiert) ? "erwaehnt" : null;
 }
 /** Welche Papiere nennt dieser kurze Text (Titel, Dateiname, Kopf)? */
-const papierArten = (normalisiert        ) => FERTIG.filter((f) => f.art.test(normalisiert)).map((f) => f.gruppe.id);
+const papierArten = (normalisiert        ) => FERTIG.filter((f) => gilt(f, normalisiert).art.test(normalisiert)).map((f) => f.gruppe.id);
 
 const KEIN_WORT = (globalThis                                   ).__sucheSchriftAlt ? /[^a-z0-9.]+/g : /[^\p{L}\p{N}.]+/gu;
 function normalizeFamilySearch(value        ) {
