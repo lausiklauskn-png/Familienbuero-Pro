@@ -1,0 +1,81 @@
+{
+  "version": "0.1.20",
+  "build": 120,
+  "source": {
+    "android": "a6739e06817a19b25ce99ab9642cf5a5685c0832",
+    "windows": "a6739e06817a19b25ce99ab9642cf5a5685c0832",
+    "pwa": "a6739e06817a19b25ce99ab9642cf5a5685c0832"
+  },
+  "pullRequest": [70],
+  "recordedUtc": "2026-12-26T08:45:00Z",
+  "freigabe": "Zusammengeführt und ausgelöst von der Leitsitzung HS-WPP; laut deren Vorgabe erst nach Klaus' Ja.",
+  "inhalt": "Android, Windows und Web-App. Suche im PDF-Teil: Die Suche nach Bedeutung läuft nach jeder Wortsuche, Alltagswörter („Krankschreibung“) finden die Arbeitsunfähigkeitsbescheinigung, 500 Dokumente ohne Hänger. Kern Workflow PDF 1.2.18.",
+  "releases": [
+    {
+      "tag": "android-v0.1.20",
+      "run": 51921075450,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.20.apk",
+          "bytes": 258013112,
+          "sha256": "6f687c2480236142e34ffef95db9cb35dd4f31854eb4ee05648cd13d531d5325",
+          "versionCode": 120,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien von der Release-Adresse geladen: Größe und Prüfsumme gleich den Angaben des Releases. Dazu .sha256-Datei, Version, Zertifikat und Stand verglichen."
+        }
+      ],
+      "updateServer": "https://family-projekt.de/updates/familienbuero/Familienbuero-Pro-0.1.20.apk (laut Lauf abgelegt)"
+    },
+    {
+      "tag": "windows-v0.1.20",
+      "run": 51921089990,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-Windows-0.1.20-x64-setup.exe",
+          "bytes": 220594857,
+          "sha256": "b1e134e9ecf7f2dc7c67d5677a45843f63be13f6b241e040a4c644cba0e93fce",
+          "anonymousDownload": true,
+          "codeSigniert": false,
+          "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien von der Release-Adresse geladen: Größe und Prüfsumme gleich den Angaben des Releases."
+        }
+      ]
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 51918075874,
+      "conclusion": "success",
+      "note": "Lauf beim Zusammenführen von selbst gestartet, Bau und Auslieferung grün aus a6739e0. Die ausgelieferte Seite selbst ist aus dieser Sitzung nicht geprüft."
+    }
+  ],
+  "vorabGeprueft": {
+    "ciPullRequest": 51862105219,
+    "ciMain": 51918075940,
+    "browserProben": "PDF 95/12/72/32/29/18, je 0 rot",
+    "nichtWiederholt": "OCR-, Co-Pilot-, Sprach- und Arbeitsplatz-Proben von Hand, Windows-Wechsel und „Genau“ im echten WebView2 (an diesen Teilen nichts geändert)"
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Windows-Rechner von Klaus",
+    "echtes Mikrofon und Androids Erkennungsdienst",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse",
+    "Suche nach Bedeutung mit dem echten Sprachmodell in dieser App (in den Proben gestellt)"
+  ],
+  "bekannteLuecken": [
+    "Suche: die Liste der Alltagswörter kennt nur Deutsch; ein einzelnes Wort findet ohne sie nicht sicher",
+    "Suche nach Bedeutung: beim Öffnen kann der Programmteil des Modells erneut von jsDelivr kommen",
+    "Der Herkunftspin des Kerns nennt den Arbeitszweig (5111477); auf main von Workflow-PDF ist es e7091f7 mit gleichen Dateien",
+    "Co-Pilot: Ein Name mitten im Satz ohne Anrede, Beschriftung oder Profil bleibt lesbar",
+    "Co-Pilot: Personenzeilen mit „ · “, „ – “ oder „ / “ ohne Kopfzeile bleiben lesbar",
+    "Co-Pilot: einige seltene Schreibweisen von Telefonnummern bleiben lesbar (Liste in CLAUDE.md)",
+    "Maske verdeckt an einigen Stellen zu viel und ist bei sehr langen Namenslisten langsam (Liste in CLAUDE.md)",
+    "Früher importierte Folien und Fließtexte ohne gemerktes Original müssen neu importiert werden",
+    "Schon geteilte PDFs und alte Sicherungen ändern sich nicht"
+  ],
+  "naechsteFreieFassung": "0.1.21"
+}
