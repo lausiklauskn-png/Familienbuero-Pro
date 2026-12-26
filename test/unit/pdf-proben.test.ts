@@ -27,7 +27,7 @@ describe('PDF-Proben in der CI', () => {
     expect(ci).toMatch(
       /pnpm run build && node bin\/einfacher-server\.mjs dist\n[\s\S]*run: node bin\/pdf-proben\.mjs\n/,
     );
-    expect(PROBEN).toEqual(['pdf-rein', 'wfpdf-datenverlust', 'wpp-dokument', 'wfpdf', 'ki-maske']);
+    expect(PROBEN).toEqual(['pdf-rein', 'wfpdf-datenverlust', 'wpp-dokument', 'wfpdf', 'wfpdf-suche', 'ki-maske']);
     for (const n of PROBEN) expect(existsSync(resolve(wurzel, `test/probe/${n}-probe.mjs`)), n).toBe(true);
   });
 

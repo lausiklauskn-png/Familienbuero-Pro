@@ -1,20 +1,22 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "31bdc015d93566e5c76f55fecd6b10e17cc38596",
+  "commit": "51114779527f8f5dfaf72b04144e0953c92369d6",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
     "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
-    "assets/app.js": "5814d10e6e37691a545581cc31c211c22ca102a513acba472c8be2061d825c75",
+    "alltagswoerter-herkunft.json": "aae41aeed470b523b855e5dfd1530c37edd7f4655456aec0dd14370548b36f12",
+    "assets/alltagswoerter.js": "e1ccf6baabdd06c8d2a9208f25b732a0ba7b28c249e331938251c909d58d36b2",
+    "assets/app.js": "cc16b26d434885861a3538f3297653c5e062c586ebbebaff1a7d2990503ed24c",
     "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
     "assets/bildbeschreibung.js": "171b8815fd99b4e28bab1907732e8f918512994aed1f69c703695eae4fec5cef",
     "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
     "assets/briefkopf-ansicht.js": "d81402bd40b035ba377072628e1bb204873ece8f208ed73cee05a9891e131f24",
     "assets/briefkopf.js": "7c98a520380f21a593551873f7feb1bddb03f2c9b38b5273915957440ef84066",
     "assets/db.js": "c18bcc8ff4b621102e2cd2fe160a592b616d629ffa2c942495f9c298eb1fc95c",
-    "assets/eingang.js": "33d3f299355f7f88e25e94bae1a4160d74d2465fa542a05b74122d97695d35c7",
+    "assets/eingang.js": "98cd47bb47666352656d0f6d563206ac792cc03a615794b53798915077462f17",
     "assets/erkennung.js": "bc211a853b1a638aa06320305ab34307646f2808db05ba1c8c1abb3635013bbe",
     "assets/export.js": "ff19d95fabdcf70aa73258958da35eb768f96c757fc3e900d23c503c3446cbf8",
     "assets/html-export.js": "06d70bf3bf0f0c54f5d81b97dcfa23f4e289bb0139164b73b1bed0f4a98a3db0",
@@ -30,7 +32,7 @@
     "assets/lesekern/onnxruntime/ort.wasm.min.js": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
     "assets/lesekern/paddle-leser.js": "b9d3349a2ece4b5598598976f9d702a15a836cdac1d5593f042eea6e86d22fd3",
     "assets/lesekern/seite-putzen.js": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",
-    "assets/netz.js": "4ce59758063bce662523d86e9f5f41dcf5f776b73ca9dbdb31bb030c1f295793",
+    "assets/netz.js": "a9e15bf5e5a69d556ddc19390e10e9b5ba08fb97ad26aa876d1cc00cd7a2655f",
     "assets/pdf-rein-anschluss.js": "72675291c4140a85ada8f709e39040b5a8c8012996097e7438ab15c4533de28d",
     "assets/pro-pdf-rein.js": "e0ad3d257e825dfdfd39a5a0584f6a906fc232a2ce53c5d117acdd98636bc828",
     "assets/pruefer-anhang.js": "cf43985bf3f953f2872aa9f7339823f3ae6f2b89b49dd39f1222a4583d2d8ea6",
@@ -38,7 +40,7 @@
     "assets/pruefer-mail.js": "49e97af54b8b05336eaed5250b759767dd26d0bb0e399a5bae3273353ed7b947",
     "assets/reinigung.js": "c3420fb57875db193096b13bd586387d41b383bd9625b54145dece8c4b65ac0e",
     "assets/richter-sperre.js": "855ba637e4542bcd7236fda3fcff15eda7a5a2968cb249e216dc90a978ca6d6d",
-    "assets/sbkim-init.js": "e5fa4565a5bd542ce71f57541415c7bd3e35cfa980646ab1a9f0f9a30529c1a0",
+    "assets/sbkim-init.js": "5dc76af6238997f4b6083d609198ede5d1b9b648f654619c0de92d9611165f3f",
     "assets/scan-bild.js": "96da5878d68d42e4e66ad48247bba998e543a4249a7074c38bcb58852b0dc739",
     "assets/scanner.js": "72b288ea6361ec7a641b49533fb2d797ee711f1209e97abf2749a49b96b33639",
     "assets/schieber.js": "d0ae5c2bbd25a21aa09e819333789a6471f498a808d5b51b7951b26df53bdda3",
@@ -46,16 +48,16 @@
     "assets/seitenbild.js": "037c5db12ba8e1bdcd2b58ac219e52074829963b5595cc73a5ca06c7eddd9760",
     "assets/sicherung.js": "12860baa16850148e59608d61f374aa182c6a406ddbe6cbeab4d03fc3bc6465d",
     "assets/siegel-inhalt.js": "77d91a9287829181dfe464a1558cf3ac63fbd6f8216207202512479f8af95c84",
-    "assets/sprache-texte.js": "b660a67f20fc302f6934efe9c8c783d7d71c055afc9729c0548ae8112855709d",
+    "assets/sprache-texte.js": "a31488726bf2ea0abde8dda8304eddaedfab18295a4331d0200e2715b9922344",
     "assets/sprache.js": "d520001b2d2b58f8e3e90407065f0b702d51eb5f2d98856ae6f63ce9ac7ea14a",
     "assets/sprechen.js": "9e4feb404f9b729fa12e6e5aa5d7a87192e9e89595585504f22669b90c64da52",
     "assets/stapel.js": "a5356b62dbcef0a9922549b6a78c6cffe858fd2b1c244fce9b70b0378f479441",
     "assets/stapel/erkennung.js": "b208d22227696fb18fddbd44bab5a6698d5cbce67fb9485b38a549438ac0ef75",
     "assets/stapel/lesbar.js": "9601fde44a512d2d0c9ea1ff12f52ee7012a2ce4aeafe9f474a2d08564a477dc",
     "assets/stapel/trennblatt.pdf": "6be38cac5938ab3e2a39c0a4b0b0343e9024847f439d6b81fe95b7f5d60006b0",
-    "assets/strich.js": "44162b20faba86d69d3a87688905524764b33a34f46f8b0095dba74bf0ecf893",
-    "assets/style.css": "57535f40aa87805b305bdd3bc3bc202b34f3034c418b760b425d26bda1bfd0bc",
-    "assets/suche.js": "a962fe5a95d12998c549bcfa8401c6fad592ea394c7d33f6c6b4d11d7dabe6c7",
+    "assets/strich.js": "1629b6aee47d2098b704499c4ff826c8d856f7d1c6ccd5c914bf4d2d1582fc52",
+    "assets/style.css": "af5d74fcb9aae9d6c7acc24e881da6147405fb0fc5ae5abdc824c85972e07919",
+    "assets/suche.js": "04553d0aecfdc92f3cec6d0012dd8a0bf21b5c4b9692c6e451b02df57a4a80e8",
     "assets/uebersetzung.js": "6169ce3f2d7d43d80cb4ed9b640090f2b8939c82f9f6868150a1cba706a27e6f",
     "assets/zip.js": "5c5a721c9a13aa551f453b3d42f9c4fcbe49555276a70ff53959e01caba0dce3",
     "beispiele/Beispiel-Amtsformular-Bewohnerparkausweis.pdf": "ca8e18992b36652d92f961083136a85f6adfdaec3445ca5a74999d41e42b224f",
@@ -71,8 +73,8 @@
     "icons/w-floh-120.webp": "425e099d38080f199dd13230c2b05c70ffe2d1f76ef249b423bca5157a49aa05",
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
-    "impressum.html": "6d2bcd4c445b06704eb383e6e725be18a35ba2052ba1a551b9af605e00da787d",
-    "index.html": "0ad4b3619d14355d36c19851ee79e6b77e1cfcb83feaff5b76409e99c0527277",
+    "impressum.html": "644ac4091123c381d62570f3ab51cde6283e5e810a782c784b505c600ad11dbe",
+    "index.html": "a29cce58077219d3034b7fa772dd0c7a1e43cc13290a02bf205f973bc8b9c5f3",
     "lesekern-herkunft.json": "51abdd8e278cb7d8f4b87ab1ffed836d8fbcd50a659430f1dd2df684f2a3d3ff",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
     "pdf-rein-herkunft.json": "f308326debd2891d571c90a2b360ac170ce751fe4d74f6f53b86524717f1c066",
@@ -87,7 +89,7 @@
     "vendor/pdfjs/pdf.min.js": "978fd1b2d134a98e98966186a97777bebf87d8e770dadab1ece3687e21a5aa6c",
     "vendor/pdfjs/pdf.worker.min.js": "38cde5311957b86bc3669f93e7d2566de333a90055ed6635bef60d9bf00e96f2",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "vendor/sbkim/03_embedding.js": "2e31baa09a2959c95efff8eecd224e8343e75695b4b293aa35209d8f96d1f3b5",
+    "vendor/sbkim/03_embedding.js": "4ff7cb29b46b14494b27cfb52b3c562ad2deaefced086d2a260466b129a464b3",
     "vendor/sbkim/04_match.js": "dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927",
     "vendor/scanic/LICENSE-scanic.txt": "6a229290ec93f6d725561f6789c9226f4837f4fc515d17f6418202fa1bd49ae2",
     "vendor/scanic/doccornernet_lean.ort": "732eb8d02d83cc63efb3f9467f01e0c458205a89b2547de3870bc6db1a80c8b3",
@@ -107,14 +109,14 @@
     "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
     "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
     "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
-    "version.json": "e7c16545cff6deba42dfeea15554b85a4e759d393aa70f3b0d7704027dbdae88"
+    "version.json": "263c3306e12db2b0690c8363f0d6c9b31685e23bd549c696c5210ba06ef47092"
   },
   "abweichungen": {
     "impressum.html": {
-      "quelle": "35bc152f2e411c2ae3d4cb39ce34a96126894fde1dccfcf25f466f4dca0d3172"
+      "quelle": "048a9200b8918ba01d4337aed1d6ac78c1da2c0c9ebca872666bf8687fec5cd1"
     },
     "index.html": {
-      "quelle": "d8ca5f54591674ab0880f72ebd88343dc18ba4e3ad460f7b20974690d6f5ba1b"
+      "quelle": "521bc189c01704291053bd8827e43ca0f993c38c6bbbb0dec6a812e27e77f1e0"
     }
   }
 }

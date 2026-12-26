@@ -129,5 +129,14 @@
     const A = window.PrueferAnhang;
     return A && A.wasTun ? A.wasTun(kennung) : [];
   }
-  WFP.Eingang = { pruefen, bereit, wasTun, KERN_STAND, WARN, NAME, HERKUNFT, ANGABE_NAME };
+  /* Welches Foto ist das? Nur an den Bytes erkannt und nur die Arten, die der Prüfkern als Bild liest (artVon dort, tests/pruefung-original.mjs hält beide
+     gleich). '' = kein Foto: Arbeitsstand, PDF, SVG, unbekannt. Nie nach Name, Typ oder d.quelle fragen: die können aus der fremden Datei kommen. */
+  function fotoArt(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0), s = (a, n) => String.fromCharCode(...b.subarray(a, a + n));
+    if (b.length >= 8 && s(0, 4) === '\x89PNG') return 'png';
+    if (b.length >= 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpeg';
+    if (b.length >= 6 && s(0, 4) === 'GIF8') return 'gif';
+    return b.length >= 12 && s(0, 4) === 'RIFF' && s(8, 4) === 'WEBP' ? 'webp' : '';
+  }
+  WFP.Eingang = { pruefen, bereit, wasTun, fotoArt, KERN_STAND, WARN, NAME, HERKUNFT, ANGABE_NAME };
 })();

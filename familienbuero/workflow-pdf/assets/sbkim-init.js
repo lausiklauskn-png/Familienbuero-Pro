@@ -200,6 +200,8 @@
       /* Rendezvous: `init()` baut NICHTS auf und ruft NICHTS. Angemeldet wird
          erst auf Klick. `ensureIdentity` ABSICHTLICH NICHT (netzweite Stufe 0b). */
       if (window.SbkimRendezvous) { try { window.SbkimRendezvous.init({ nodeName: anzeigeName(), dbSuffix: NETZ.dbSuffix }); } catch (_e) {} }
+      /* Ohne „Im Netz antworten“ (assets/netz.js) beantwortet Modul 23 nichts. In der Pro-Hülle gibt es netz.js nicht, dort riegelt native-netz.js. */
+      if (window.WFPNetz && typeof window.WFPNetz.riegeln === "function") window.WFPNetz.riegeln();
       if (window.SbkimRendezvousUI) { try { window.SbkimRendezvousUI.init({ nodeName: anzeigeName(), dbSuffix: NETZ.dbSuffix }); } catch (_e) {} }
 
       geraetenameFeldEinhaengen();

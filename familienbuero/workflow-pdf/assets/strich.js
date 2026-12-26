@@ -101,7 +101,12 @@
   const ATTR = ['title', 'aria-label', 'placeholder'];
   const ohneBild = t => String(t).replace(new RegExp('\\s?' + BILD.source + '\\s?', 'gu'), ' ').replace(/[️‍]/g, '').replace(/ {2,}/g, ' ').trim();
 
+  const VORLAGE = new Map();   // je Zeichen einmal gebaut, dann geklont: bei 500 Karten sind es tausende
   function svg(e) {
+    if (!VORLAGE.has(e)) VORLAGE.set(e, svgBauen(e));
+    return VORLAGE.get(e).cloneNode(true);
+  }
+  function svgBauen(e) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('class', 'ic-strich'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
     s.setAttribute('data-strich', e);
