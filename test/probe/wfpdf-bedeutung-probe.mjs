@@ -21,13 +21,14 @@ const browser = await chromium.launch({
 });
 
 /** Gestellte Rechenbibliothek: fragt vor jeder Rechnung bei der Probe nach (rechnen, werfen oder schweigen). */
-const LIB = (hier) => `const W = { kuendigung: 1, beenden: 1, vertrag: 1, rechnung: 2, betrag: 2 }, D = 384;
+// ordner: Liegt das Modell im Ordner der App, legt die Bibliothek keine Kopie von Hugging Face in den Zwischenspeicher (Modul 03 nähme sonst die, ab Kern 1.2.22).
+const LIB = (hier, ordner) => `const W = { kuendigung: 1, beenden: 1, vertrag: 1, rechnung: 2, betrag: 2 }, D = 384;
 const frag = async (o) => (await fetch('${hier}__lib', { method: 'POST', body: JSON.stringify(o) })).json();
 const vek = (t) => { const v = new Float32Array(D); v[0] = 1; for (const w of t.toLowerCase().replace(/ü/g, 'ue').split(/[^a-z]+/)) if (W[w]) v[W[w]] = 1; const s = Math.hypot(...v); return v.map((x) => x / s); };
 export const env = {};
 export async function pipeline() {
   await frag({ laden: 1 });
-  for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+  for (const d of ${ordner ? '[]' : "['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']"})
     await (await caches.open('transformers-cache')).put('${ONNX}'.replace('onnx/model_quantized.onnx', d), new Response('x'));
   return async (ts) => {
     const l = Array.isArray(ts) ? ts : [ts], a = await frag({ texte: l });
@@ -54,7 +55,7 @@ async function seite(st = {}, { ersatz = null, ordner = false } = {}) {
       return r.fulfill({
         contentType: 'text/javascript',
         headers: { 'Access-Control-Allow-Origin': '*' },
-        body: LIB(hier),
+        body: LIB(hier, ordner),
       });
     welt.netz.push(u);
     return r.abort();
@@ -370,7 +371,14 @@ const APP = 'assets/app.js';
 const GEGEN = [
   ['a', { datei: APP, alt: "console.warn('Einordnen', e); modellTot(e);", neu: "console.warn('Einordnen', e);" }],
   ['b', { datei: APP, alt: "if (BED.zustand === 'aus' || versuch++) throw e;", neu: 'throw e;' }],
-  ['b', { datei: APP, alt: 'if (BED.modellTot && (!da || ausOrdner)) {', neu: 'if (BED.modellTot && !da) {' }],
+  [
+    'b',
+    {
+      datei: APP,
+      alt: "if (BED.modellTot && (!da || ausOrdner || BED.fehlerArt === 'fehlt')) {",
+      neu: 'if (BED.modellTot && !da) {',
+    },
+  ],
   ['c', { datei: APP, alt: 'const laden = neu || einordnen || netzAn();', neu: 'const laden = true;' }],
   [
     'd',

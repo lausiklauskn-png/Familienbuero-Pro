@@ -171,7 +171,7 @@ describe('Nicht zu viel verdecken', () => {
   it('ein Wert endet vor dem Satz, dem Betrag und dem Datum', () => {
     for (const [klar, soll] of [
       ['Adresse: Siedlung 12 bitte zahlen Sie 91 Euro', 'Adresse: ⟦ADRESSE-1⟧ bitte zahlen Sie 91 Euro'],
-      ['Wohnort: Husum, den 3. Mai 2026', 'Wohnort: ⟦NAME-1⟧, den 3. Mai 2026'],
+      ['Wohnort: Husum, den 3. Mai 2026', 'Wohnort: ⟦ORT-1⟧, den 3. Mai 2026'],
       ['Ort: Husum, den 3. Mai 2026', 'Ort: Husum, den 3. Mai 2026'],
       ['Tel.: 11. August 2026', 'Tel.: 11. August 2026'],
       ['Person: Zwei', 'Person: Zwei'],
@@ -311,5 +311,71 @@ describe('„Meine Angaben“ nicht lesbar (Punkt 8)', () => {
     }).verdecken(['Guten Tag']);
     expect(r).toMatchObject({ texte: [], sperre: SPERRE.profil });
     expect(torSpion).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nicht zu viel verdecken, zweiter Teil (HS-WPP, 23.12.2026, für 0.1.21)', () => {
+  it('1 · Tabellen mit „ – “ und „ / “ enden an der Leerzeile; geht es mit Nummern weiter, gilt sie weiter', () => {
+    for (const s of [' – ', ' / ']) {
+      const kopf = ['Name', 'Telefon', 'Wohnort'].join(s),
+        satz = `Bitte beachten${s}Vielen Dank${s}Alles Gute\nSommerfest${s}Kuchenspende${s}Turnhalle`;
+      const r = hinaus(`${kopf}\n${['Mara Testfeld', '0171 2345678', 'Husum'].join(s)}\n\n${satz}`);
+      expect(r).toContain(satz);
+      expect(r).not.toMatch(/Mara|Testfeld|0171|Husum/);
+      // Eine Lücke mitten in der Liste, und eine Leerzeile hinter jeder Zeile.
+      for (const luecke of [
+        [kopf, ['Mara Testfeld', '0171 2345678', 'Husum'].join(s), '', ['Ole Sandmoor', '0431 987654', 'Kiel'].join(s)],
+        [kopf, '', ['Mara Testfeld', '-', 'Husum'].join(s), '', ['Ole Sandmoor', '-', 'Kiel'].join(s)],
+      ])
+        expect(hinaus(luecke.join('\n')), luecke.join('\n')).not.toMatch(/Mara|Testfeld|Sandmoor|Husum|Kiel/);
+    }
+  });
+  it('2 · ein Ort gilt nur genau so geschrieben und nicht hinter einem Artikel', () => {
+    const r = hinaus(
+      'Name: Mara Testfeld\nWohnort: Essen\n\nDas Essen beginnt um 12 Uhr. Wir essen gemeinsam. Nach dem Essen fährt sie nach Essen zurück.',
+    );
+    expect(r).toContain(
+      'Das Essen beginnt um 12 Uhr. Wir essen gemeinsam. Nach dem Essen fährt sie nach ⟦ORT-1⟧ zurück.',
+    );
+    const m = hinaus(
+      'Name: Mara Testfeld\nAnschrift: Am Markt\n\nDer Markt öffnet um acht. Der Stand Am Markt bleibt.',
+    );
+    expect(m).toContain('Der Markt öffnet um acht.');
+    expect(m).toContain('Anschrift: ⟦ORT-1⟧');
+    expect(m).not.toContain('Am Markt');
+    // Hinter „Anschrift“ kann zuerst der Name stehen: er bleibt ein Name, auch allein.
+    expect(hinaus('Anschrift: Mara Testfeld, Husum\nFrau Testfeld kommt.')).not.toMatch(/Mara|Testfeld/);
+    // Heißt jemand wie der Ort, gilt der Name.
+    expect(hinaus('Name: Ida Halle\nWohnort: Halle\nDie Halle zahlt.')).not.toMatch(/Halle/);
+  });
+  it('2 · auch über zwei Texte: der Ort bleibt verdeckt, „das Essen“ lesbar', () => {
+    const t = tor(),
+      a = t.verdecken('Name: Mara Testfeld, Wohnort: Essen', {}),
+      b = t.verdecken('Sie zieht aus Essen weg. Das Essen war gut.', a.map);
+    expect(b.leck ?? null).toBeNull();
+    expect(b.text).toBe('Sie zieht aus ⟦ORT-1⟧ weg. Das Essen war gut.');
+    expect(t.zurueck(b.text, b.map).text).toBe('Sie zieht aus Essen weg. Das Essen war gut.');
+  });
+  it('3 · „Koch vom Verein“, „von Tisch 5“: kein Name; „von der Heide“ schon', () => {
+    expect(hinaus('Frau Koch vom Verein bringt Suppe.')).toBe('Frau ⟦NAME-1⟧ vom Verein bringt Suppe.');
+    expect(hinaus('Mara zu Protokoll: gut. Mara von Tisch 5 zahlt.', ['Mara'])).toMatch(
+      /^⟦ICH-1⟧ zu Protokoll: gut\. ⟦ICH-1⟧ von Tisch 5 zahlt\.$/,
+    );
+    expect(hinaus('Mara von der Heide kommt.', ['Mara'])).not.toMatch(/Heide|Mara/);
+    expect(hinaus('Mara von Kruthoff kommt.', ['Mara'])).not.toMatch(/Kruthoff|Mara/);
+  });
+  it('4 · Tempo: Zahlen in einem Durchgang, lange Namensketten ohne Quadrat', () => {
+    const zeilen = Array.from({ length: 600 }, (_, i) => `Mara Test${i % 26}feld;0431 ${100000 + i * 37}`);
+    const werte = zeilen.map((z) => ({ wert: z.split(';')[1], art: 'TELEFON' })),
+      text = zeilen.join('\n'),
+      map: string[] = [];
+    const ab = performance.now(),
+      r = nummernEinsetzen(text, werte, (w) => `⟦m${map.push(w)}⟧`);
+    expect(performance.now() - ab).toBeLessThan(1500);
+    expect(map).toHaveLength(600);
+    expect(r).not.toMatch(/0431/);
+    // Der Tab, der eine Kette teilt, bleibt nirgends stehen.
+    const kette = Array.from({ length: 200 }, (_, i) => ['Mara', 'Ole', 'Ida'][i % 3]).join(' ') + ' Ende.';
+    expect(hinaus(`${kette} Frau Testfeld wohnt Lindenweg 12.`)).not.toMatch(/\t|Testfeld|Lindenweg/);
   });
 });

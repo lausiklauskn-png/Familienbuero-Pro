@@ -12,7 +12,7 @@ import { angabenAusText } from './tabellen-angaben';
 import { fremdeAngaben } from './fremd';
 import { neuesGedaechtnis } from './netz';
 import { PROFIL_ZU, ProfilZu } from './profil-lesen';
-import { glaetten } from './tor-dicht';
+import { glaetten, istOrtsangabe, ortLesbar } from './tor-dicht';
 
 export interface MaskeInfo {
   zweck?: string;
@@ -81,7 +81,8 @@ export const seitenZeilen = (seiten: unknown): string[] =>
 
 export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?: MaskeInfo) => Promise<Verdeckt> } {
   const erlaubt = new Set<string>();
-  let gemerkt: { stand: string; werte: Set<string> | null } | null = null;
+  type Gelernt = { namen: Set<string>; orte: Set<string> };
+  let gemerkt: { stand: string; werte: Gelernt | null } | null = null;
   const zu = (grund: keyof typeof SPERRE): Verdeckt => ({
     texte: [],
     sperre: SPERRE[grund],
@@ -106,16 +107,22 @@ export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?
 
         // 1. Lernen, im Zusammenhang. Einträge bekommen ihre Beschriftung davor, sonst sähe man „Testfeld“ nichts an.
         const hier = felder ? ein.map((t, i) => (felder[i].label ? `${felder[i].label}: ${t}` : t)) : ein;
-        const lernen = (ganz: string): Set<string> | null => {
-          const neu = new Set<string>();
+        const lernen = (ganz: string): Gelernt | null => {
+          const neu = new Set<string>(),
+            orte = new Set<string>();
           for (const s of stuecke(ganz)) {
             // Je Stück ein frisches Tor: Merken bringt beim Lernen nichts und kostet bei langen Dokumenten viel Zeit.
             const v = m.tor(sicht, []).verdecken(s, {});
             if (v.leck) return null;
-            for (const w of [...Object.values(v.map), ...angabenAusText(s), ...fremdeAngaben(s).map((f) => f.wert)])
+            const verdeckt = Object.entries(v.map).flatMap(([k, w]) => {
+              if (!istOrtsangabe(k, w)) return [w];
+              orte.add(w);
+              return [];
+            });
+            for (const w of [...verdeckt, ...angabenAusText(s, orte), ...fremdeAngaben(s).map((f) => f.wert)])
               for (const zeile of w.split('\n')) if (zeile.trim().length >= 3) neu.add(zeile.trim());
           }
-          return neu;
+          return { namen: neu, orte };
         };
         // Das ganze Dokument einmal, nicht für jede Seite neu; ändert sich Text oder Profil, wird neu gelernt.
         const ganzes = (dok ? await u.dokText(dok) : []).join('\n'),
@@ -123,10 +130,11 @@ export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?
         if (gemerkt?.stand !== stand) gemerkt = { stand, werte: lernen(ganzes) };
         const eigenes = lernen(hier.join('\n'));
         if (!gemerkt.werte || !eigenes) return zu('leck');
-        const gelernt = new Set([...gemerkt.werte, ...eigenes]);
+        const gelernt = new Set([...gemerkt.werte.namen, ...eigenes.namen]),
+          orte = [...new Set([...gemerkt.werte.orte, ...eigenes.orte])].filter((w) => !gelernt.has(w));
 
         // 2. Verdecken, Absatz für Absatz.
-        const tor = m.tor({ ...sicht, personen: [...new Set([...sicht.personen, ...gelernt])] }, [], {
+        const tor = m.tor({ ...sicht, personen: [...new Set([...sicht.personen, ...gelernt])], orte }, [], {
           profil: sicht,
           gedaechtnis: neuesGedaechtnis(),
         });
@@ -147,6 +155,8 @@ export function kiMaskeBauen(u: Umgebung): { verdecken: (texte: unknown[], info?
           aus.push(v.text);
         }
         if (lesbar(aus, [...gelernt, ...sicht.personen, ...(sicht.feste ?? []).flatMap((x) => x.werte)]))
+          return zu('leck');
+        if (orte.some((w) => !(sicht.nieVerdecken ?? []).includes(w) && aus.some((t) => ortLesbar(glaetten(t), w))))
           return zu('leck');
         return {
           texte: aus,

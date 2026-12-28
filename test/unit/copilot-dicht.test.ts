@@ -896,13 +896,15 @@ describe('Das Netz kommt in der App an (Befund HS-WPP, 23.12.2026)', () => {
     }
   });
   it('der Ort steht im Dokument, die Anschrift in der Frage; Gegenprobe: weiß das Netz davon, wird sie lesbar', async () => {
-    const geht = async (maske?: MaskeTeile) => {
-      const { g, roh } = await welt({ zeilen: ['Wohnort: Husum'], maske });
+    const geht = async (maske?: MaskeTeile, zeile = 'Wohnort: Husum') => {
+      const { g, roh } = await welt({ zeilen: [zeile], maske });
       await g.fragen('Oke Koch\nDorf 7\n25813 Husum', { sprache: async () => true, freigabe: async () => true });
       return roh.join('\n');
     };
     expect(await geht()).not.toMatch(/Dorf 7|25813/);
-    expect(await geht(ohneNetz())).toMatch(/Dorf 7/);
+    // Ein Ort ohne Zahl nimmt der Maske den Halt nicht mehr (0.1.21), mit Postleitzahl braucht es das Netz weiter.
+    expect(await geht(undefined, 'Wohnort: 25813 Husum')).not.toMatch(/Dorf 7|25813/);
+    expect(await geht(ohneNetz(), 'Wohnort: 25813 Husum')).toMatch(/Dorf 7/);
   });
   it('über zwei Nachrichten', async () => {
     for (const [eins, zwei, geheim] of [

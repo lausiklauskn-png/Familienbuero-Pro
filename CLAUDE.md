@@ -687,7 +687,7 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   die App auch auf dem Gerät. „Mit Chrome übersetzen“ und „Mit ChatGPT übersetzen“ bleiben, beide sagen „unverdeckt“ und gehen erst auf einen eigenen Tipp.
 - **Datenschutzseite** `workflow-pdf/impressum.html` weicht kontrolliert ab (`patchImpressum` in `bin/wfpdf-nachziehen.mjs`): Maske statt „Klartext“, ohne den ausgeschalteten Weg, eigenes Datum.
 - Bausteine aus Pro main @ `66e0cf5`: `pro-pdf-rein.js` Fassung 9 (`e0ad3d25…`) und `native-pdf-rein.js` (`c900796f…`), Textkern, „Text ändern“, Geradeziehen; dazu die Maskenregeln
-  `pro-copilot-vorbereiten.mjs` (`51d0e6ca…`) und `pro-copilot-fremd.mjs` (`0d5813f0…`). Prüfsummen von HS5/HS-WPP freigegeben. `pro-copilot-maske.mjs` nutzt das Familienbüro nicht.
+  `pro-copilot-vorbereiten.mjs` (seit 0.1.21 `708eb25e…` aus WPP 1.0.35) und `pro-copilot-fremd.mjs` (`0d5813f0…`). Prüfsummen von HS5/HS-WPP freigegeben. `pro-copilot-maske.mjs` nutzt das Familienbüro nicht.
 - **`TastaturHilfe.java`** (byte-gleich, `handy/vorlagen/fenster/`): verbindet die Android-Tastatur neu, wenn sie nach dem Antippen eines Textfelds mit nichts verbunden ist. Zwei Stellen in der erzeugten
   `MainActivity`. Dazu `TastenStreifen.java` (Android 15, dunkles System) und `adjustResize` im Manifest (`handy/manifest-anpassen.mjs`). `TastaturHilfe` wirkt auf Startseite, Einstellungen, Co-Pilot und PDF-Teil; **im Editor nicht**, dort sieht sie nur dessen Rahmen und greift nicht ein. Probe `huellen.test.ts`, `TastaturHilfeTest` im Android-Bau.
 - **Fehlertexte der Maske nie anzeigen oder protokollieren.**
@@ -696,9 +696,10 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 ## Offen
 
 - **0.1.20 (Klaus 23.12.2026):** Impressum, Datenschutz, Haftungsausschluss und Lizenz nur noch in den Einstellungen, keine Fußzeile dafür, mit höchstens zwei Tipps erreichbar. Mit Probe.
-- **0.1.20, Maske (HS-WPP, 23.12.2026):** 1. Text-Tabellen mit „ – “ oder „ / “ enden nicht an der Leerzeile, danach wird normaler Text verdeckt. 2. „Wohnort: Essen“ verdeckt auch „das Essen“,
-  „Am Markt“ auch „der Markt“ (Groß/klein und ganze Wendung beachten). 3. Zu viel bei „Koch vom Verein“, „zu Protokoll“, „von Tisch 5“. 4. Tempo: 1.000 Mitglieder 9,3 s statt 1,0 s, eine Namenskette mit
-  52.000 Zeichen über 100 s (0.1.18: rund 10 s je Durchgang).
+- **Maske, vier Punkte (HS-WPP 23.12.2026): behoben für 0.1.21.** Regeln: Text-Tabellen mit „ – “ oder „ / “ enden an der Leerzeile, außer es steht wieder eine Nummer unter „Telefon“ oder
+  „Geburtsdatum“. Ein Ort aus einer Beschriftung ist kein Name (`orte` im Profil, ⟦ORT-n⟧): verdeckt nur genau so geschrieben und nicht hinter einem Artikel; neue Stellen, die Werte prüfen, nehmen
+  `ortLesbar`, nie den kleingeschriebenen Vergleich. Hinter „von/vom/zu“ zählt kein gewöhnliches Wort als Name (`nieName` aus dem Baustein, WPP 1.0.35). Nummern in einem Durchgang, Namensketten in
+  Stücken. Rest liegt im eingefrorenen Netz 0.1.18 und bleibt: 1.000 Mitglieder rund 6 s, eine Kette mit 52.000 Zeichen rund 11 s, „Herr Osterloh zu Protokoll“ und „Frau Koch von Tisch 5“ zu weit verdeckt.
 - **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.
 - **Updates über family-projekt.de** (Feed in der App): Vorgehen wie in der Familienakte (`docs/UPDATES-EIGENER-SERVER.md` dort).

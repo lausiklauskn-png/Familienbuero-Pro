@@ -58,11 +58,21 @@ function passt(sorte: Sorte, roh: string): boolean {
   return /\p{L}{2}/u.test(w) && !/[\d!?:;=€]|\p{Ll}{3}\.$/u.test(w) && worte.length <= (gross ? 9 : 2) && !istFirma(w);
 }
 
+/** „Wohnort: Essen“, „Anschrift: Am Markt“ (HS-WPP, 23.12.2026): ein Ort ist kein Name. Als einer gemerkt, verdeckte er auch „das Essen“ und „der
+ *  Markt“. Wer `orte` mitgibt, bekommt Orte dort hinein statt in die Liste. Hinter „Anschrift“ steht manchmal zuerst der Name: dort zählt nur
+ *  eine Wendung wie „Am Markt“ als Ort. */
+const ORTSWORT = /^(?:wohnort|geburtsort|ort|plz ?(?:,|und|\/|&)? ?(?:wohn)?ort|city|town|place of birth)$/iu;
+const ORTSWENDUNG =
+  /^(?:Am|An de[rmn]|Im|In de[rn]|Auf de[rmn]|Zum|Zur|Beim|Bei de[rmn]|Unterm?|Vorm|Hinterm)(?: \p{Lu}[\p{L}-]*){1,3}$/u;
+const istOrt = (beschriftung: string, wert: string) =>
+  !/[\d,;@]/.test(wert) && (ORTSWORT.test(kopf(beschriftung)) || ORTSWENDUNG.test(wert));
+export type Orte = Set<string>;
+
 const ZELLE = /^([A-Z]{1,3})(\d+)$/;
 const spalte = (s: string) => [...s].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
 
 type Zelle = { r: number; c: number; text: string };
-function ausZellen(orte: Zelle[]): string[] {
+function ausZellen(orte: Zelle[], sammeln?: Orte): string[] {
   const zelle = new Map<string, string>(),
     spalten = new Map<number, number[]>(),
     zeilen = new Map<number, number[]>();
@@ -72,6 +82,10 @@ function ausZellen(orte: Zelle[]): string[] {
     zeilen.set(r, [...(zeilen.get(r) || []), c]);
   }
   const aus: string[] = [];
+  const merke = (beschriftung: string, sorte: Sorte, wert: string) => {
+    if (sammeln && sorte === 'ort' && istOrt(beschriftung, wert)) sammeln.add(wert);
+    else aus.push(wert);
+  };
   for (const o of orte) {
     const sorte = sorteVon(o.text);
     if (!sorte) continue;
@@ -86,19 +100,20 @@ function ausZellen(orte: Zelle[]): string[] {
       continue;
     // Beschriftung links: der nächste Wert in derselben Zeile (verbundene Zellen lassen Lücken).
     const rechts = (zeilen.get(o.r) || []).filter((c) => c > o.c && c <= o.c + 4).sort((a, b) => a - b)[0];
-    if (rechts && passt(sorte, zelle.get(`${o.r},${rechts}`)!)) aus.push(putzen(zelle.get(`${o.r},${rechts}`)!));
+    if (rechts && passt(sorte, zelle.get(`${o.r},${rechts}`)!))
+      merke(o.text, sorte, putzen(zelle.get(`${o.r},${rechts}`)!));
     // Kopfzeile: alles darunter, bis zur nächsten Beschriftung. Steht direkt darunter eine, ist es ein Formular mit Beschriftung links.
     for (const r of (spalten.get(o.c) || []).filter((x) => x > o.r).sort((a, b) => a - b)) {
       const text = zelle.get(`${r},${o.c}`)!;
       if (sorteVon(text)) break;
-      if (passt(sorte, text)) aus.push(putzen(text));
+      if (passt(sorte, text)) merke(o.text, sorte, putzen(text));
     }
   }
   return aus;
 }
 
 /** Schreibprogramm: jede Tabellenzelle ist ein eigener Absatz. Eine Reihe von Köpfen, danach die Werte in derselben Reihenfolge. */
-function ausAbsaetzen(teile: Teil[]): string[] {
+function ausAbsaetzen(teile: Teil[], sammeln?: Orte): string[] {
   const aus: string[] = [],
     t = teile.map((x) => x.text);
   for (let i = 0; i < t.length; i++) {
@@ -108,11 +123,13 @@ function ausAbsaetzen(teile: Teil[]): string[] {
     const sorten = t.slice(i, i + n).map(sorteVon);
     if (sorten.some(Boolean)) {
       for (let z = i + n; z < t.length && !istKopf(t[z]); z += n) {
-        const reihe = sorten.map((s, k) => ({ s, w: t[z + k] ?? '' })).filter((x) => x.s);
+        const reihe = sorten.map((s, k) => ({ s, w: t[z + k] ?? '', kopf: t[i + k] })).filter((x) => x.s);
         const gut = reihe.filter((x) => passt(x.s!, x.w));
         // Mehrere Köpfe: die Tabelle endet, wo die Reihe nicht mehr passt. Ein Kopf allein: nur der eine Wert danach.
         if (!gut.length || (z > i + n && gut.length < reihe.length)) break;
-        aus.push(...gut.map((x) => putzen(x.w)));
+        for (const x of gut)
+          if (sammeln && x.s === 'ort' && istOrt(x.kopf, putzen(x.w))) sammeln.add(putzen(x.w));
+          else aus.push(putzen(x.w));
         if (n === 1) break;
       }
     }
@@ -125,24 +142,29 @@ export const ANGABEN_MAX = 2000;
 /** So viele Zellen einer Zeile zählen: jede wird mit jeder verglichen, 20 000 in einer Zeile hielten die App über eine Minute an. */
 const ZELLEN_MAX = 300;
 /** Werte aus Tabellen, die ihre Beschriftung als persönlich ausweist. Sie gelten danach überall: auch in der Frage und einzeln gelesen. */
-export function angabenAusTabelle(teile: Teil[]): string[] {
+export function angabenAusTabelle(teile: Teil[], orte?: Orte): string[] {
   const zellen = teile.flatMap((t): Zelle[] => {
     const m = ZELLE.exec(t.ort);
     return m ? [{ r: Number(m[2]), c: spalte(m[1]), text: t.text }] : [];
   });
-  return [...new Set(zellen.length ? ausZellen(zellen) : ausAbsaetzen(teile))].slice(0, ANGABEN_MAX);
+  return [...new Set(zellen.length ? ausZellen(zellen, orte) : ausAbsaetzen(teile, orte))].slice(0, ANGABEN_MAX);
 }
 
 /** Trennzeichen einer Tabelle, die als Text dasteht. Komma und Leerzeichen kommen auch in Sätzen vor: dort muss eine Zeile aus
  *  mindestens zwei Köpfen den Anfang machen. */
-const TRENNER: Array<{ da: RegExp; teilen: (zeile: string, spalten: number) => string[]; streng: boolean }> = [
+const TRENNER: Array<{
+  da: RegExp;
+  teilen: (zeile: string, spalten: number) => string[];
+  streng: boolean;
+  satz?: boolean;
+}> = [
   { da: /\t/, teilen: (z) => z.split('\t'), streng: false },
   { da: /;/, teilen: (z) => z.split(';'), streng: false },
   { da: /\|/, teilen: (z) => z.replace(/^\s*\||\|\s*$/g, '').split('|'), streng: false },
   // „Name · Geburtsdatum · Ort“, „Name – …“, „Name / …“ (Fund der Privaten Akte, 23.12.2026): nur mit Leerzeichen daneben.
   { da: / [·•∙] /, teilen: (z) => z.split(/ [·•∙] /), streng: true },
-  { da: / [–—-] /, teilen: (z) => z.split(/ [–—-] /), streng: true },
-  { da: / \/ /, teilen: (z) => z.split(/ \/ /), streng: true },
+  { da: / [–—-] /, teilen: (z) => z.split(/ [–—-] /), streng: true, satz: true },
+  { da: / \/ /, teilen: (z) => z.split(/ \/ /), streng: true, satz: true },
   { da: /\S {2,}\S/, teilen: (z) => z.trim().split(/ {2,}/), streng: true },
   {
     da: /,/,
@@ -232,7 +254,7 @@ const SATZENDE =
  * Beschriftung reicht bis zum Doppelpunkt, ihr Wert bis zur nächsten Beschriftung. Kein Suchmuster über die ganze Zeile: die Zeit wächst nur
  * mit ihrer Länge.
  */
-function ausBeschriftung(zeile: string, nr: number, zeilen: string[]): string[] {
+function ausBeschriftung(zeile: string, nr: number, zeilen: string[], orte?: Orte): string[] {
   const aus: string[] = [];
   for (const stueck of zeile.split(/[;|\t]/)) {
     const teile = stueck.split(':'),
@@ -256,7 +278,8 @@ function ausBeschriftung(zeile: string, nr: number, zeilen: string[]): string[] 
         wert = putzen(wert).replace(/^[\s"'*_]+|[\s"'*_.]+$/g, '');
         if (sorte === 'zahl') wert = nurZahl(wert, vorn);
         if (sorte === 'ort') wert = nurOrt(wert);
-        if (passt(sorte, wert)) aus.push(wert);
+        if (passt(sorte, wert) && orte && sorte === 'ort' && istOrt(vorn, wert)) orte.add(wert);
+        else if (passt(sorte, wert)) aus.push(wert);
         else if (sorte === 'name') {
           // „Name: Mara Testfeld wohnt in …“: die großgeschriebenen Wörter am Anfang.
           const name = /^\p{Lu}[\p{L}'’-]{1,30}(?: \p{Lu}[\p{L}'’-]{1,30}){1,3}(?![\p{L}])/u.exec(wert)?.[0];
@@ -289,29 +312,47 @@ const zeilenVon = (text: string) =>
     .split(/\r?\n/)
     .filter((z) => !/^\[[^\]|;\t]{1,40}\]$/.test(z));
 /** Alles, was ein Text durch Beschriftungen verrät: in Zeilen und in Tabellen. */
-export const angabenAusText = (text: string): string[] =>
-  [...new Set([...angabenAusZeilen(text), ...angabenAusTextTabelle(text)])].slice(0, ANGABEN_MAX);
-export function angabenAusZeilen(text: string): string[] {
+export const angabenAusText = (text: string, orte?: Orte): string[] =>
+  [...new Set([...angabenAusZeilen(text, orte), ...angabenAusTextTabelle(text, orte)])].slice(0, ANGABEN_MAX);
+export function angabenAusZeilen(text: string, orte?: Orte): string[] {
   const zeilen = zeilenVon(text);
-  return [...new Set([...zeilen.flatMap(ausBeschriftung), ...namenNachPro(zeilen)])].slice(0, ANGABEN_MAX);
+  return [
+    ...new Set([...zeilen.flatMap((z, nr) => ausBeschriftung(z, nr, zeilen, orte)), ...namenNachPro(zeilen)]),
+  ].slice(0, ANGABEN_MAX);
 }
 /** Tabellen, die als Text dastehen: Semikolon, Tab, senkrechte Striche (auch Markdown), Komma, mehrere Leerzeichen. */
-export function angabenAusTextTabelle(text: string): string[] {
+export function angabenAusTextTabelle(text: string, orte?: Orte): string[] {
   const aus = new Set<string>(),
     zeilen = zeilenVon(text);
-  for (const { da, teilen, streng } of TRENNER) {
+  for (const { da, teilen, streng, satz } of TRENNER) {
     let block: Zelle[] = [],
       spalten = 0,
-      sorten: Sorte[] = [];
+      sorten: Sorte[] = [],
+      /** Je Spalte, was ihr Kopf sagt. */
+      koepfe: Array<Sorte | null> = [],
+      /** Zeile der Köpfe; steht gleich hinter ihnen eine Leerzeile, dann wohl hinter jeder Zeile (`luftig`). */
+      kopfzeile = -1,
+      luftig = false,
+      leer = false;
     const schluss = () => {
-      if (block.length) for (const w of ausZellen(block)) aus.add(w);
+      if (block.length) for (const w of ausZellen(block, orte)) aus.add(w);
       block = [];
       spalten = 0;
       sorten = [];
+      koepfe = [];
+      kopfzeile = -1;
+      luftig = false;
+      leer = false;
     };
     zeilen.forEach((zeile, r) => {
       // Trennzeile einer Markdown-Tabelle oder eine Leerzeile mitten darin.
-      if (/^[\s|:+=-]*$/.test(zeile)) return;
+      if (/^[\s|:+=-]*$/.test(zeile)) {
+        if (spalten && !zeile.trim()) {
+          if (r === kopfzeile + 1) luftig = true;
+          else if (!luftig || !zeilen[r - 1]?.trim()) leer = true;
+        }
+        return;
+      }
       const zellen = da.test(zeile)
         ? teilen(zeile, spalten)
             .slice(0, ZELLEN_MAX)
@@ -323,6 +364,15 @@ export function angabenAusTextTabelle(text: string): string[] {
             )
         : [];
       if (zellen.length < 2) return schluss();
+      // „ – “ und „ / “ stehen auch in gewöhnlichen Sätzen: dort endet die Tabelle an der Leerzeile, sonst würde der Text danach verdeckt
+      // (HS-WPP, 23.12.2026). Weiter geht sie nur, wenn unter „Telefon“ oder „Geburtsdatum“ wieder eine Nummer oder ein Datum steht.
+      if (
+        leer &&
+        satz &&
+        !(zellen.length === spalten && zellen.some((x, c) => koepfe[c] === 'zahl' && passt('zahl', x)))
+      )
+        schluss();
+      leer = false;
       if (streng && zellen.filter(istKopf).length >= 2 && zellen.some(sorteVon)) schluss();
       else if (streng && !spalten) return;
       const neu = zellen.map(sorteVon).filter((x): x is Sorte => Boolean(x));
@@ -330,6 +380,10 @@ export function angabenAusTextTabelle(text: string): string[] {
       // Eine Zelle fehlt oder ist zu viel: welche, sagt die Zeile nicht. Dann gilt jede Zelle, die zu irgendeinem Kopf passt.
       else if (spalten > 2 && zellen.length !== spalten)
         for (const x of zellen) if (sorten.some((k) => passt(k, x))) aus.add(putzen(x));
+      if (!spalten) {
+        kopfzeile = r;
+        koepfe = zellen.map(sorteVon);
+      }
       spalten ||= zellen.length;
       zellen.forEach((x, c) => {
         if (x) block.push({ r: r + 1, c: c + 1, text: x });
