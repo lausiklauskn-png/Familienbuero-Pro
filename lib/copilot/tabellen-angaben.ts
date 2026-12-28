@@ -138,16 +138,18 @@ function ausAbsaetzen(teile: Teil[], sammeln?: Orte): string[] {
   return aus;
 }
 
-/** Floskeln, die in einem Satz mit Gedankenstrichen stehen, nie ein Name. */
+/** Floskeln, die in einem Satz mit Gedankenstrichen stehen, nie ein Name. Nur als ganzes Wort: Bitter, Danker und Hinweiser heißen Leute. */
 const FLOSKEL =
-  /^(?:bitte|danke|vielen dank|besten dank|herzlich|liebe grüße|viele grüße|beste grüße|alles gute|mit |achtung|hinweis)/iu;
+  /^(?:bitte|danke|vielen dank|besten dank|herzlich|liebe grüße|viele grüße|beste grüße|alles gute|mit|achtung|hinweise?)(?![\p{L}'’-])/iu;
 /** Sieht die Zeile nach einer Leerzeile noch wie eine Zeile dieser Tabelle aus? Ein Name unter „Name“, eine Nummer unter „Telefon“, oder ein Ort,
  *  wenn unter „Name“ kein Satz steht. Hat sie mehr oder weniger Zellen als der Kopf, sagt niemand, wohin sie gehören: dann gilt jede für jede Spalte. */
 function wieEineZeile(zellen: string[], koepfe: Array<Sorte | null>): boolean {
   const gleich = zellen.length === koepfe.length,
     unter = (sorte: Sorte) =>
       gleich ? zellen.filter((_, c) => koepfe[c] === sorte) : koepfe.includes(sorte) ? zellen : [],
-    da = (sorte: Sorte) => unter(sorte).some((x) => passt(sorte, x) && !FLOSKEL.test(putzen(x)));
+    // Ein Wort allein („Herzlich – 3b“) kann ein Nachname sein: Passt die Zahl der Zellen zum Kopf, gilt es im Zweifel als Name.
+    floskel = (x: string) => FLOSKEL.test(x) && !(gleich && !x.includes(' ')),
+    da = (sorte: Sorte) => unter(sorte).some((x) => passt(sorte, x) && !floskel(putzen(x)));
   if (da('name') || da('zahl')) return true;
   // „ole von Beispiel – Am Markt“: kein sicherer Name, aber auch kein Satz.
   return da('ort') && unter('name').every((x) => !gleich || NICHTS.test(putzen(x)) || x.split(/\s+/).length <= 3);

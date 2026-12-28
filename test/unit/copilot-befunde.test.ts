@@ -362,6 +362,29 @@ describe('Nicht zu viel verdecken, zweiter Teil (HS-WPP, 23.12.2026, für 0.1.21
       for (const [klar, nie] of faelle) expect(hinaus(klar), klar).not.toMatch(nie);
     }
   });
+  it('1 · Nachnamen, die wie eine Floskel anfangen, bleiben nach einer Leerzeile verdeckt (Bitter, Danker)', () => {
+    const namen = 'Bitter,Bitterling,Danker,Dankert,Herzlich,Herzlicher,Mitter,Mittag,Achtunger,Hinweiser,Danke'.split(
+      ',',
+    );
+    for (const s of [' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ', '\t'])
+      for (const n of namen)
+        for (const klar of [
+          `Name${s}Klasse\nMara Testfeld${s}3b\n\n${n}${s}3b`,
+          `Klasse${s}Name\n3b${s}Mara Testfeld\n\n3b${s}${n}`,
+          `Name${s}Telefon${s}Klasse\nMara Testfeld${s}0431 987654${s}3b\n\n${n}${s}-${s}3b`,
+          // Zwei Wörter, und eine Zelle zu wenig: hier hilft nur die Wortgrenze.
+          ...(/^(?:Danke|Herzlich)$/.test(n)
+            ? []
+            : [
+                `Name${s}Klasse\nMara Testfeld${s}3b\n\n${n}, Mara${s}3b`,
+                `Name${s}Telefon${s}Klasse\nMara Testfeld${s}0431 987654${s}3b\n\n${n}${s}3b`,
+              ]),
+        ])
+          expect(hinaus(klar), klar).not.toMatch(new RegExp(`Mara|Testfeld|0431|${n}`));
+    // Eine Floskel aus mehreren Wörtern bleibt lesbar.
+    const satz = 'Vielen Dank – Ihr Team\nLiebe Grüße – bis Montag';
+    expect(hinaus(`Name – Klasse\nMara Testfeld – 3b\n\n${satz}`)).toContain(satz);
+  });
   it('1 · Orte in Tabellen: „kein“ am Ende der Zeile davor ist kein Artikel; klein geschriebene Namen', () => {
     expect(
       hinaus(
