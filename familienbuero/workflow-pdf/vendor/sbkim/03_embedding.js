@@ -96,6 +96,7 @@
   // Preis: eine wirklich verdorbene geteilte Kopie bleibt liegen, jeder Start
   // dieser App geht dann wieder über den zweiten Weg.
   var MODEL_CACHE_NAME = "transformers-cache"; // = transformers.js 2.17.2 hub.js
+  var MODEL_FILES = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_quantized.onnx"];
   var modelFallback = null; // null | {from, reason, droppedCacheEntries, sharedKept}
   var skipBrowserCache = false;
 
@@ -215,22 +216,18 @@
   // Liegt die Modelldatei schon auf dem Gerät? Im Zweifel: nein.
   async function modelOnDevice() {
     var file = EMBEDDING_MODEL + "/onnx/model_quantized.onnx";
-    var urls;
     var source = modelSource;
     if (source === "local") {
-      var own = absoluteUrl(modelRoot + file);
       // In der App ausgeliefert (APK/Desktop): kein Netz nötig.
-      if (/^(file|capacitor):/.test(own) || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(own)) return true;
-      urls = [own];
-    } else {
-      urls = [absoluteUrl(LOCAL_MODEL_ROOT + file), "https://huggingface.co/" + EMBEDDING_MODEL + "/resolve/main/onnx/model_quantized.onnx"];
+      if (/^(file|capacitor):|^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(absoluteUrl(modelRoot + file))) return true;
     }
-    try {
-      if (!global.caches || typeof global.caches.open !== "function") return false;
-      var cache = await global.caches.open(MODEL_CACHE_NAME);
-      var keys = await cache.keys();
-      return keys.some(function (k) { return urls.indexOf((k && k.url) || String(k)) !== -1; });
-    } catch (_e) { return false; }
+    // Wird der Zwischenspeicher übergangen (kaputte geteilte Kopie), hieße
+    // jedes Laden: herunterladen.
+    if (skipBrowserCache) return false;
+    var urls = source === "local" ? [absoluteUrl(modelRoot + file)]
+      : [absoluteUrl(LOCAL_MODEL_ROOT + file), "https://huggingface.co/" + EMBEDDING_MODEL + "/resolve/main/onnx/model_quantized.onnx"];
+    var stored = await storedUrls();
+    return urls.some(function (u) { return stored.indexOf(u) !== -1; });
   }
 
   function isReady() {
@@ -360,6 +357,35 @@
     }
   }
 
+  // Hält ein Server die Anfrage zu lange, zählt er als „nicht da" — das Laden
+  // weicht dann aus, statt zu scheitern.
+  function probeInTime(root) {
+    return withDeadline(probeTimeoutMs, function () { return probeModelRoot(root); })
+      .catch(function () { return false; });
+  }
+
+  // Adressen im Zwischenspeicher; bei Fehler oder Fristablauf leer.
+  async function storedUrls() {
+    try {
+      if (!global.caches || typeof global.caches.open !== "function") return [];
+      return await withDeadline(probeTimeoutMs, async function () {
+        var cache = await global.caches.open(MODEL_CACHE_NAME);
+        return (await cache.keys()).map(function (k) { return (k && k.url) || String(k); });
+      });
+    } catch (_e) { return []; }
+  }
+
+  // Liegt von dieser Wurzel ALLES da, was zum Laden gebraucht wird? Eine
+  // übergangene (kaputte) Kopie zählt nicht.
+  async function completeCopy(root) {
+    if (skipBrowserCache) return false;
+    var stored = await storedUrls();
+    if (!stored.length) return false;
+    return MODEL_FILES.every(function (f) {
+      return stored.indexOf(absoluteUrl(root + EMBEDDING_MODEL + "/" + f)) !== -1;
+    });
+  }
+
   async function detectModelSource() {
     modelRoot = LOCAL_MODEL_ROOT;
     if (!global || typeof global.fetch !== "function") return "remote";
@@ -367,7 +393,9 @@
     if (eigen) roots.push(eigen);
     if (roots.indexOf(LOCAL_MODEL_ROOT) === -1) roots.push(LOCAL_MODEL_ROOT);
     for (var i = 0; i < roots.length; i++) {
-      if (await probeModelRoot(roots[i])) { modelRoot = roots[i]; return "local"; }
+      // Antwortet der Server nicht (rechtzeitig), geht die eigene Kopie vor:
+      // vor jedem Ausweichen im Zwischenspeicher nachsehen.
+      if (await probeInTime(roots[i]) || await completeCopy(roots[i])) { modelRoot = roots[i]; return "local"; }
     }
     return "remote";
   }
@@ -681,7 +709,7 @@
   // Die Quelle wird EINMAL je Laden bestimmt. Antwortet die Probe nie, gibt es
   // einen Fehler, keinen Wechsel der Quelle.
   async function determineSource() {
-    modelSource = await withDeadline(probeTimeoutMs, function () { return detectModelSource(); });
+    modelSource = await detectModelSource();
     return modelSource;
   }
 

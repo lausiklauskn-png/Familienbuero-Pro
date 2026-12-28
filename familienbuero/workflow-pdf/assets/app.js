@@ -290,7 +290,7 @@
     // Dokumente, damit jeder Ordner-Knopf seine Trefferzahl zeigt; angezeigt nur der gewählte Ordner.
     const such = SU.anfrage(S.suche);
     // Seitentext erst für die Suche lesen (Pro-Umbau 5): ohne Suche öffnet die Bibliothek kein PDF
-    if (such.length && S.docs.some(d => !TEXTE.has(d.id))) texteNachholen();
+    if (such.length && S.docs.some(d => !TEXTE.has(d.id))) texteNachholen().catch(() => {});
     const FUND = new Map();
     if (such.length) for (const d of S.docs) {
       const ordn = S.ordner.find(x => x.id === d.folderId);
@@ -488,7 +488,7 @@
       document.head.appendChild(el);
     });
   }
-  /* Modul 03 (Sage 75948e77) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
+  /* Modul 03 (Sage f172cde5) hat eigene Fristen in Wachzeit: Antwortet der Rechenteil nicht, fragt es einmal nach, beendet ihn und lädt beim nächsten Aufruf frisch,
      aber nur, was schon auf dem Gerät liegt. Die App stellt die Fristen nur ein (Bauregel § 10: 20 s je Abschnitt; ist das Gerät gemessen, das Zehnfache davon) und
      startet nie selbst einen zweiten Rechenteil daneben. */
   const jeAbschnitt = () => Math.round(BD.jeAbschnitt(BED.msStueck));
@@ -500,6 +500,7 @@
     finally { window.removeEventListener('sbkim:embedding-progress', ruf); }
   }
   const modellInit = () => mitFortschritt(() => window.SbkimEmbedding.init(fristen()));
+  window.WFP.modellBereit = () => modellBereit();   // für netz.js: nie ungefragt aus dem Netz
   const modellFehlt = () => Object.assign(new Error('Modell liegt nicht auf dem Gerät'), { code: 'modell_nicht_auf_dem_geraet' });
   const verstummt = e => !!e && (e.stumm || e.code === 'zeitueberschreitung' || e.code === 'rechenteil_ausgefallen');
   // Beim Öffnen lädt nur, was gespeichert ist (Bauregel § 5); das Modell erst, wenn gerechnet wird. Nie ungefragt aus dem Netz.
@@ -508,7 +509,7 @@
   function modellBereit() {
     if (window.SbkimEmbedding.isReady()) return Promise.resolve();
     return _modellLauf || (_modellLauf = (async () => {
-      if (!await modellDa()) throw modellFehlt();
+      await quelleSetzen(false);
       BED.modellLaedt = true; bedeutungZeichnen(); await modellInit();
     })().finally(() => { _modellLauf = null; BED.modellLaedt = false; bedeutungZeichnen(); }));
   }
@@ -522,7 +523,7 @@
         catch (e) {
           if (BED.zustand === 'aus' || versuch++) throw e;
           if (verstummt(e)) { BED.neustart = true; bedeutungZeichnen(); }
-          if (e.stumm && window.SbkimEmbedding.reload) { if (!await modellDa()) throw modellFehlt(); await mitFortschritt(() => window.SbkimEmbedding.reload()); }
+          if (e.stumm && window.SbkimEmbedding.reload) { await quelleSetzen(false); await mitFortschritt(() => window.SbkimEmbedding.reload()); }
         }
       }
     } finally { if (BED.neustart) { BED.neustart = false; bedeutungZeichnen(); } }
@@ -530,26 +531,29 @@
   // Das Modell rechnet nicht: die Suche nach Bedeutung steht, die nach Wörtern geht weiter. Nie „bereit“, bis „Erneut versuchen“ gelingt.
   function modellTot(e) {
     if (BED.zustand === 'aus') return;
-    BED.zustand = 'fehler'; BED.fehlerArt = e && e.code === 'modell_nicht_auf_dem_geraet' ? 'fehlt' : verstummt(e) ? 'stumm' : ''; BED.fehler = String((e && e.message) || e).slice(0, 200); BED._lauf = null; BED.modellTot = true; BED.fehlerZahl = null;
+    BED.zustand = 'fehler'; BED.fehlerArt = e && e.code === 'modell_nicht_auf_dem_geraet' ? 'fehlt' : verstummt(e) ? 'stumm' : ''; BED.fehler = String((e && e.message) || e).slice(0, 200); BED._lauf = null; BED.modellTot = true; BED.fehlerZahl = null; BED.haengt = !!(e && e.stumm);
     bedeutungZeichnen(); if (String(S.suche || '').trim() && $('sc-bib').classList.contains('on')) zeichneBibliothek();
   }
   /* „Erneut versuchen“: liegt das Modell nicht mehr da oder antwortet das vom Gerät auch frisch geladen nicht, wird vor einem Download gefragt. Nach „Nicht laden“
      geht nichts hinaus; liegt es noch auf dem Gerät, wird es von dort noch einmal versucht. */
-  async function bedErneut() {
-    const da = await modellDa(), E = window.SbkimEmbedding, ausOrdner = BED.fehlerArt === 'stumm' && !BED.ohneOrdner && !!(E && E.getModelSource && E.getModelSource() === 'local');
+  let _erneut = null;   // ein zweiter Tipp, während noch nachgesehen oder gefragt wird, öffnet keine zweite Frage
+  const bedErneut = () => _erneut || (_erneut = bedErneutLauf().finally(() => { _erneut = null; }));
+  async function bedErneutLauf() {
+    let erlaubt = false; const da = await modellDa(), E = window.SbkimEmbedding, ausOrdner = BED.fehlerArt === 'stumm' && !BED.ohneOrdner && !!(E && E.getModelSource && E.getModelSource() === 'local');
     if (BED.modellTot && (!da || ausOrdner)) {
       const ja = await frage('Das Sprachmodell antwortet nicht', '<p>' + h('Das Modell auf dem Gerät antwortet nicht. Neu aus dem Netz laden (rund 135 MB)?') + '</p>', 'Neu laden', 'Nicht laden');
-      if (!ja && !da) return; if (ja && ausOrdner) BED.ohneOrdner = true;   // dann nicht wieder dieselbe Kopie
+      if (!ja && !da) return; erlaubt = ja; if (ja && ausOrdner) BED.ohneOrdner = true;   // dann nicht wieder dieselbe Kopie
     }
-    return bedeutungStarten({ einordnen: !EINST.bedAngehalten });
+    _erneut = null;   // ab hier wacht bedeutungStarten selbst; das Einordnen danach darf den Knopf nicht sperren
+    return bedeutungStarten({ einordnen: !EINST.bedAngehalten, erlaubt });
   }
   const bedFehlerHtml = () => (BED.fehlerArt === 'stumm' ? h('Das Sprachmodell antwortet nicht, auch nach einem neuen Start. Gesucht wird nur nach den Wörtern.')
     : BED.fehlerArt === 'fehlt' ? h('Das Sprachmodell antwortet nicht und liegt nicht mehr auf dem Gerät. „Erneut versuchen“ lädt es neu, rund 135 MB. Gesucht wird nur nach den Wörtern.')
       : BED.fehlerZahl ? h(BED.fehlerZahl[0] + ' von ' + BED.fehlerZahl[1] + ' Dokumenten konnten nicht eingeordnet werden:') + ` <span data-kein-ue>${h(BED.fehler)}</span>`
       : `Suche nach Bedeutung ging nicht: <span data-kein-ue>${h(BED.fehler)}</span>`);
   async function modulLaden() {
-    // Sprachmodell vom eigenen Server (Klaus 2026-10-13); antwortet er nicht, nimmt Modul 03 Hugging Face
-    if (BED.ohneOrdner) window.SBKIM_MODEL_ROOT = ''; else if (!window.SBKIM_MODEL_ROOT) window.SBKIM_MODEL_ROOT = 'https://family-projekt.de/models/';
+    // Sprachmodell vom eigenen Server (Klaus 2026-10-13), außer auf dem Gerät liegt schon eine vollständige Kopie der anderen Quelle
+    const q = await modellQuelle(); window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();   // Antwortet der eigene Server nicht, nimmt Modul 03 Hugging Face
     if (!window.SbkimEmbedding) await skriptLaden('vendor/sbkim/03_embedding.js?v=4');
     if (!window.SbkimMatch) await skriptLaden('vendor/sbkim/04_match.js?v=2');
     if (!window.SbkimEmbedding || !window.SbkimMatch) throw new Error('Modul 03/04 nicht geladen');
@@ -596,6 +600,7 @@
         + '<button class="knopf klein" type="button" data-bed-mehr title="Suche nach Bedeutung: Einstellungen" aria-label="Suche nach Bedeutung: Einstellungen">⚙️</button>';
     }
     else html = `<span class="bed-t bed-fehler" data-bed-text>⚠️ ${bedFehlerHtml()}</span><button class="knopf klein" type="button" data-bed-nochmal>↻ Erneut versuchen</button><button class="knopf klein" type="button" data-bed-mehr>⚙️</button>`;
+    if (BED.wartetAblage && z !== 'aus' && z !== 'fehler') html += `<span class="bed-t" data-bed-wartet>${h('Der Speicher der App ist gerade nicht erreichbar, zum Beispiel weil sie gesperrt ist. Danach geht es von selbst weiter.')}</span>`;
     if (BED.speicherVoll && (z === 'bereit' || z === 'ordnet')) html += `<span class="bed-t bed-fehler" data-bed-speicher>${h('Der Speicher des Geräts nimmt das Eingeordnete nicht auf. Es gilt nur, bis du die App schließt.')}</span>`;
     l.innerHTML = html;
     const b = sel => l.querySelector(sel);
@@ -639,14 +644,30 @@
      Suche aus, startet weiterhin nichts. */
   /* Beim Öffnen nur, wenn das Modell noch auf dem Gerät liegt: Der Browser räumt seinen Vorrat bei wenig Platz, und ein Download (rund 135 MB) startet nie von
      selbst. Fehlt es, steht das Angebot da wie bei ausgeschalteter Suche; ein Tipp lädt es neu. Liegt das Modell bei der App selbst (Hülle), ist es immer da. */
-  async function modellDa() {
-    const w = window.SBKIM_MODEL_ROOT; if (w) { try { if (new URL(w, location.href).origin === location.origin) return true; } catch (_) {} }
-    try { return (await (await caches.open('transformers-cache')).keys()).some(r => /multilingual-e5-small\/.*\.onnx/.test(r.url)); } catch (_) { return false; }
+  /* Aus welcher Quelle lässt sich laden, ohne etwas herunterzuladen? Ergebnis: die Angabe für SBKIM_MODEL_ROOT ('' = die Kopie von Hugging Face), null = es liegt
+     keine vollständige Kopie da. Modul 03 fragt immer zuerst die Wurzel, die dort steht, und prüft nur sie. Liegt nur die Kopie der anderen Quelle auf dem Gerät,
+     lüde es sonst neu, deshalb wird die Wurzel vor jedem Laden nach dieser Antwort gesetzt. */
+  const MODELL_PFAD = 'Xenova/multilingual-e5-small/', MODELL_DATEIEN = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'], EIGENER_SERVER = 'https://family-projekt.de/models/';
+  let _wurzel = '';
+  const wurzel = () => (_wurzel = window.SBKIM_MODEL_ROOT || _wurzel || EIGENER_SERVER);   // die eingestellte Wurzel (App, Klebstoff oder Hülle), auch wenn gerade '' gilt
+  async function modellQuelle() {
+    const w = wurzel(); let u; try { u = new URL(w.endsWith('/') ? w : w + '/', location.href); } catch (_) {}
+    // Liegt es bei der App selbst oder in einem Ordner, den die Hülle freigibt: nachsehen, ob es wirklich da ist (Ordner gelöscht, Karte entnommen). Das geht nicht ins Netz.
+    if (u && u.origin === location.origin && !BED.ohneOrdner) { try { const a = (await BD.wachFrist(fetch(u.href + MODELL_PFAD + 'config.json', { cache: 'no-store' }), 5000)).v; if (a.ok && (await a.text()).trim()[0] === '{') return w; } catch (_) {} }
+    let da; try { da = new Set((await (await caches.open('transformers-cache')).keys()).map(r => r.url)); } catch (_) { return null; }
+    const ganz = basis => MODELL_DATEIEN.every(f => da.has(basis + f));
+    return u && !BED.ohneOrdner && ganz(u.href + MODELL_PFAD) ? w : ganz('https://huggingface.co/' + MODELL_PFAD + 'resolve/main/') ? '' : null;
+  }
+  const modellDa = async () => (await modellQuelle()) !== null;
+  // Vor jedem Laden. erlaubt: Der Nutzer hat dem Download gerade zugestimmt; sonst nur vom Gerät.
+  async function quelleSetzen(erlaubt) {
+    const q = await modellQuelle(); if (q === null && !erlaubt) throw modellFehlt();
+    window.SBKIM_MODEL_ROOT = q !== null ? q : BED.ohneOrdner ? '' : wurzel();
   }
   async function bedeutungBeimStart() { if (await modellDa() && BED.zustand === 'aus' && EINST.bedeutung) return bedeutungStarten({ einordnen: false }); }
   function bedeutungStarten(opt) {
     if (BED._lauf) return BED._lauf;
-    const einordnen = !opt || opt.einordnen !== false;
+    const einordnen = !opt || opt.einordnen !== false, erlaubt = !opt || !!opt.erlaubt;   // ohne Angabe: der Tipp auf „Modell laden“
     if (einordnen && EINST.bedAngehalten) { EINST.bedAngehalten = false; einstSpeichern(); }
     BED.zustand = 'laedt'; BED.fehler = ''; BED.dateien = new Map(); BED.stand = { prozent: null, geladen: 0, gesamt: 0, datei: '' }; bedeutungZeichnen();
     if (!_bedFort) {
@@ -659,8 +680,10 @@
     }
     const lauf = BED._lauf = (async () => {
       const neu = BED.modellTot; await modulLaden();
-      // Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Nach einem Ausfall verwirft reload() den alten Rechenteil.
-      if (neu && window.SbkimEmbedding.reload) await mitFortschritt(() => window.SbkimEmbedding.reload()); else if (neu || einordnen || netzAn()) await modellInit();
+      /* Beim Öffnen reicht, was gespeichert ist; geladen wird das Modell beim ersten Rechnen (modellBereit). Nach einem Ausfall: reload() darf herunterladen, also nur
+         mit Zustimmung oder wenn der alte Rechenteil noch hängt (dann liegt eine vollständige Kopie da). Sonst init(): Nach einem Ausfall bleibt Modul 03 dabei am Gerät. */
+      const laden = neu || einordnen || netzAn(); if (laden) await quelleSetzen(erlaubt);
+      if (neu && window.SbkimEmbedding.reload && (erlaubt || BED.haengt)) await mitFortschritt(() => window.SbkimEmbedding.reload()); else if (laden) await modellInit();
       if (BED._lauf !== lauf) return;
       if (!BED.msStueck && EINST.bedMsStueck) { BED.msStueck = EINST.bedMsStueck; BED.gemessen = 32; }
       BED.modellTot = false; BED.speicherVoll = false; BED.gescheitert.clear(); BED.modell = BD.kennung(window.SbkimEmbedding); BED.dim = BD.laenge(window.SbkimEmbedding);
@@ -700,7 +723,7 @@
       BED.hg = BED.still ? null : await hgBeginnen('einordnen', 'Einordnen läuft');   // still: keine Mitteilung für jedes neue Dokument
       if (BED.hg) BED.hg.signal.addEventListener('abort', () => { BED.stopp = true; bedeutungZeichnen(); }, { once: true });
       try { await vektorenNachholen(nur); }
-      catch (e) { console.warn('Einordnen', e); modellTot(e); if (BED.zustand === 'fehler') { BED.fehlerZahl = [offeneEinordnen().length, S.docs.length]; bedeutungZeichnen(); } }   // nie still zurück auf „bereit“
+      catch (e) { if (!(e && e.angehalten)) { console.warn('Einordnen', e); modellTot(e); if (BED.zustand === 'fehler') { BED.fehlerZahl = [offeneEinordnen().length, S.docs.length]; bedeutungZeichnen(); } } }   // nie still zurück auf „bereit“
       finally {
         if (BED.hg) { BED.hg.ende(); BED.hg = null; }
         const angehalten = BED.stopp, warStill = BED.still;
@@ -754,19 +777,47 @@
      und die GEMESSENE Zeit je Seite — geschätzt wird erst, wenn etwas gemessen ist. */
   const VEK_BLOCK = 64;
   const blockId = (id, b) => id + '#' + String(b).padStart(5, '0');
+  /* Lesen und Schreiben, wenn die Ablage gesperrt sein kann (Tresor der Pro-App). Gesperrt ist kein Fehler: Es wird gewartet und danach dieselbe Arbeit gemacht.
+     Woran man es erkennt: Die Hülle sagt es (WFP.speicherGesperrt() === true), die Ablage meldet es, oder eine fremde Ablage antwortet nicht; der Tresor lässt Aufrufe
+     während der Sperre absichtlich offen. Alles andere kommt als Fehler heraus. frist 0 = keine. ab() === true: nicht weiter warten (Fehler mit „angehalten“). */
+  const ABLAGE_ZU = /VAULT_RECOVERY_REQUIRED|VAULT_GATE_NOT_READY|VAULT_LOCKED|gesperrt/i, ABLAGE_TAKT = 1000;
+  const fremdeAblage = () => typeof DB.aendern !== 'function';
+  function ablageGesperrt(e) {
+    try { if (typeof WFP.speicherGesperrt === 'function' && WFP.speicherGesperrt() === true) return true; } catch (_) {}
+    return !!e && ((!!e.stumm && fremdeAblage()) || ABLAGE_ZU.test(String(e.code || '') + ' ' + String(e.message || e)));
+  }
+  async function ablage(fn, frist, ab) {
+    const halt = () => { if (ab && ab()) throw Object.assign(new Error('angehalten'), { angehalten: true }); };
+    let mein = 0; const wartet = an => { if (mein === an) return; mein = an; const vorher = !!BED.wartetAblage; BED.wartetAblage = (BED.wartetAblage || 0) + (an ? 1 : -1); if (vorher !== !!BED.wartetAblage) bedeutungZeichnen(); };
+    const oderHalt = async p => { let uhr; try { return await Promise.race([p, new Promise((_, nein) => { uhr = setInterval(() => { try { halt(); } catch (e) { nein(e); } }, 250); })]); } finally { clearInterval(uhr); } };
+    try {
+      for (let nochmal = fremdeAblage(); ;) {
+        const p = Promise.resolve().then(fn); p.catch(() => {});
+        try { return frist ? (await BD.wachFrist(p, frist)).v : await oderHalt(p); }
+        catch (e) {
+          if (e && e.angehalten) throw e;
+          if (!ablageGesperrt(e)) { if (!nochmal) throw e; nochmal = false; continue; }   // Sperrt der Tresor mitten in der Arbeit, kommt zuerst irgendein Fehler, erst der nächste Aufruf nennt den Grund
+          wartet(1);
+          if (e.stumm) { try { return await oderHalt(p); } catch (e2) { if (e2.angehalten || !ablageGesperrt(e2)) throw e2; } }
+          halt(); await new Promise(ok => setTimeout(ok, ABLAGE_TAKT)); halt();
+        }
+      }
+    } finally { wartet(0); }
+  }
+  const bedHalt = () => BED.zustand === 'aus' || BED.stopp;
   async function vektorenAusSpeicher() {
     if (BED.speicherGelesen) return;
     /* In Stücken: das Lesen insgesamt hat keine Grenze, nur ein Stillstand. Kommt nichts mehr, wird weitergesucht mit dem, was da ist, und nichts mehr geschrieben
        (sonst überschriebe eine halbe Liste die ganze). Eine Ablage ohne „teile“ (Tresor) liest alles in einem Zug und bekommt mehr Zeit. */
     const alle = []; let halb = false;
     try {
-      if (typeof DB.teile !== 'function') alle.push(...(await BD.wachFrist(DB.all('vektoren'), WFP.speicherFrist * 4)).v);
+      if (typeof DB.teile !== 'function') alle.push(...await ablage(() => DB.all('vektoren'), WFP.speicherFrist * 4, bedHalt));
       else {
-        const ids = (await BD.wachFrist(DB.keys('vektoren'), WFP.speicherFrist)).v, je = 400;
-        for (let i = 0; i < ids.length; i += je * 4) for (const s of (await BD.wachFrist(Promise.all([0, 1, 2, 3].filter(k => i + k * je < ids.length).map(k => DB.teile('vektoren', i + k ? ids[i + k * je - 1] : null, je))), WFP.speicherFrist)).v) alle.push(...s);
+        const ids = await ablage(() => DB.keys('vektoren'), WFP.speicherFrist, bedHalt), je = 400;
+        for (let i = 0; i < ids.length; i += je * 4) for (const s of await ablage(() => Promise.all([0, 1, 2, 3].filter(k => i + k * je < ids.length).map(k => DB.teile('vektoren', i + k ? ids[i + k * je - 1] : null, je))), WFP.speicherFrist, bedHalt)) alle.push(...s);
       }
     }
-    catch (e) { console.warn('Vektoren lesen', e); BED.speicherVoll = halb = true; }
+    catch (e) { if (e && e.angehalten) throw e; console.warn('Vektoren lesen', e); BED.speicherVoll = halb = true; }
     const koepfe = new Map(), bloecke = new Map();
     for (const r of alle) {
       const i = r.id.indexOf('#');
@@ -791,9 +842,9 @@
   /* Vektoren schreiben. Geht es nicht oder hängt es (Speicher voll), geht es im Arbeitsspeicher weiter, mit Hinweis; bis zum nächsten eigenen Tipp wird nichts
      mehr geschrieben: ein halb geräumter Bestand mit neuem Kopf gälte sonst als ganz. */
   async function vekSichern(fn) {
-    if (BED.speicherVoll) return;
-    try { if (await WFP.mitFrist(fn())) return; } catch (e) { console.warn('Einordnen speichern', e); }
-    BED.speicherVoll = true; bedeutungZeichnen();
+    if (BED.speicherVoll) return false;
+    try { await ablage(fn, WFP.speicherFrist, bedHalt); return true; } catch (e) { if (e && e.angehalten) return false; console.warn('Einordnen speichern', e); }
+    BED.speicherVoll = true; bedeutungZeichnen(); return false;
   }
   let _vekLauf = null, _vekNochmal = false;
   // Eine Antwort zählt nur, wenn zu jedem Text ein brauchbarer Vektor da ist
@@ -812,7 +863,7 @@
       do {
         _vekNochmal = false;
         if (nur) { for (const d of S.docs.slice()) if (nur.has(d.id)) { await einordnenPause(); if (BED.stopp) return; await textHolen(d); } } else await texteNachholen();
-        await vektorenAusSpeicher();
+        try { await vektorenAusSpeicher(); } catch (e) { if (e && e.angehalten) return; throw e; }
         const plan = [], pause = luft();
         for (const d of S.docs.slice()) {
           if (nur && !nur.has(d.id)) continue;
@@ -854,10 +905,11 @@
             const n = e.st.length;
             if (n % VEK_BLOCK === 0 || n === st.length) {
               const b = Math.floor((n - 1) / VEK_BLOCK);
-              await vekSichern(async () => {
+              const gut = await vekSichern(async () => {
                 await DB.put('vektoren', { id: blockId(d.id, b), st: e.st.slice(b * VEK_BLOCK, (b + 1) * VEK_BLOCK) });
                 await DB.put('vektoren', { id: d.id, sig, n: st.length, fertig: n, stand });
               });
+              if (!gut && !BED.speicherVoll) { e.st.length = Math.min(n, b * VEK_BLOCK); return; }   // beim Warten auf die Ablage angehalten: nur das Gespeicherte gilt
             }
             const letzte = e.st[n - 1];
             BED.ordnet = { dok: i + 1, doks: plan.length, name: d.name, seite: letzte && letzte.page != null ? letzte.page + 1 : 1, seiten: d.pages.length || 1, fertig, gesamt,
@@ -1018,8 +1070,9 @@
     if (BKA()) { try { await BKA().setzen(id, seiten); } catch (_) {} } }
   const BKA = () => window.WFP && WFP.BriefkopfAnsicht && WFP.Briefkopf ? WFP.BriefkopfAnsicht : null;
   // Seitentext EINES Dokuments: aus der Datei lesen und merken; vorher (textHolen) im Speicher nachsehen
+  const bedHaltText = () => !!BED.einLauf && BED.stopp;
   async function textLesen(d) {
-    const b = await DB.getFile(d.id); if (!b) { TEXTE.set(d.id, []); return false; }   // ohne Datei: nicht bei jeder Suche neu lesen
+    const b = await ablage(() => DB.getFile(d.id), 0, bedHaltText); if (!b) { TEXTE.set(d.id, []); return false; }   // ohne Datei: nicht bei jeder Suche neu lesen
     let pdf = null;
     try { pdf = await pdfjsLib.getDocument({ data: b.slice(0) }).promise; await textAblegen(d.id, await seitenText(pdf)); }
     catch (_) { TEXTE.set(d.id, []); }   // unlesbar: nicht bei jedem Öffnen neu versuchen
@@ -1028,7 +1081,7 @@
   }
   async function textHolen(d) {
     if (TEXTE.has(d.id)) return;
-    let r = null; try { r = await DB.get('texte', d.id); } catch (_) {}
+    let r = null; try { r = await ablage(() => DB.get('texte', d.id), 0, bedHaltText); } catch (e) { if (e && e.angehalten) throw e; }
     if (r && !TEXTE.has(d.id)) TEXTE.set(d.id, SU.vorbereiten(r.seiten)); else if (!r) await textLesen(d);
   }
   // Lange Schleifen geben alle 10 ms einmal ab, damit die Seite bedienbar bleibt
@@ -1041,7 +1094,7 @@
       // (Pro-Umbau 5: seit die Suche den Text erst nachholt, blieb die erste Suche nach dem Neuladen sonst leer stehen —
       // gefunden von tests/bildbeschreibung.mjs in der CI, lokal war der Speicher schneller als die Probe.)
       let neu = false; const pause = luft();
-      try { for (const r of await DB.all('texte')) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); } } catch (_) {}
+      try { for (const r of await ablage(() => DB.all('texte'), 0, bedHaltText)) if (!TEXTE.has(r.id)) { TEXTE.set(r.id, SU.vorbereiten(r.seiten)); neu = true; await pause(); } } catch (e) { if (e && e.angehalten) throw e; }
       for (const d of S.docs.slice()) {
         if (TEXTE.has(d.id)) continue;
         if (await textLesen(d)) neu = true; else continue;

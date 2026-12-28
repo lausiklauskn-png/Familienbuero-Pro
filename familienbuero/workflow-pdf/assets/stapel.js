@@ -346,7 +346,7 @@
     return ziel.save();
   }
   const KOPIE_KEY = 'wfpdf_lesbare_kopie_v1';
-  const KOPIE_HINWEIS = 'Diese Kopien sind nicht verschlüsselt – Ordner nur auf eigenem Speicher wählen (z. B. SD-Karte, SSD, USB-Stick), nicht in einer fremden Cloud.';
+  const KOPIE_HINWEIS = 'Diese Kopien sind gewöhnliche PDF-Dateien. Jeder mit Zugriff auf den Ordner kann sie lesen. Wähle nur eigenen Speicher (z. B. SD-Karte, SSD, USB-Stick), keine fremde Cloud.';
   function kopieWahl() { try { return Object.assign({ an: false, uhrzeit: false, ordner: null }, JSON.parse(localStorage.getItem(KOPIE_KEY) || '{}')); } catch (_) { return { an: false, uhrzeit: false, ordner: null }; } }
   function kopieWahlSetzen(w) { try { localStorage.setItem(KOPIE_KEY, JSON.stringify(w)); } catch (_) {} }
   let _ordnerHandle = null;

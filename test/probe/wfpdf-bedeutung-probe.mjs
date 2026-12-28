@@ -27,7 +27,8 @@ const vek = (t) => { const v = new Float32Array(D); v[0] = 1; for (const w of t.
 export const env = {};
 export async function pipeline() {
   await frag({ laden: 1 });
-  await (await caches.open('transformers-cache')).put('${ONNX}', new Response('x'));
+  for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+    await (await caches.open('transformers-cache')).put('${ONNX}'.replace('onnx/model_quantized.onnx', d), new Response('x'));
   return async (ts) => {
     const l = Array.isArray(ts) ? ts : [ts], a = await frag({ texte: l });
     if (a === 'stumm') await new Promise(() => {});
@@ -370,10 +371,7 @@ const GEGEN = [
   ['a', { datei: APP, alt: "console.warn('Einordnen', e); modellTot(e);", neu: "console.warn('Einordnen', e);" }],
   ['b', { datei: APP, alt: "if (BED.zustand === 'aus' || versuch++) throw e;", neu: 'throw e;' }],
   ['b', { datei: APP, alt: 'if (BED.modellTot && (!da || ausOrdner)) {', neu: 'if (BED.modellTot && !da) {' }],
-  [
-    'c',
-    { datei: APP, alt: 'else if (neu || einordnen || netzAn()) await modellInit();', neu: 'else await modellInit();' },
-  ],
+  ['c', { datei: APP, alt: 'const laden = neu || einordnen || netzAn();', neu: 'const laden = true;' }],
   [
     'd',
     {

@@ -1,7 +1,7 @@
 {
   "hinweis": "Byte-gleicher Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (bin/wfpdf-nachziehen.mjs). Nie von Hand ändern.",
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "102567f8c2d63ecd65edbeba966e9c91061f14ce",
+  "commit": "be453bd849a9a78d7527cdc1f5fcda57d4543f99",
   "ordner": "familienbuero/workflow-pdf",
   "dateien": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -9,7 +9,7 @@
     "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
     "alltagswoerter-herkunft.json": "aae41aeed470b523b855e5dfd1530c37edd7f4655456aec0dd14370548b36f12",
     "assets/alltagswoerter.js": "e1ccf6baabdd06c8d2a9208f25b732a0ba7b28c249e331938251c909d58d36b2",
-    "assets/app.js": "c78af7ed0d3938bd8fb4e6bb46810592f7b20b171668b6171efa7dc936c86282",
+    "assets/app.js": "1d2f36e4621fe65aea93c04cbd0aa72116f2b0976661e49285131864b6f66809",
     "assets/bedeutung.js": "af9181019805cd5782cee84c0954389d7ee39e170bff8b505d8752ab0099ebfb",
     "assets/bildbeschreibung.js": "171b8815fd99b4e28bab1907732e8f918512994aed1f69c703695eae4fec5cef",
     "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
@@ -32,7 +32,7 @@
     "assets/lesekern/onnxruntime/ort.wasm.min.js": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
     "assets/lesekern/paddle-leser.js": "b9d3349a2ece4b5598598976f9d702a15a836cdac1d5593f042eea6e86d22fd3",
     "assets/lesekern/seite-putzen.js": "abd1289681dd5a4b2abd097dd43cc14370a02cc30acc494cebd7609a659d90e8",
-    "assets/netz.js": "943fdac16f18ab4892005d9a9d8866d8342f80c9358f0bb6c7e5101249772776",
+    "assets/netz.js": "135a7fdf7ce0a1b6693b843185b77dabb2e0fd93b5123288ba0ea65165e491e6",
     "assets/pdf-rein-anschluss.js": "72675291c4140a85ada8f709e39040b5a8c8012996097e7438ab15c4533de28d",
     "assets/pro-pdf-rein.js": "e0ad3d257e825dfdfd39a5a0584f6a906fc232a2ce53c5d117acdd98636bc828",
     "assets/pruefer-anhang.js": "cf43985bf3f953f2872aa9f7339823f3ae6f2b89b49dd39f1222a4583d2d8ea6",
@@ -48,11 +48,11 @@
     "assets/seitenbild.js": "037c5db12ba8e1bdcd2b58ac219e52074829963b5595cc73a5ca06c7eddd9760",
     "assets/sicherung.js": "12860baa16850148e59608d61f374aa182c6a406ddbe6cbeab4d03fc3bc6465d",
     "assets/siegel-inhalt.js": "77d91a9287829181dfe464a1558cf3ac63fbd6f8216207202512479f8af95c84",
-    "assets/sprache-texte.js": "9bc7b4df1c9b0ede2eb1173c0ddfea8300eebaec4282b36edaa0950420dbe569",
+    "assets/sprache-texte.js": "fb2fef791f1c23530b3b5ac2c89ec31b2479805068846f797eaf4caf160c9365",
     "assets/sprache.js": "d520001b2d2b58f8e3e90407065f0b702d51eb5f2d98856ae6f63ce9ac7ea14a",
     "assets/sprechen.js": "9e4feb404f9b729fa12e6e5aa5d7a87192e9e89595585504f22669b90c64da52",
     "assets/stand.js": "8a034ddc5e583dfa50c919354630e8910d8db0507129b0c2598e78c3274d05e6",
-    "assets/stapel.js": "a5356b62dbcef0a9922549b6a78c6cffe858fd2b1c244fce9b70b0378f479441",
+    "assets/stapel.js": "4a401ce45656f6268821c86a60b6adfddf21618c584d19394bcc72272006095f",
     "assets/stapel/erkennung.js": "b208d22227696fb18fddbd44bab5a6698d5cbce67fb9485b38a549438ac0ef75",
     "assets/stapel/lesbar.js": "9601fde44a512d2d0c9ea1ff12f52ee7012a2ce4aeafe9f474a2d08564a477dc",
     "assets/stapel/trennblatt.pdf": "6be38cac5938ab3e2a39c0a4b0b0343e9024847f439d6b81fe95b7f5d60006b0",
@@ -75,7 +75,7 @@
     "icons/w-floh-160.png": "684132be0aea8d3fb9638f18452995791a1e6f4158779fda84a1fed48ba9b48f",
     "icons/w-floh-320.png": "e8a922f1bd5fcedb56e95c5fe4593795dbba8e0e5613ac0adfd113286074a282",
     "impressum.html": "43fe7026cdc27a1b10e272d641eb02486843ceebe8083d23bcd0cfef74dcf730",
-    "index.html": "8872158e5c7eae344efc607367f5d9fac7c2917dfc3946403586a3f380f9f7d7",
+    "index.html": "e7ed8e984ebb75392d205bed46689307ee75054851b9cd99bba4e555e00012ae",
     "lesekern-herkunft.json": "51abdd8e278cb7d8f4b87ab1ffed836d8fbcd50a659430f1dd2df684f2a3d3ff",
     "manifest.webmanifest": "a8683e11a09214c073622efb44f80373a904cacfc2998ccdb6a530c095a24bfb",
     "pdf-rein-herkunft.json": "f308326debd2891d571c90a2b360ac170ce751fe4d74f6f53b86524717f1c066",
@@ -90,7 +90,7 @@
     "vendor/pdfjs/pdf.min.js": "978fd1b2d134a98e98966186a97777bebf87d8e770dadab1ece3687e21a5aa6c",
     "vendor/pdfjs/pdf.worker.min.js": "38cde5311957b86bc3669f93e7d2566de333a90055ed6635bef60d9bf00e96f2",
     "vendor/qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "vendor/sbkim/03_embedding.js": "49457b41ed6df44ac926c0c3dbac74c2a2bdb03444d0c7a98921f6546f4dcc18",
+    "vendor/sbkim/03_embedding.js": "1293977faa92a0b87f91ac8e448c7cbe0de3d4744a89c75e56a2482c7e922078",
     "vendor/sbkim/04_match.js": "dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927",
     "vendor/scanic/LICENSE-scanic.txt": "6a229290ec93f6d725561f6789c9226f4837f4fc515d17f6418202fa1bd49ae2",
     "vendor/scanic/doccornernet_lean.ort": "732eb8d02d83cc63efb3f9467f01e0c458205a89b2547de3870bc6db1a80c8b3",
@@ -117,7 +117,7 @@
       "quelle": "6e723d8fca1a25213b37d963b07d606be815344f795c2659d350b495002b2824"
     },
     "index.html": {
-      "quelle": "513d2114324f83ab82e5b195a3c880e9c4d365235bfb89c2fd24bf2a9712581f"
+      "quelle": "1595359b3d26580843c6119a909fe900c3be6621d04e67bc56aa271cf2b8f3ff"
     }
   }
 }

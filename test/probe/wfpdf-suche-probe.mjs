@@ -180,10 +180,9 @@ for (const [w, h] of [
   // Neuladen: bleibt an (das Modell liegt im Vorrat), Neues wird still eingeordnet
   await pg.evaluate(async () => {
     const v = await caches.open('transformers-cache');
-    await v.put(
-      'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx',
-      new Response('x'),
-    );
+    // alle vier Dateien: seit 1.2.21 gilt ein halb gespeichertes Modell als „nicht auf dem Gerät“
+    for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+      await v.put(`https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/${d}`, new Response('x'));
   });
   await pg.reload();
   await bereit(pg);
@@ -290,10 +289,9 @@ soll(ohne.tippen === null, 'Gegenprobe: ohne Anschluss fragt niemand');
     window.__wfpdf.EINST.bedeutung = true;
     window.__wfpdf.einstSpeichern();
     const v = await caches.open('transformers-cache');
-    await v.put(
-      'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx',
-      new Response('x'),
-    );
+    // alle vier Dateien: seit 1.2.21 gilt ein halb gespeichertes Modell als „nicht auf dem Gerät“
+    for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+      await v.put(`https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/${d}`, new Response('x'));
   });
   await einlesen(pg);
   await pg.addInitScript(() => {
