@@ -23,11 +23,11 @@
     const felder = seiten.map(() => []);
     for (const f of doc.fields) {
       if (!felder[f.page]) continue;
-      const st = `left:${f.x}%;top:${f.y}%;width:${f.w}%;height:${f.h}%;font-size:${(Number(f.gr) >= 4 && Number(f.gr) <= 72 ? Number(f.gr) / seiten[f.page].w * 100 : Math.min(1.6, (f.h / 100 * seiten[f.page].h) * (f.mehrzeilig ? 0.3 : 0.62) / seiten[f.page].w * 100)).toFixed(3)}cqw` + (f.decken && /^#[0-9a-f]{6}$/i.test(f.decken) ? `;background:${f.decken}` : '');
+      const z = v => Number(v) || 0, st = `left:${z(f.x)}%;top:${z(f.y)}%;width:${z(f.w)}%;height:${z(f.h)}%;font-size:${(Number(f.gr) >= 4 && Number(f.gr) <= 72 ? Number(f.gr) / seiten[f.page].w * 100 : Math.min(1.6, (f.h / 100 * seiten[f.page].h) * (f.mehrzeilig ? 0.3 : 0.62) / seiten[f.page].w * 100)).toFixed(3)}cqw` + (f.decken && /^#[0-9a-f]{6}$/i.test(f.decken) ? `;background:${f.decken}` : '');
       const t = esc(f.label || '');
       const wert = f.type === 'datum' ? WFP.Export.datumText(f.value) : f.value;
       if (f.type === 'check') felder[f.page].push(`<input type="checkbox" class="f k" style="${st}" title="${t}"${f.value ? ' checked' : ''}>`);
-      else if (f.type === 'unterschrift') felder[f.page].push(`<div class="f u" style="${st}" title="${t}">${/^data:image\/png;base64,/.test(f.value || '') ? `<img src="${f.value}" alt="">` : ''}</div>`);
+      else if (f.type === 'unterschrift') felder[f.page].push(`<div class="f u" style="${st}" title="${t}">${/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(f.value || '') ? `<img src="${f.value}" alt="">` : ''}</div>`);
       else if (f.type === 'qr') { let img = ''; try { const q = qrcode(0, 'M'); q.addData(String(f.value || '')); q.make(); img = f.value ? `<img src="${q.createDataURL(4, 0)}" alt="">` : ''; } catch (_) {} felder[f.page].push(`<div class="f q" style="${st}">${img}</div>`); }
       else if (f.mehrzeilig) felder[f.page].push(`<textarea class="f t m" style="${st}" title="${t}">${esc(wert)}</textarea>`);
       else felder[f.page].push(`<input class="f t" style="${st}" title="${t}" value="${esc(wert)}">`);

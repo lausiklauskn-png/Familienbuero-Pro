@@ -107,6 +107,8 @@
     aendern,
     all: store => tx(store, 'readonly', st => st.getAll()),
     keys: store => tx(store, 'readonly', st => st.getAllKeys()),
+    // die nächsten n Einträge nach dem Schlüssel (null = von vorn): viele Einträge zügig lesen, ohne alles auf einmal. Eine andere Ablage kennt das vielleicht nicht.
+    teile: (store, nach, n) => tx(store, 'readonly', st => st.getAll(nach == null ? null : IDBKeyRange.lowerBound(nach, true), n)),
     get: (store, id) => tx(store, 'readonly', st => st.get(id)),
     put: (store, obj) => tx(store, 'readwrite', st => st.put(obj)),
     // Der Seitentext hängt an den Bytes: wer sie ersetzt oder löscht, wirft ihn mit weg.

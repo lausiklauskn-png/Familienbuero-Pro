@@ -116,9 +116,11 @@
       if (i < 0) koepfe.set(r.id, r);
       else { const id = r.id.slice(0, i); if (!bloecke.has(id)) bloecke.set(id, new Map()); bloecke.get(id).set(+r.id.slice(i + 1), r.st || []); }
     }
+    const BD = W.WFP && W.WFP.Bedeutung;
     const stuecke = new Map();
     for (const [id, k] of koepfe) {
       if (!k.sig || !k.n) continue;
+      if (BD && BD.modellVon && BD.modellVon(k.sig) !== BD.kennung(W.SbkimEmbedding)) continue;   // mit einem anderen Modell eingeordnet: nicht vergleichbar
       const st = [], bs = bloecke.get(id) || new Map();
       for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos, wie der Kern
       if (st.length) stuecke.set(id, st.slice(0, k.n));

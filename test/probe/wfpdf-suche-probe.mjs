@@ -42,7 +42,7 @@ const browser = await chromium.launch({
 
 /** Gestelltes Modell: jeder Begriff ist eine Richtung. Prüft den Weg durch die App, nicht die Güte des echten Modells. */
 function modellStellen() {
-  const zahl = (window.__emb = { init: 0, batches: 0 });
+  const zahl = (window.__emb = { init: 0, texte: [] });
   const BEGRIFFE = [
     /krank|arbeitsunf|attest/gi,
     /gehalt|lohn|brutto/gi,
@@ -72,7 +72,7 @@ function modellStellen() {
     embedQueryBatch: async (a) => a.map(vek),
     embedPassage: async (s) => vek(s),
     embedPassageBatch: async (a) => {
-      zahl.batches++;
+      zahl.texte.push(...a);
       return a.map(vek);
     },
   };
@@ -189,9 +189,13 @@ for (const [w, h] of [
   await bereit(pg);
   await einlesen(pg, [['Neuer Brief', ['Rundschreiben zum Aufzug.']]]);
   await eingeordnet(pg);
+  // Texte, nicht Blöcke: seit 1.2.21 rechnet der Klon den ersten Abschnitt allein, um das Gerät zu messen
   soll(
     await pg.evaluate(
-      () => window.__wfpdf.EINST.bedeutung && window.__wfpdf.S.docs.length === 7 && window.__emb.batches === 1,
+      () =>
+        window.__wfpdf.EINST.bedeutung &&
+        window.__wfpdf.S.docs.length === 7 &&
+        window.__emb.texte.sort().join('|') === 'Neuer Brief|Rundschreiben zum Aufzug.',
     ),
     `${w}: nach dem Neuladen an, nur das Neue eingeordnet`,
   );

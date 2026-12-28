@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#E0231B">
 <!-- Versionsnummer (Klaus 2026-10-22): EINE Quelle für Fuß und Einstellungen. data-cache = CACHE_VERSION in sw.js;
      wer den Cache erhöht, erhöht auch die Version (tests/version.mjs, gleich mit package.json). -->
-<meta name="wfp-version" content="1.2.18" data-cache="workfloh-pdf-v135">
+<meta name="wfp-version" content="1.2.21" data-cache="workfloh-pdf-v138">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Workfloh PDF">
@@ -159,10 +159,11 @@
 <script defer src="vendor/pdfjs/pdf.min.js"></script>
 <script defer src="vendor/qrcode.js"></script>
 <script defer src="assets/richter-sperre.js?v=2"></script>
-<script defer src="assets/db.js?v=10"></script>
+<script defer src="assets/db.js?v=11"></script>
+<script defer src="assets/stand.js?v=2"></script>
 <script defer src="assets/alltagswoerter.js?v=1"></script>
 <script defer src="assets/suche.js?v=4"></script>
-<script defer src="assets/bedeutung.js?v=2"></script>
+<script defer src="assets/bedeutung.js?v=3"></script>
 <script defer src="assets/zip.js?v=1"></script>
 <script defer src="assets/erkennung.js?v=7"></script>
 <script defer src="assets/blatt.js?v=1"></script>
@@ -172,24 +173,24 @@
 <script defer src="../fb-wpp-anschluss.js?v=2"></script>
 <script defer src="assets/lesekern-anschluss.js?v=1"></script>
 <script defer src="assets/scanner.js?v=15"></script>
-<script defer src="assets/export.js?v=9"></script>
+<script defer src="assets/export.js?v=10"></script>
 <script defer src="assets/seitenbild.js?v=1"></script>
-<script defer src="assets/html-export.js?v=4"></script>
+<script defer src="assets/html-export.js?v=5"></script>
 <script defer src="assets/uebersetzung.js?v=16"></script>
 <!-- Strichgrafiken (Pro-Umbau 5) VOR sprache.js: ihr Beobachter läuft vor dem der Übersetzung -->
 <script defer src="assets/strich.js?v=2"></script>
-<script defer src="assets/sprache-texte.js?v=67"></script>
+<script defer src="assets/sprache-texte.js?v=70"></script>
 <script defer src="assets/sprache.js?v=4"></script>
 <script defer src="assets/sprechen.js?v=3"></script>
 <script defer src="assets/briefkopf.js?v=2"></script>
 <script defer src="assets/briefkopf-ansicht.js?v=2"></script>
 <script defer src="assets/bildbeschreibung.js?v=5"></script>
 <script defer src="assets/schieber.js?v=2"></script>
-<script defer src="assets/eingang.js?v=10"></script>
+<script defer src="assets/eingang.js?v=11"></script>
 <script defer src="assets/reinigung.js?v=1"></script>
 <script defer src="assets/schluesseltresor.js?v=1"></script>
 <script defer src="assets/sicherung.js?v=4"></script>
-<script defer src="assets/netz.js?v=2"></script>
+<script defer src="assets/netz.js?v=3"></script>
 <script defer src="assets/stapel.js?v=4"></script>
 <script defer src="native/native-texte.js?v=ebb845e4e7"></script>
 <script defer src="native/pro-bedienung.js?v=32f9221fb6"></script>
@@ -209,7 +210,7 @@
 <script defer src="native/native-seiten-gerade.js?v=31ec0610b8"></script>
 <script defer src="native/native-einstellungen.js?v=ca9b855070"></script>
 <script defer src="../fb-wpp-einstellungen.js?v=1"></script>
-<script defer src="assets/app.js?v=96"></script>
+<script defer src="assets/app.js?v=99"></script>
 <!-- pdf-lib erst NACH app.js: die App wird nur zum Ausgeben gebraucht (kein Aufruf beim Start), so steht die Bibliothek früher da -->
 <script defer src="vendor/pdf-lib.min.js"></script>
 <!-- PDFs ohne Reste (1.2.9): Baustein aus Workflow-PDF-Pro, byte-gleich, und sein Anschluss — direkt nach pdf-lib, vor jedem Speichern -->

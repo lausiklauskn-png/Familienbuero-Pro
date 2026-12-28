@@ -658,6 +658,18 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 - ⚠ Wer die Freigabe verliert, kann nach der ersten signierten Ausgabe keine Updates mehr ausgeben. Updates über family-projekt.de
   (eigener Feed in der App) sind noch nicht gebaut. Eine schon installierte Test-APK muss einmal deinstalliert werden.
 
+## Suche nach Bedeutung nach der Bauregel (HS-WPP, 28.12.2026; Zweig `claude/fb-suche-bauregel`, Vorbereitung, nicht ausgegeben)
+
+- Regel: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`. **Gebaut wird sie im Kern** (Workflow PDF 1.2.21), hier nur byte-gleich nachgezogen; Familienbüro-Code dazu gibt es nicht, nur Brücke und `WFPEinordnenPause`.
+  ⚠ Der Zweig steht noch auf dem Arbeitsstand `102567f8` des Kerns. Vor der Freigabe den freigegebenen Kern nachziehen, mit Modul 03 `1293977f…` aus Sage.
+- Neu für die Person: hängt das Sprachmodell, startet es von selbst neu; geht es nicht, steht die Zahl der Dokumente da, mit „Erneut versuchen“, nie „bereit“. Beim Öffnen wird nichts neu gerechnet und kein Modell geladen.
+- **Abweichung von § 8 (HS-WPP 28.12.2026):** Vektoren liegen unversiegelt in `FamilienbueroWFPDF1`, wie bei Rezeptbuch und Mixarium. Der PDF-Teil hat keinen Tresor und keinen Tresorschlüssel; PDFs und
+  Seitentext liegen daneben lesbar. Eine Verschlüsselung des PDF-Teils steht als eigener Punkt im Plan. Nirgends behaupten, die Dokumente im PDF-Teil lägen verschlüsselt.
+- Probe `wfpdf-bedeutung-probe.mjs` 23 (in `pdf-proben.mjs`): Prüfablauf (a)–(f) am gebauten Stand mit dem echten Modul 03 und gestellter Rechenbibliothek, dazu (g) „beim Tippen wartet es, ohne Fehlmeldung“;
+  sieben Gegenproben. `wfpdf-suche-probe.mjs` zählt jetzt Texte statt Blöcke (der Kern rechnet den ersten Abschnitt allein). Nicht am Gerät.
+- ⚠ Kern ab 1.2.20 lässt Dokumente ohne Seitenangaben gelten. Der Baustein `wpp/native-dokument.js` (Stand 1.0.33) gäbe so ein Dokument aus der Bibliothek als „Ausfüllbar“ **ohne Einträge** hinaus.
+  Darum zusammen mit dem Kern auch `native-dokument.js` und `native-ocr.js` ab Workflow PDF Pro 1.0.38 nachziehen.
+
 ## Suche im PDF-Teil: Kern 1.2.18 (Klaus 25.12.2026, für 0.1.20)
 
 - Die Suche nach Bedeutung läuft nach jeder Wortsuche; Alltagswörter („Krankschreibung“) finden die Arbeitsunfähigkeitsbescheinigung. Eingeschaltet bleibt sie an, Neues wird still eingeordnet,
