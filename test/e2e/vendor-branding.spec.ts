@@ -100,11 +100,31 @@ test.describe('neutral editor presentation and legal notices', () => {
 
 test.describe('trademark notice (AGPL-3.0 Section 7(e))', () => {
   const PAGES = [
-    // The Familienbüro start page states it in German, inside its licence note.
-    ['/', 'ONLYOFFICE ist eine Marke von Ascensio System SIA'],
     ['/zh-CN/', 'ONLYOFFICE 是 Ascensio System SIA 的商标'],
     ['/help', 'ONLYOFFICE is a trademark of Ascensio System SIA'],
   ] as const;
+
+  // Familienbüro: since 0.1.21 the notice lives in the settings only (Klaus, 23.12.2026), two taps from the start page.
+  test('/ leads to the settings, whose licence row states whose mark ONLYOFFICE is', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.logo, .eco, .ghmark')).toHaveCount(0);
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute(
+      'href',
+      /\/icons\/document-(?:light|dark)\.svg$/,
+    );
+    await page.locator('a.zahnrad').click();
+    await page.locator('#recht [data-abschnitt="lizenz"] .es-tipp').click();
+    const notice = page.locator('#recht .recht-text');
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(/ONLYOFFICE (ist eine Marke von|is a trademark of) Ascensio System SIA/);
+    await expect(notice).toContainText(/kein offizielles ONLYOFFICE-Produkt|not an official ONLYOFFICE product/);
+    for (const file of ['LICENSE', 'NOTICE']) {
+      const href = await notice
+        .getByRole('link', { name: file, exact: true })
+        .evaluate((a) => (a as HTMLAnchorElement).href);
+      expect((await page.request.get(href)).ok()).toBe(true);
+    }
+  });
 
   for (const [route, expected] of PAGES) {
     test(`${route} states whose mark ONLYOFFICE is`, async ({ page }) => {
