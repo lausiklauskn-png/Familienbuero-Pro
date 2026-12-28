@@ -34,6 +34,7 @@ describe('PDF-Proben in der CI', () => {
       'wfpdf',
       'wfpdf-suche',
       'wfpdf-bedeutung',
+      'wfpdf-ausfuellbar',
       'ki-maske',
     ]);
     for (const n of PROBEN) expect(existsSync(resolve(wurzel, `test/probe/${n}-probe.mjs`)), n).toBe(true);

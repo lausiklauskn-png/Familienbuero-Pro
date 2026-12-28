@@ -17,6 +17,7 @@ export const PROBEN = [
   'wfpdf',
   'wfpdf-suche',
   'wfpdf-bedeutung',
+  'wfpdf-ausfuellbar',
   'ki-maske',
 ];
 const TYP = {

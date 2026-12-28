@@ -129,7 +129,7 @@
     if (e.matches('#wppDemo')) return 'demo';   // Demo-Modus (native-demo.js, #119)
     if (e.previousElementSibling?.id === 'stWindowsUpdates') return 'updates';   // Windows: Haken „automatisch prüfen“ (windows/bridge/updates.js)
     if (e.matches('#stSicherung')) return 'sicherung';
-    if (e.matches('#stNativeVault, #stSpeicher')) return 'ablage';
+    if (e.matches('#stNativeVault, #stSpeicher, #wppAufgehoben')) return 'ablage';
     if (e.matches('#stNativeProVerbund, .native-verbund-eintrag, [data-pro-info-inhalt="verbund-karte"], [data-pro-link]')) return 'weiteres';   // Pro-App-Verbund: kleine Zeile unter „Weiteres“
     if (e.matches('#stGooglePrivacy, #stIncomingHistory, [data-einst-install]')) return 'weiteres';
     if (hat('a[href*="impressum"]')) return 'weiteres';
@@ -395,7 +395,7 @@
     else setzen('angaben', angabenZahl === -1 ? '' : '…', 'neutral');
     // Sicherung (wie die Erinnerung des Kerns: offen ab 14 Tagen ohne Sicherung, solange eigene Dokumente da sind)
     let zuletzt = null; try { const v = localStorage.getItem('wfpdf_sicherung_zuletzt'); if (v) { const d = new Date(v); if (!isNaN(d)) zuletzt = d; } } catch { /* ohne Speicher */ }
-    const docs = (window.__wfpdf?.S?.docs || []).filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');
+    const S = window.__wfpdf?.S, docs = [...(S?.docs || []), ...(S?.kaputt || [])].filter(d => !d.beispiel && d.ordnerName !== 'Beispiele');   // auch beschädigte wollen gesichert sein
     if (demo) setzen('sicherung', t('demoAus'), 'neutral');
     else if (zuletzt && Date.now() - zuletzt.getTime() < TAGE_SICHERUNG * 864e5) setzen('sicherung', t('sicherungGut'), 'gut');
     else if (!docs.length && !zuletzt) setzen('sicherung', t('sicherungLeer'), 'neutral');
@@ -545,7 +545,7 @@
   async function speicherHinweis() {
     const P = window.Capacitor?.Plugins, ort = $('sicherungErinnerung'); if (!window.Capacitor?.isNativePlatform?.() || window.WFPDemo?.aktiv || !ort || $('wppSpeicherHinweis') || !ort.parentElement.getClientRects().length) return;   // nur, wenn die Bibliothek zu sehen ist – sonst wäre die Woche verbraucht
     try {
-      if (Date.now() - (Number(localStorage.getItem(VOLL)) || 0) < WOCHE || !window.__wfpdf?.S?.docs?.length) return;
+      if (Date.now() - (Number(localStorage.getItem(VOLL)) || 0) < WOCHE || !(window.__wfpdf?.S?.docs?.length || window.__wfpdf?.S?.kaputt?.length)) return;
       if (!P?.WorkflowFiles?.speicher || !P.WorkflowVault || window.WFPNativeVault?.aktiv?.() || (await P.WorkflowVault.state({})).configured !== false) return;
       const frei = Number((await P.WorkflowFiles.speicher({})).frei); if (!(frei >= 0 && frei < 3e9) || $('wppSpeicherHinweis')) return;
       const b = el('div', 'sicherung-erinnerung wpp-speicher-hinweis'); b.id = 'wppSpeicherHinweis'; b.setAttribute('role', 'status');
@@ -582,7 +582,7 @@
       const dlg = !gebaut && $('stAnb')?.closest('#modals .dlg');
       if (dlg) aufbauen(dlg);
       if (sprachWechsel && !document.querySelector('#modals .sprach-liste')) { sprachWechsel = false; if (gebaut && !gebaut.kernGeaendert) neuOeffnen(); }
-      if (gebaut) { sortieren(); void speicherSatz(); }
+      if (gebaut) { sortieren(); void speicherSatz(); if (gebaut.offen === 'ablage') window.WPPAufheben?.zeile(gebaut.sek.ablage.rumpf); }
       unterblaetter();
     } finally { laeuft = false; }
   }

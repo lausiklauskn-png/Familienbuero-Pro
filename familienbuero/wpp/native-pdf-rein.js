@@ -31,8 +31,9 @@
 
   /* ---------- Vermerk am Dokument ---------- */
   var rest = new Map();   // Kennung → Grund, sofort; am Dokument folgt es gleich danach
-  function dokument(id) { var S = window.__wfpdf && window.__wfpdf.S; return S && (S.doc && S.doc.id === id ? S.doc : (S.docs || []).find(function (x) { return x.id === id; })) || null; }
+  function dokument(id) { var S = window.__wfpdf && window.__wfpdf.S; return S && (S.doc && S.doc.id === id ? S.doc : (S.docs || []).concat(S.kaputt || []).find(function (x) { return x.id === id; })) || null; }
   function restVon(id) { var d = dokument(id); return rest.has(id) ? rest.get(id) : d && d.pdfRest && d.pdfRest.grund || ''; }
+  function name(id) { var n = (dokument(id) || {}).name, St = window.WFP && window.WFP.Stand; return (St ? St.alsText(n) : n) || id; }
   function kernFragt() { return !!(window.WFP && typeof window.WFP.pdfRestMerken === 'function'); }
   async function vermerken(id, grund) {
     var d = dokument(id), war = d && d.pdfRest && d.pdfRest.grund || ''; if (rest.get(id) === grund && war === grund) return; rest.set(id, grund); if (!API.zurueckschreiben) return;
@@ -56,7 +57,7 @@
     return new Promise(function (fertig) {
       var g = document.createElement('div'), d = document.createElement('div'), el = function (art, t, k) { var x = document.createElement(art); x.textContent = t; if (k) x.className = k; return x; }; g.className = 'dlg-grund wpp-rest-frage'; d.className = 'dlg'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.dataset.keinUe = ''; offeneFrage = g;
       var zu = function (ja) { g.remove(); document.removeEventListener('keydown', taste, true); offeneFrage = null; if (ja) l.forEach(function (id) { erlaubt.set(id + restVon(id), Date.now() + 120000); }); fertig(ja); }, taste = function (e) { if (e.key === 'Escape') { e.stopPropagation(); zu(false); } };
-      d.append(el('h2', F[zweck === 'sichern' ? 'titelS' : 'titel'][i])); var gruende = new Map(); l.forEach(function (id) { var t = text(restVon(id)); gruende.set(t, (gruende.get(t) || []).concat([(dokument(id) || {}).name || id])); });
+      d.append(el('h2', F[zweck === 'sichern' ? 'titelS' : 'titel'][i])); var gruende = new Map(); l.forEach(function (id) { var t = text(restVon(id)); gruende.set(t, (gruende.get(t) || []).concat([name(id)])); });
       gruende.forEach(function (namen, t) { if (ids.length > 1) d.append(el('b', namen.slice(0, 5).join(', ') + (namen.length > 5 ? ' … (+' + (namen.length - 5) + ')' : ''))); d.append(el('p', '⚠️ ' + t)); });
       var z = el('div', '', 'zeile'), n = el('button', F.nein[i], 'knopf'), j = el('button', F[zweck === 'sichern' ? 'sichern' : 'ja'][i], 'knopf'); n.dataset.n = ''; j.dataset.restJa = ''; n.type = j.type = 'button'; n.onclick = function () { zu(false); }; j.onclick = function () { zu(true); }; z.append(n, j); d.append(z); g.append(d);
       g.addEventListener('click', function (e) { if (e.target === g) zu(false); }); document.addEventListener('keydown', taste, true); (document.getElementById('modals') || document.body).append(g); n.focus();

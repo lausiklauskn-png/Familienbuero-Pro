@@ -211,3 +211,15 @@ dialog.native-vault-dialog.wpp-ub [data-vault="close"] { display: none; }
 
 /* Das rohe Fenster des Kerns ist nie zu sehen: sichtbar erst, wenn native-einstellungen.js es umgebaut hat (html.wpp-es-da = das Modul läuft) */
 html.wpp-es-da #modals .dlg-grund:not(.wpp-einst-grund):has(#stAnb) { visibility: hidden; }
+
+/* Aufgehobene Originale und Reste (native-aufheben.js): eine Zeile mit kleinem Knopf, nur wenn es welche gibt */
+.wpp-aufheben { align-self: stretch; min-width: 0; display: grid; gap: .375rem; } .wpp-aufheben:empty { display: none; }
+.wpp-aufheben-zeile { display: flex; align-items: center; gap: .5rem; min-width: 0; font-size: .8125rem; }
+.wpp-aufheben-zeile > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.wpp-aufheben-zeile > .knopf { flex: none; }
+.wpp-aufheben-liste { list-style: none; margin: 0 0 .875rem; padding: 0; max-height: 40vh; overflow-y: auto; border-block: 1px solid #dfe2e8; }
+.wpp-aufheben-liste label { display: flex; align-items: center; gap: .5rem; min-height: 1.75rem; font-size: .8125rem; cursor: pointer; }
+.wpp-aufheben-liste input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0 .125rem; }
+.wpp-aufheben-liste span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wpp-aufheben-liste small { flex: none; color: #555b66; }
+.wpp-ta-frage .wpp-aufheben-weg { background: #b3261e; border-color: #b3261e; color: #fff; } .wpp-ta-frage .wpp-aufheben-weg:disabled { opacity: .45; cursor: default; }

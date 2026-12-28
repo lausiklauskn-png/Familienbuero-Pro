@@ -33,13 +33,14 @@ html[data-pm-filter="an"] .pm-marke:not([data-art="Highlight"]) { border-bottom:
 .pm-notiz:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; border-radius: 3px; }
 html[data-pm-modus="radieren"] .pm-notiz { outline: 2px dashed #c62828; outline-offset: 1px; }
 .seite.platzieren .pm-notiz { pointer-events: none; }
-.pm-hinweis { position: fixed; z-index: 41; max-width: min(18rem, calc(100vw - 8px)); box-sizing: border-box; padding: 6px 8px; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: .5rem; box-shadow: 0 4px 14px rgba(20,24,33,.22); font: .8125rem/1.35 Inter, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+.pm-hinweis { position: fixed; z-index: calc(var(--pm-ebene, 40) + 1); max-width: min(18rem, calc(100vw - 8px)); box-sizing: border-box; padding: 6px 8px; background: #fff; color: #16181d; border: 1px solid #16181d; border-radius: .5rem; box-shadow: 0 4px 14px rgba(20,24,33,.22); font: .8125rem/1.35 Inter, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 .pm-notiz-strich { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .pm-notiz-strich line { stroke: #555b66; stroke-width: 1; stroke-dasharray: 3 2; }
 .pm-notiz-strich line.pm-notiz-punkt { stroke-width: 4; stroke-linecap: round; stroke-dasharray: none; }
-.pm-blatt { position: fixed; z-index: 40; background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.22); padding: 6px; display: flex; flex-direction: column; gap: 6px; width: min(18rem, calc(100vw - 16px)); font-family: Inter, system-ui, sans-serif; }
+/* Ebene der Blätter: --pm-ebene an html oder body setzen, wenn die Dokumentansicht der App höher liegt (ab Werk 40, der Hinweis eins darüber) */
+.pm-blatt { position: fixed; z-index: var(--pm-ebene, 40); background: #fff; border: 1px solid #dfe2e8; border-radius: .75rem; box-shadow: 0 8px 24px rgba(20,24,33,.22); padding: 6px; display: flex; flex-direction: column; gap: 6px; width: min(18rem, calc(100vw - 16px)); font-family: Inter, system-ui, sans-serif; }
 /* über dem Hinweis „Markiert · Rückgängig“, sonst läge der auf ✓ */
-.pm-blatt.pm-blatt-handy { left: 8px; right: 8px; width: auto; z-index: 91; }
+.pm-blatt.pm-blatt-handy { left: 8px; right: 8px; width: auto; z-index: max(91, calc(var(--pm-ebene, 40) + 1)); }
 .pm-blatt-zeile { display: flex; align-items: center; gap: 6px; }
 .pm-farbe { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid #dfe2e8; padding: 0; cursor: pointer; flex: none; }
 .pm-farbe[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #16181d; }

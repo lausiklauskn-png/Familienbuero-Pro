@@ -667,8 +667,9 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
   Seitentext liegen daneben lesbar. Eine Verschlüsselung des PDF-Teils steht als eigener Punkt im Plan. Nirgends behaupten, die Dokumente im PDF-Teil lägen verschlüsselt.
 - Probe `wfpdf-bedeutung-probe.mjs` 23 (in `pdf-proben.mjs`): Prüfablauf (a)–(f) am gebauten Stand mit dem echten Modul 03 und gestellter Rechenbibliothek, dazu (g) „beim Tippen wartet es, ohne Fehlmeldung“;
   sieben Gegenproben. `wfpdf-suche-probe.mjs` zählt jetzt Texte statt Blöcke (der Kern rechnet den ersten Abschnitt allein). Nicht am Gerät.
-- ⚠ Kern ab 1.2.20 lässt Dokumente ohne Seitenangaben gelten. Der Baustein `wpp/native-dokument.js` (Stand 1.0.33) gäbe so ein Dokument aus der Bibliothek als „Ausfüllbar“ **ohne Einträge** hinaus.
-  Darum zusammen mit dem Kern auch `native-dokument.js` und `native-ocr.js` ab Workflow PDF Pro 1.0.38 nachziehen.
+- **Bausteine aus Workflow PDF Pro 1.0.38 @ `0b7c1270`**, voller Nachzug (von HS-WPP geprüft): Kern ab 1.2.20 lässt Dokumente ohne Seitenangaben gelten, und der alte `native-dokument.js` (1.0.33) hätte sie
+  aus der Bibliothek als „Ausfüllbar“ **ohne Einträge** hinausgegeben. Jetzt holt er die Seiten vorher; geht das nicht, wird nichts geteilt und es steht da. Was in der Ausgabe fehlt, steht vor dem Teilen in einem
+  Fenster. Kern ab 1.2.20 und diese Bausteine gehören zusammen. Dazu: Doppeltipp zoomt genau einmal, das Notizblatt rückt beim Drehen mit. Probe `wfpdf-ausfuellbar-probe.mjs` 16 (360 und 1280, zwei Gegenproben).
 
 ## Suche im PDF-Teil: Kern 1.2.18 (Klaus 25.12.2026, für 0.1.20)
 

@@ -267,9 +267,12 @@
   }
   function doppelZoom() { var z = aktZoom(), b = breiteZoom(); zoomSetzen(z > b * 1.3 ? b : Math.min(ZMAX, b * 2)); }
   function gesten(fl) {
+    /* Ein Finger meldet einen Doppeltipp zweimal: mit dem zweiten pointerup und gleich darauf als dblclick. Kam das zweite, nachdem das erste fertig
+       war, zoomte es wieder zurück – der Doppeltipp tat nichts (rot in der CI, #159). Darum gilt er genau einmal. */
+    var fingerDoppel = -1e9;
     var finger = new Map(), spreiz = null, tipp = 0, tippWo = null, steuer = 'button,input,select,textarea,a,label,.feld,.wpp-ta-lage,.pm-lage[data-modus] *';
     var abstand = function () { var p = Array.from(finger.values()); return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; doppel(e); });
+    fl.addEventListener('dblclick', function (e) { if (e.target.closest(steuer) || (S() && S().platzieren)) return; if (e.timeStamp - fingerDoppel < 700) return; doppel(e); });
     fl.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'touch') return; finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (finger.size === 2 && !alt('ohneSpreizen')) spreiz = { d: abstand(), z: aktZoom(), f: 1 };
@@ -281,7 +284,7 @@
     var los = function (e) {
       if (!finger.has(e.pointerId)) return; finger.delete(e.pointerId);
       if (spreiz && finger.size < 2) { var z = spreiz.z * spreiz.f; spreiz = null; $('seiten').style.transform = ''; zoomSetzen(z); finger.clear(); tipp = 0; return; }
-      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
+      if (e.type === 'pointerup' && !finger.size && !e.target.closest(steuer) && !(S() && S().platzieren)) { var t = Date.now(); if (t - tipp < 320) { tipp = 0; fingerDoppel = e.timeStamp; doppel(Math.hypot(e.clientX - tippWo[0], e.clientY - tippWo[1]) <= 28 ? e : null); } else { tipp = t; tippWo = [e.clientX, e.clientY]; } }
     };
     fl.addEventListener('pointerup', los, true); fl.addEventListener('pointercancel', los, true);
   }
@@ -868,6 +871,8 @@
       },
       druck: function (nr, d) { if (speicher.has(nr)) { speicher.get(nr).druck = d; return Promise.resolve(); } nr = echt.get(nr) || nr; if (nr < 0) return Promise.resolve(); if (istZu()) return inhalt.has(nr) ? warten(this, nr, { druck: d }) : Promise.resolve(); return sicher({ druck: d }, function (x) { return tx('readwrite', function (s) { var r = s.get(nr); r.onsuccess = function () { if (r.result) s.put(Object.assign(r.result, x.geheim ? { geheimDruck: x.geheim } : x)); }; }); }); },
       zahl: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier && e.geheim; }).length; },
+      /* Alles, was zu dieser Ablage noch vorgemerkt ist, auch lesbar Abgelegtes: solange zieht sie nicht um (native-vault.js) */
+      wartend: async function () { var hier = ablage(); return (await tx('readonly', function (s, aus) { var r = s.getAll(); r.onsuccess = function () { aus(r.result); }; })).filter(function (e) { return e.ablage === hier; }).length; },
       weg: function (nr) { var weniger = nr.filter(function (n) { return speicher.delete(n); }).length; nr = nr.map(function (n) { return echt.get(n) || n; }); weniger += nr.filter(function (n) { return wartet.delete(n); }).length; if (weniger) sagen(); nr = nr.filter(function (n) { return n > 0; }); nr.forEach(function (n) { inhalt.delete(n); reihe.delete(n); }); return tx('readwrite', function (s) { nr.forEach(function (n) { s.delete(n); }); }); },
       // Dokument gelöscht: seine Schritte gleich mit
       wegVon: function (k) { speicher.forEach(function (e, n) { if (e.schritt.k === k) speicher.delete(n); }); inhalt.forEach(function (e, n) { if (e.k === k) { inhalt.delete(n); reihe.delete(n); wartet.delete(n); } }); sagen(); return tx('readwrite', function (s) { s.openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.k === k) c.delete(); c.continue(); }; }); },
@@ -879,13 +884,15 @@
         var g = siegel(), aus = []; this.unlesbar = [];
         for (var e of l) {
           if (!e.geheim) { aus.push(e); if (g) await offenVersiegeln(e); continue; }   // von 1.0.32: lesbar abgelegt, ab jetzt versiegelt
-          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
+          try { aus.push(Object.assign({ nr: e.nr }, await g.auf(e.geheim), e.geheimDruck ? await g.auf(e.geheimDruck) : null)); } catch (x) { if (schluesselSpaeter(x)) throw x; console.warn('Markierung nicht mehr lesbar', x); this.unlesbar.push({ nr: e.nr, k: e.k, seiten: [], grund: 'Der Schlüssel dafür ist nicht mehr da.', passt: false, unlesbar: true }); }
         }
         aus.forEach(function (e) { inhalt.set(e.nr, { k: e.k, op: e.op, wo: e.wo, seiten: e.seiten, druck: e.druck }); });
         return aus;
       }
     };
   })();
+  // Das Gerät gibt den Schlüssel gerade nicht heraus: nichts gilt als verloren, das Nachtragen wartet
+  function schluesselSpaeter(x) { return String(x && (x.code || x.message) || x).indexOf('VAULT_ZWISCHEN_SPAETER') >= 0; }
   function stricheMitLoeschen() {
     var DB = window.WFP && window.WFP.DB; if (DB && DB.del && window.WPPOcr && window.WPPOcr.loeschenMit) window.WPPOcr.loeschenMit(DB); if (!DB || !DB.del || DB.del.__wppStriche || !stricheNotstand) return;
     var del = DB.del; DB.del = async function (fach, id) { var r = await del.apply(DB, arguments); if (fach === 'docs' && id) await stricheNotstand.wegVon(id).catch(function (e) { console.warn('Notstand der Markierungen', e); }); return r; };
@@ -901,7 +908,8 @@
     // pdf-lib kommt nach dem Start: ohne sie schlug das Nachtragen fehl und der Strich war weg (Befund Probe V4)
     while (!window.PDFLib || !window.pdfjsLib) await new Promise(function (r) { setTimeout(r, 200); });
     stricheMitLoeschen();
-    try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); nachgetragen(r); } catch (e) { console.warn('Markierungen nachtragen', e); }
+    for (;;) try { var r = await marker.nachtragen(); r.abgelehnt = r.abgelehnt.concat(stricheNotstand && stricheNotstand.unlesbar || []); return nachgetragen(r); }
+      catch (e) { console.warn('Markierungen nachtragen', e); if (!schluesselSpaeter(e)) return; await new Promise(function (x) { setTimeout(x, 5000); }); }
   }
   function nachgetragen(r) { if (r.eingetragen) meldung('Noch nicht gespeicherte Markierungen wurden nachgetragen.'); if (r.abgelehnt.length) return gebliebenZeigen(r.abgelehnt); }
   /* Eine Markierung geht nie still verloren (HS-WPP, 22.12.2026): was sich nicht speichern ließ, bleibt vorgemerkt; hier steht, in welchem Dokument und
@@ -928,6 +936,7 @@
   // Vor dem Sperren oder Wechseln der Ablage (native-vault.js) und im Hintergrund: erst die Striche und den offenen Notiztext
   window.WPPStricheSichern = function () { return marker && marker.sichern ? marker.sichern() : Promise.resolve(); };
   window.WPPStricheNotstand = stricheNotstand;   // für die Proben (test-tresor-schneller Z)
+  window.WPPStricheWarten = function () { return stricheNotstand ? stricheNotstand.wartend() : Promise.resolve(0); };
   window.WPPStricheOffen = function () { return stricheNotstand ? stricheNotstand.zahl() : Promise.resolve(0); };
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') window.WPPStricheSichern().catch(function () {}); });
   window.addEventListener('pagehide', function () { window.WPPStricheSichern().catch(function () {}); });
@@ -994,7 +1003,7 @@
     var weg = ops.some(function (x) { return !x || x.weg || x.alles || x.aendern; }), M = window.WFPMarkieren, DB = window.WFP.DB;
     if (!weg && !kopieWeg.has(id)) return Promise.resolve();
     return window.WPPDateiFolge(id, async function () {
-      var d = await DB.get('docs', id); if (!d) return;
+      await window.WPPLuecken(id); var d = await DB.get('docs', id); if (!d) return;
       if (weg && d.wppOcr && d.wppOcr.vorOcr) { await DB.del('files', id + '~vorOcr'); await window.WPPDocAendern(id, function (x) { if (x.wppOcr) x.wppOcr = Object.assign({}, x.wppOcr, { vorOcr: false }); }); }
       var v = await DB.get('files', id + '~vorText'); if (!v || !v.bytes) return;
       try {
@@ -1156,7 +1165,7 @@
   /* umlegen(felder) rechnet Seite und Lage der Felder um – erst hier, unmittelbar beim Schreiben, auf dem Stand von JETZT: vorher wurden die
      Felder vor dem langen Rechnen kopiert, und was inzwischen getippt war, fehlte. Geschrieben werden nur Seiten, Felder, Vorschaubild und
      der Vermerk der Textschicht. */
-  async function seitenAblegen(s, d, pages, umlegen, thumb) {
+  async function seitenAblegen(s, d, pages, umlegen, thumb, neueSeiten) {
     var k = function (x) { return JSON.parse(JSON.stringify(x)); }, wann = new Date().toISOString();
     if (K().suche && K().suche.TEXTE) K().suche.TEXTE.delete(d.id);
     var offen = s.doc && s.doc.id === d.id ? s.doc : null, ocr = d.wppOcr, fotoSeite = d.originalSeite, textAm = d.wppText;
@@ -1166,6 +1175,8 @@
     var r = await window.WPPDocAendern(d.id, function (x) {
       if (x !== offen) x.fields = offen ? k(offen.fields) : umlegen(x.fields || []);
       x.pages = k(pages); x.thumb = thumb; x.updatedAt = wann; if (ocr) x.wppOcr = k(ocr); if (textAm) x.wppText = k(textAm); else delete x.wppText; if (fotoSeite === undefined) delete x.originalSeite; else x.originalSeite = fotoSeite;
+      // Seiten von anderswo hat die Prüfung nicht gesehen (Kern 1.2.17: befundUeberholt)
+      if (neueSeiten && x.pruefung && !alt('befundBleibt')) x.pruefung = Object.assign({}, x.pruefung, { ueberholt: true });
     });
     if (!r) throw new Error('Das Dokument gibt es nicht mehr.');
     miniSchluessel = ''; window.__wppSeitenStand = { seiten: pages.length, zeit: Date.now() };
@@ -1221,7 +1232,8 @@
     await window.WPPDateiMitText(DB, d.id, bytes, rec); if (originalWeg) try { await DB.del('files', d.id + '~original'); } catch (e) { console.error(e); }
     if (vorOcrWeg) try { await DB.del('files', d.id + '~vorOcr'); } catch (e) { console.error(e); }
     if (vorTextWeg) try { if (await DB.get('files', d.id + '~vorText')) await DB.del('files', d.id + '~vorText'); } catch (e) { console.error(e); }
-    await seitenAblegen(s, d, pages, umlegen, thumb);
+    if (fremd.size) try { var PR = window.__wfpdf.eingang.PRUEF; PR.angehaengt.set(d.id, (PR.angehaengt.get(d.id) || 0) + 1); PR.erneuert.delete(d.id); } catch (_) {} // eine gerade laufende Prüfung kennt sie auch nicht
+    await seitenAblegen(s, d, pages, umlegen, thumb, fremd.size > 0);
   }
   /* ---------- Seite anhängen (Datei, Foto, Scan) ----------
      Der Kern (seitenAnhaengen) rechnet mit mehreren await und schreibt dann unter dem GERADE offenen Dokument: wer in der Zeit wechselte,
@@ -1233,8 +1245,9 @@
     meldung(teile.length === 1 ? 'Seite wird angehängt …' : 'Seiten werden angehängt …');
     for (var i = 0; i < teile.length; i++) { quellen['neu:' + i] = teile[i]; var z = (await window.PDFLib.PDFDocument.load(teile[i], { ignoreEncryption: true })).getPageCount(); for (var k = 0; k < z; k++, n++) plan.push({ qKey: 'neu:' + i, quelle: k, dreh: 0 }); }
     await window.WPPDateiFolge(id, async function () {
-      var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
+      await window.WPPLuecken(id); var offen = s.doc && s.doc.id === id, d = offen ? s.doc : await DB.get('docs', id), basis = offen ? s.bytes : await DB.getFile(id);
       if (!d || !basis) throw new Error('Das Dokument gibt es nicht mehr.');
+      if (!d.pages || !d.pages.length) throw new Error('Die Seiten dieses Dokuments lassen sich nicht lesen.');   // sonst fielen sie beim Anhängen weg
       if (offen) vor = await standSichern();
       alt0 = d.pages.length; await seitenRechnen(d.pages.map(function (_, j) { return { quelle: j, dreh: 0 }; }).concat(plan), s, d, basis, quellen);
     });
@@ -1557,7 +1570,7 @@
      sofort wieder zu (Emulator, API 36, 22.12.2026). */
   function wechselPruefen() {
     var s = S(); if (!s || !s.doc) return;
-    if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
+    if (s.doc.id !== letzteId) { altesWeg(); if (!alt('unterleisteBleibt')) { menueZu(); unterZu(); } letzteId = s.doc.id; void window.WPPLuecken(letzteId); jetzt = 0; miniSchluessel = ''; felderAn = false; if (kopf) { kopf.classList.remove('wpp-zustand-auf'); kopf.classList.remove('wpp-such-auf'); } if (marker) { markModus(null); } }
   }
   /* Beim Öffnen Platz nehmen, BEVOR der Kern zum ersten Mal zeichnet (native-fenster.js ruft hier direkt davor). Vorher kam die Leiste zwei Bilder später,
      die Seiten wurden nach 250 ms schmaler neu gezeichnet, und ein Tipp in ein Feld ging in diesem Augenblick daneben: kein Cursor, keine Tastatur. */
@@ -1717,20 +1730,42 @@
     sigLage = alt('sigAlteLage') ? d.pages : null;
     try { return (await W.ausgabeAlsBilder(d, bytes, form === 'ausfuellbar' ? 'ausfuellbar' : 'fest')).bytes; } finally { sigLage = null; }
   }
-  /* Baut die Datei eines Dokuments: ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
+  /* Vor dem Ausgeben: fehlende Seitenangaben holen (Kern 1.2.20 lässt solche Dokumente gelten). Ohne sie ließe der Exporter jeden Eintrag weg. Die Liste der
+     Bibliothek kann dabei neu geladen worden sein, darum danach neu nehmen; steht es nur im Datensatz, gilt der. */
+  async function mitSeiten(d) {
+    if (d.pages && d.pages.length) return d;
+    await window.WPPLuecken(d.id); d = docsZu([d.id])[0] || d;
+    if (!d.pages || !d.pages.length) { var x = await window.WFP.DB.get('docs', d.id); d.pages = x && Array.isArray(x.pages) ? x.pages : []; }
+    if (!d.pages.length) throw new Error('Die Seiten von „' + (d.name || '') + '“ ließen sich nicht lesen.');
+    return d;
+  }
+  /* Was in der Ausgabe fehlt oder anders ist, steht VOR dem Teilen da wie im Kern: danach überdeckte es die Meldung der App. liste = [{ name, hinweise }] → true = weiter */
+  var ohneRestSatz = function (l) { return (l || []).filter(function (x) { return !(window.WFP.PdfRein && x.includes(window.WFP.PdfRein.WARNUNG)); }); };   // dafür gibt es die eigene Frage
+  function hinweisFrage(liste) {
+    liste = liste.filter(function (e) { return e.hinweise.length; }); if (!liste.length) return Promise.resolve(true);
+    return new Promise(function (fertig) {
+      var g = document.createElement('div'), vorher = document.activeElement; g.className = 'dlg-grund wpp-ausgabe-hinweise';
+      g.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><h2>Vor dem Weitergeben</h2>' + liste.map(function (e) { return (e.name ? '<p data-kein-ue><b>' + esc(e.name) + '</b></p>' : '') + e.hinweise.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''); }).join('') +
+        '<div class="zeile"><button type="button" class="knopf" data-n>Abbrechen</button><button type="button" class="knopf" data-ja>Trotzdem weitergeben</button></div></div>';
+      var zu = function (ja) { g.remove(); document.removeEventListener('keydown', taste, true); if (vorher && vorher.isConnected && vorher.focus) vorher.focus({ preventScroll: true }); fertig(ja); }, taste = function (e) { if (e.key === 'Escape') { e.stopPropagation(); zu(false); } };
+      g.querySelector('[data-n]').onclick = function () { zu(false); }; g.querySelector('[data-ja]').onclick = function () { zu(true); }; g.addEventListener('click', function (e) { if (e.target === g) zu(false); }); document.addEventListener('keydown', taste, true);
+      ($('modals') || document.body).append(g); g.querySelector('[data-n]').focus();
+    });
+  }
+  /* Baut die Datei eines Dokuments (→ { bytes, hinweise }): ausfüllbar oder fest. ohne = ohne den verdeckten Originaltext (Seiten werden dort zu Bildern, Weg des Kerns) */
   async function dateiBauen(d, bytes, form, ohne) {
     var W = window.WFP, bedarf = schriftBedarf(d), werte = (d.fields || []).some(function (f) { return f.value != null && f.value !== '' && f.value !== false; });
     if (form === 'ausfuellbar' && ohne && W.ausgabeOhneOriginal) {
       if (bedarf === 'arabisch') throw new Error('Ohne den verdeckten Text geht es mit arabischen Einträgen nicht.');
-      return (await W.ausgabeOhneOriginal(d, bytes, 'ausfuellbar')).bytes;
+      return W.ausgabeOhneOriginal(d, bytes, 'ausfuellbar');
     }
     var opt = { schrift: await schriftFuer(bedarf), unicodeFelder: false }, fk = window.fontkit, create = fk && fk.create;
     /* Arabisch: Noto zerlegt Buchstaben mit Punkten über „ccmp“ in Grundform + Punkte und setzt die Punkte per GPOS – pdf-lib zeichnet ohne
        GPOS, die Punkte stünden daneben. Ohne „ccmp“ bleiben die fertigen Buchstaben mit Punkten (Formung init/medi/fina bleibt). */
     if (bedarf === 'arabisch' && create && !alt('mitCcmp')) fk.create = function () { var f = create.apply(fk, arguments), lay = f.layout; f.layout = function (t, feat) { var m = Array.isArray(feat) ? feat.reduce(function (o, k) { o[k] = true; return o; }, {}) : Object.assign({}, feat || {}); m.ccmp = false; return lay.call(f, t, m); }; return f; };
     try {
-      if (form === 'ausfuellbar' && !alt('ausfuellbarFest')) { var r = (await W.Export.exportieren(d, bytes, 'ausfuellbar', opt)).bytes; return W.Export.exportieren.__wppSig ? r : sigFelder(r, d); }
-      return werte ? (await W.Export.exportieren(d, bytes, 'fest', opt)).bytes : bytes;
+      if (form === 'ausfuellbar' && !alt('ausfuellbarFest')) { var r = await W.Export.exportieren(d, bytes, 'ausfuellbar', opt); if (!W.Export.exportieren.__wppSig) r.bytes = await sigFelder(r.bytes, d); return r; }
+      return werte ? await W.Export.exportieren(d, bytes, 'fest', opt) : { bytes: bytes, hinweise: [] };
     } finally { if (create) fk.create = create; }
   }
   /* Teilen mit einem frischen Tipp; hat das Bauen ihn verbraucht (Browser), teilt ein neuer die fertigen Dateien. → true = geteilt oder abgegeben */
@@ -1752,14 +1787,15 @@
     // Der Kern kann kyrillisch (Noto Sans), aber nicht arabisch – arabische Einträge gehen immer über die Hülle
     if (form === 'fest' && mitText && bedarf !== 'arabisch' && !alt('immerHuelle')) { klick('edTeilen'); return; }
     try {
-      var bytes = s.bytes;
+      var bytes = s.bytes; d = await mitSeiten(d);
       if (!mitText) { var o = await window.WPPOcr.ohneTextschicht(d, bytes); if (!o.bytes) { meldung(GRUND[o.grund] || 'Ohne Textschicht nicht möglich.'); return; } bytes = o.bytes; }
       var v = form === 'ausfuellbar' ? verdeckt(d) : '', ohne = !!v && (wahl && wahl.ohne != null ? wahl.ohne : d.verdecktWahl === 'ohne');
-      var r = await dateiBauen(d, bytes, form, ohne), name = dateiName(d) + '.pdf', rein = window.WPPPdfRein, bilder = false;
+      var gebaut = await dateiBauen(d, bytes, form, ohne), r = gebaut.bytes, name = dateiName(d) + '.pdf', rein = window.WPPPdfRein, bilder = false;
       if (rein && !alt('ohneRestFrage')) {
         var frage = await rein.frageAusgabe([{ id: d.id, doc: d, name: d.name, bytes: r === bytes ? bytes : r, m: 'original', neu: r !== bytes }]); if (!frage) return;
         if (frage === 'bilder') { r = await alsBilder(d, bytes, r, bedarf, form); bilder = true; if (rein.verdaechtig([{ id: null, bytes: r, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
       }
+      if (!await hinweisFrage([{ hinweise: ohneRestSatz(gebaut.hinweise) }])) return;
       var file = new File([r], name, { type: 'application/pdf' }); herkunft.set(file, [d.id]);
       letzteAusgabe = { wie: wie, form: form, text: mitText, name: name, bytes: r };
       if (await dateienTeilen([file], dateiName(d), bilder ? 'Fertig als Bilder.' : 'Fertig.') && v && !ohne) meldung(window.WFP.verdecktSatz(v));
@@ -1799,20 +1835,22 @@
       var s = S(), liste = [], fehlt = [], namen = new Set(), rein = window.WPPPdfRein, satz = '';
       for (var d of docsZu(ids)) {
         var bytes = s.doc === d ? s.bytes : await window.WFP.DB.getFile(d.id); if (!bytes) { fehlt.push('„' + d.name + '“'); continue; }
-        var v = verdeckt(d), ohne = !!v && (ohneWahl != null ? ohneWahl : d.verdecktWahl === 'ohne'), felder = !!(d.fields || []).length, r = felder ? await dateiBauen(d, bytes, 'ausfuellbar', ohne) : bytes;
+        if ((d.fields || []).length) d = await mitSeiten(d);
+        var v = verdeckt(d), ohne = !!v && (ohneWahl != null ? ohneWahl : d.verdecktWahl === 'ohne'), felder = !!(d.fields || []).length, gebaut = felder ? await dateiBauen(d, bytes, 'ausfuellbar', ohne) : { bytes: bytes, hinweise: [] }, r = gebaut.bytes;
         if (v && !ohne) satz = window.WFP.verdecktSatz(v);
         var name = dateiName(d), basis = name, k = 2; while (namen.has(name.toLowerCase())) name = basis + ' (' + (k++) + ')'; namen.add(name.toLowerCase());
-        liste.push({ id: d.id, doc: d, name: d.name, datei: name + '.pdf', roh: bytes, bytes: r, felder: felder, m: 'original', neu: r !== bytes });
+        liste.push({ id: d.id, doc: d, name: d.name, datei: name + '.pdf', roh: bytes, bytes: r, felder: felder, hinweise: ohneRestSatz(gebaut.hinweise), m: 'original', neu: r !== bytes });
       }
       if (!liste.length) { meldung('⚠️ ' + (fehlt.length ? fehlt.join(', ') + ' hat keine Datei mehr.' : 'Nichts zu teilen.')); return; }
       if (rein && !alt('ohneRestFrage')) {
         var frage = await rein.frageAusgabe(liste); if (!frage) return;
         if (frage === 'bilder') for (var e of rein.verdaechtig(liste)) { e.bytes = e.felder ? await alsBilder(e.doc, e.roh, e.bytes, schriftBedarf(e.doc), 'ausfuellbar') : (await window.WFP.ausgabeAlsBilder(e.doc, e.roh, 'original')).bytes; if (rein.verdaechtig([{ id: null, bytes: e.bytes, neu: true }]).length) throw new Error('Auch als Bilder ließ sich das PDF nicht aufräumen.'); }
       }
+      if (!await hinweisFrage(liste.map(function (e) { return { name: liste.length > 1 ? e.name : '', hinweise: e.hinweise }; }).concat(fehlt.length ? [{ name: '', hinweise: ['⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.'] }] : []))) return;
       var files = liste.map(function (e) { var f = new File([e.bytes], e.datei, { type: 'application/pdf' }); herkunft.set(f, [e.id]); return f; });
       letzteAusgabe = { wie: 'bibliothek', form: 'ausfuellbar', text: true, name: liste[0].datei, bytes: liste[0].bytes, dateien: liste.map(function (e) { return { id: e.id, name: e.datei, bytes: e.bytes }; }) };
       var ok = await dateienTeilen(files, files.length === 1 ? files[0].name.replace(/\.pdf$/, '') : files.length + ' PDFs', 'Fertig.');
-      if (ok && (fehlt.length || satz)) meldung(fehlt.length ? '⚠️ ' + fehlt.join(', ') + ' hat keine Datei mehr – übersprungen.' : satz);
+      if (ok && satz) meldung(satz);
     } catch (e) { weitergebenFehler(e); }
   }
   // Teilen an der Karte und bei gewählten Karten gehört dem Kern: vor ihm fragen, „Fest“ geht danach seinen Weg
@@ -1863,6 +1901,6 @@
     }, 0);
   }, true);
 
-  window.WPPDokument = { platzVorab: platzVorab, leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
+  window.WPPDokument = { platzVorab: platzVorab, leisteGast: leisteGast, leisteNeu: function () { werkzeugeZeigen(); leisteLage(); }, unterZu: unterZu, leisteOffen: function () { return offeneGruppe; }, zusammenMit: zusammenMit, zusammenWaehlen: zusammenWaehlen, weitergeben: weitergeben, sigFelder: sigFelder, letzteAusgabe: function () { return letzteAusgabe; }, get ausgabe() { return ausgabe; }, zusammenUmschalten: zusammenUmschalten, get zusammen() { return zf; }, zoomSetzen: zoomSetzen, aktZoom: aktZoom, breiteZoom: breiteZoom, seitenStuecke: seitenStuecke, zuSeite: zuSeite, seitenAnwenden: seitenAnwenden, seitenMitRueck: seitenMitRueck, anhaengen: anhaengen, bytesAblegen: bytesAblegen, meldung: meldung, markierenAus: function () { markModus(null); unterZu(); }, werkzeugeZeigen: werkzeugeZeigen, seitenDialog: seitenDialog, werkzeug: werkzeug,
     get jetzt() { return jetzt; }, get marker() { return marker; }, pos: function () { return JSON.parse(JSON.stringify(pos)); }, lageMessen: lageMessen, gedreht: gedreht };
 })();

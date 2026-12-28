@@ -36,11 +36,14 @@
  *   Weitertippen alle 2 s, immer überschrieben). Endet die App ohne jedes Ereignis, trägt der nächste Start ihn nach; wurde die Notiz inzwischen
  *   geändert, bleibt er vorgemerkt. Braucht o.notstand.ersetzen(nr, { op }).
  *   Dazu (23.12.2026): der Notizzettel bleibt stehen, während der Seitentext neu gelesen wird.
+ * Fassung 8.1 (Befunde Datei-Organizer, 23.12.2026): wird das Fenster schmaler, breiter oder niedriger, während das Notizfeld offen ist (Drehen,
+ *   Klappen, freies Fenster, Tastatur), rückt das Blatt in den sichtbaren Bereich; Text, Fokus und Schreibmarke bleiben. Die Ebene der Blätter
+ *   ist die CSS-Variable --pm-ebene (ab Werk 40).
  */
 (function () {
   'use strict';
   if (window.WFPMarkieren) return;
-  var FASSUNG = 8, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
+  var FASSUNG = 8.1, PROGRAMM = 'Workflow PDF Pro'; // Verfasser der Anmerkungen, wenn die App in binden() kein programm angibt
   var FARBEN = [
     { name: 'Gelb', css: '#ffe066', rgb: [1, 0.878, 0.4] },
     { name: 'Grün', css: '#8ce99a', rgb: [0.549, 0.914, 0.604] },
@@ -837,12 +840,27 @@
       var s = el.getBoundingClientRect(), ra = m.rahmen || [], min = function (f) { return Math.min.apply(null, ra.map(f)); }, max = function (f) { return Math.max.apply(null, ra.map(f)); }; if (!ra.length) return null;
       return { l: s.left + min(function (r) { return r.x; }) / 100 * s.width, r: s.left + max(function (r) { return r.x + r.w; }) / 100 * s.width, t: s.top + min(function (r) { return r.y; }) / 100 * s.height, b: s.top + max(function (r) { return r.y + r.h; }) / 100 * s.height };
     }
+    /* Sichtbarer Teil des Fensters (ohne Bildschirmtastatur), in den Punkten von position: fixed */
+    function sicht() { var v = window.visualViewport; return v ? { l: v.offsetLeft, t: v.offsetTop, r: v.offsetLeft + v.width, b: v.offsetTop + v.height } : { l: 0, t: 0, r: innerWidth, b: innerHeight }; }
+    /* Das Blatt mit Notizfeld. Nur Stil und Klasse ändern sich, das Feld bleibt dasselbe: Fokus, Schreibmarke und Text bleiben. Am Handy bleibt es
+       beim Nachrücken oben bzw. unten, solange es die Stelle dort nicht verdeckt. */
+    function blattStellen(z) {
+      var v = sicht(), s = blatt.style, handy = innerWidth <= 600; blatt.classList.toggle('pm-blatt-handy', handy);
+      s.boxSizing = 'border-box'; s.maxHeight = Math.max(0, v.b - v.t - 8) + 'px'; s.overflowY = 'auto'; var bw = blatt.offsetWidth, bh = blatt.offsetHeight;
+      if (handy) {
+        var frei = function (oben) { return !z || (oben ? z.t >= v.t + 8 + bh : z.b <= v.b - 8 - bh); }, oben = z ? z.t > (v.t + v.b) / 2 : !!blatt.oben;
+        if (blatt.oben != null && (frei(blatt.oben) || !frei(!blatt.oben))) oben = blatt.oben; blatt.oben = oben;
+        s.left = ''; s.top = Math.max(v.t + 4, oben ? v.t + 8 : v.b - bh - 8) + 'px'; blatt.dataset.lage = 'blatt'; return true;
+      }
+      blatt.oben = null; if (z) return false; // breit: neben der Stelle (stellen)
+      s.left = Math.max(v.l + 4, Math.min(v.r - bw - 4, parseFloat(s.left) || 0)) + 'px'; s.top = Math.max(v.t + 4, Math.min(v.b - bh - 4, parseFloat(s.top) || 0)) + 'px'; return true;
+    }
     /* Über der Stelle beim Zeiger · kein Platz: rechts, links daneben · über dem Kopf · zuletzt darunter. Nie auf der Markierung. */
     function stellen() {
-      if (!blatt) return; var z = stelle(blatt.m), f = flaeche(), bw = blatt.offsetWidth, bh = blatt.offsetHeight, ab = blatt.finger ? 12 : 6;
-      if (!z) { if (blatt.kurz) blattZu(); return; }
+      if (!blatt) return; var z = stelle(blatt.m), f = flaeche(), v = sicht(); if (!blatt.kurz) { if (blattStellen(z)) return; f = { l: Math.max(f.l, v.l), t: Math.max(f.t, v.t), r: Math.min(f.r, v.r), b: Math.min(f.b, v.b) }; }
+      var bw = blatt.offsetWidth, bh = blatt.offsetHeight, ab = blatt.finger ? 12 : 6;
+      if (!z) { blattZu(); return; }
       if (blatt.kurz && (z.b < f.t || z.t > f.b)) { blattZu(); return; } // aus dem Bild gerollt
-      if (!blatt.kurz && innerWidth <= 600) { blatt.classList.add('pm-blatt-handy'); blatt.style.left = ''; blatt.style.top = (z.t > innerHeight / 2 ? 8 : innerHeight - bh - 8) + 'px'; blatt.dataset.lage = 'blatt'; return; }
       var el = seiteVon(blatt.m.seite).getBoundingClientRect(), zx = blatt.zx == null ? (z.l + z.r) / 2 : el.left + blatt.zx * el.width;
       var x = Math.max(f.l + 4, Math.min(f.r - bw - 4, zx - bw / 2)), y, wo, mitte = Math.max(f.t + 2, Math.min(f.b - bh - 2, (Math.max(z.t, f.t) + Math.min(z.b, f.b)) / 2 - bh / 2));
       if (window.__markLeisteDrunter) { y = z.b + 6; wo = 'unter'; }
@@ -851,6 +869,7 @@
       else if (z.l - 8 - bw >= f.l) { x = z.l - 8 - bw; y = mitte; wo = 'links'; }
       else if (z.t - ab - bh >= 4) { y = z.t - ab - bh; wo = 'ueber'; }
       else { y = Math.min(innerHeight - bh - 4, z.b + ab); wo = 'unter'; }
+      if (!blatt.kurz) { x = Math.max(v.l + 4, Math.min(v.r - bw - 4, x)); y = Math.max(v.t + 4, Math.min(v.b - bh - 4, y)); }
       blatt.style.left = Math.round(x) + 'px'; blatt.style.top = Math.round(y) + 'px'; blatt.dataset.lage = wo;
     }
     function blattAuf(m, q) {
@@ -952,11 +971,13 @@
     });
     // Zeichnet die App ihre Seiten neu, kommt die Schicht im selben Takt zurück – sonst träfe ein schneller Strich ins Leere
     var wurzelEl = document.querySelector(o.seitenWurzel || '#seiten');
-    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); if (blatt && blatt.kurz) stellen(); hinweisWeg(); }).observe(wurzelEl, { childList: true });
+    if (wurzelEl && !window.__markOhneBeobachter) new MutationObserver(function () { if (blatt && blatt.k !== kennung()) blatt.schliessen(); if (kennung() != null) zeichnen(); if (blatt && (blatt.kurz || blatt.rueckt)) stellen(); hinweisWeg(); }).observe(wurzelEl, { childList: true });
     // Die kurze Leiste folgt der Stelle (Neuzeichnen, Rollen); wer mit dem Rad weiterblättert oder tippt, arbeitet weiter: sie geht
     document.addEventListener('scroll', function () { hinweisWeg(); if (blatt && blatt.kurz) stellen(); }, true);
     ['wheel', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (blatt && blatt.kurz && e.key !== 'Tab' && !blatt.contains(e.target)) blattZu(); }, { capture: true, passive: true }); });
-    window.addEventListener('resize', function () { if (blatt && blatt.kurz) stellen(); });
+    // Fenster anders (Drehen, Klappen, freies Fenster, Tastatur): das Blatt rückt mit, danach auch, wenn die App die Seiten dafür neu zeichnet
+    var ruecken = function (e) { if (!blatt || (blatt.kurz && e.target !== window)) return; blatt.rueckt = true; hinweisWeg(); stellen(); };
+    window.addEventListener('resize', ruecken); if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, ruecken); });
     window.addEventListener('popstate', function () { if (blatt) blatt.schliessen(); });
     S.stand = { markiert: 0, radiert: 0, geaendert: 0, notizen: 0, kopiert: null };
     return {
