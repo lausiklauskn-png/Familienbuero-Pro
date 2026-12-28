@@ -660,8 +660,8 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 ## Suche nach Bedeutung nach der Bauregel (HS-WPP, 28.12.2026; Zweig `claude/fb-suche-bauregel`, Vorbereitung, nicht ausgegeben)
 
-- Regel: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`. **Gebaut wird sie im Kern** (Workflow PDF 1.2.21), hier nur byte-gleich nachgezogen; Familienbüro-Code dazu gibt es nicht, nur Brücke und `WFPEinordnenPause`.
-  Kern 1.2.21 @ `be453bd8` (freigegeben), Modul 03 `1293977f…` aus Sage. Ein halb gespeichertes Sprachmodell gilt als „nicht auf dem Gerät“: gestellte Modelle in Proben brauchen alle vier Dateien.
+- Regel: Sage `docs/BAUREGEL_BEDEUTUNGSSUCHE.md`. **Gebaut wird sie im Kern** (Workflow PDF 1.2.23), hier nur byte-gleich nachgezogen; Familienbüro-Code dazu gibt es nicht, nur Brücke und `WFPEinordnenPause`.
+  Kern 1.2.23 @ `d6118f1e` (main), Modul 03 `f5d632a5…` aus Sage. Ohne Zustimmung rechnet jeder nur mit einem Modell, das schon auf dem Gerät liegt. Der Kern hält nur die sichtbaren Seiten gezeichnet: Wer den Inhalt einer Seite braucht, nimmt `S.pdf`, nie die Leinwand. Ein halb gespeichertes Sprachmodell gilt als „nicht auf dem Gerät“: gestellte Modelle in Proben brauchen alle vier Dateien.
 - Neu für die Person: hängt das Sprachmodell, startet es von selbst neu; geht es nicht, steht die Zahl der Dokumente da, mit „Erneut versuchen“, nie „bereit“. Beim Öffnen wird nichts neu gerechnet und kein Modell geladen.
 - **Abweichung von § 8 (HS-WPP 28.12.2026):** Vektoren liegen unversiegelt in `FamilienbueroWFPDF1`, wie bei Rezeptbuch und Mixarium. Der PDF-Teil hat keinen Tresor und keinen Tresorschlüssel; PDFs und
   Seitentext liegen daneben lesbar. Eine Verschlüsselung des PDF-Teils steht als eigener Punkt im Plan. Nirgends behaupten, die Dokumente im PDF-Teil lägen verschlüsselt.

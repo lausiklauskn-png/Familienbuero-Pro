@@ -59,10 +59,30 @@
       for (var i = 0; i < liste.length; i++) { if (liste[i].value !== wert) liste[i].value = wert; }
     } catch (_e) {}
   }
+  /* Hinweis unter dem Fragefeld des Mycel-Fensters (Modul 23-UI bleibt byte-gleich): Eine Frage geht im öffentlichen Netz unverschlüsselt ans Relais.
+     Der Satz stimmt in jedem Netz, deshalb hängt er nicht an der Netz-Einstellung. */
+  var FRAGE_TEXT = {
+    de: "Im öffentlichen Netz ist deine Frage für alle lesbar.",
+    en: "In the public network everyone can read your question.",
+    ru: "В общедоступной сети ваш вопрос могут прочитать все.",
+    ar: "في الشبكة العامة يمكن للجميع قراءة سؤالك."
+  };
+  function frageHinweisEinhaengen(panel) {
+    var feld = panel.querySelector("#sbkim-rdv-q");
+    if (!feld || panel.querySelector("[data-wfp-frage-hinweis]")) return;
+    var l = (document.documentElement.lang || "de").slice(0, 2), p = document.createElement("div");
+    p.id = "wfp-frage-hinweis"; p.setAttribute("data-wfp-frage-hinweis", "1"); p.setAttribute("data-kein-ue", "");
+    p.dir = l === "ar" ? "rtl" : "ltr";
+    p.textContent = FRAGE_TEXT[l] || FRAGE_TEXT.de;
+    p.style.cssText = "margin-top:4px;color:#9aa7b6;font-size:.74rem";
+    feld.parentNode.insertAdjacentElement("afterend", p);
+    feld.setAttribute("aria-describedby", p.id);
+  }
   function geraetenameFeldEinhaengen() {
     function versuch() {
       var panel = document.getElementById("sbkim-rdv-panel");
       if (!panel) return false;
+      frageHinweisEinhaengen(panel);
       if (panel.querySelector("[data-sbkim-geraetename]")) return true;
       var t = gnText();
       var zeile = document.createElement("div");
@@ -102,7 +122,7 @@
     ["",       "sbkim/02_spore.js"],
     /* Modul 03 steht NICHT in der Kette: die Suche nach Bedeutung lädt es erst auf
        „Modell laden" (tests/bedeutung.mjs bewacht das). Das Siegel führt 03 als „lazy". */
-    ["",       "vendor/sbkim/04_match.js?v=2"],      // dieselbe Adresse wie die Suche nach Bedeutung
+    ["",       "vendor/sbkim/04_match.js?v=3"],      // dieselbe Adresse wie die Suche nach Bedeutung
     ["",       "assets/pruefer-mail.js?v=3"],   // Prüfliste für den KI-Richter (Sage 04.J): ohne sie läuft er nicht (dieselbe Adresse wie eingang.js)
     ["",       "sbkim/05_anastomose.js"],
     ["",       "sbkim/07_apoptose.js"],

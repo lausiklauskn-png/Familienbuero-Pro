@@ -9,6 +9,7 @@
  * Public surface (registered on window.SbkimEmbedding):
  *   init() -> Promise<void>                          // loads the model (model_quantized.onnx 118 MB, measured 2026-10-13)
  *   isReady() -> boolean                             // „rechnet"; nach einem Ausfall false
+ *   init({nurVomGeraet: true})                       // nur Kopie vom Gerät, nie Download, keine Modell-Anfrage
  *   init({worker?, timeoutMs?, minTimeoutMs?, loadTimeoutMs?, pingMs?})  // Wachzeit: je Text 20 s, mind. 40 s; Laden 120 s
  *   reload() -> Promise<void>                        // Rechenteil verwerfen, frisch laden
  *   getModelInfo()                                   // Kennung; unbekannt = null
@@ -170,6 +171,13 @@
   var MAX_OUTAGES = 2;
   var outages = 0;            // Ausfälle in Folge; eine Rechnung setzt auf 0
   var mustBeLocal = false;    // nach Ausfall: nur laden, was schon hier liegt
+  // init({nurVomGeraet:true}): nur eine vollständige Kopie vom Gerät, egal aus
+  // welcher Quelle. Keine Probe, kein Download, nichts wird gelöscht. Gilt bis
+  // init({nurVomGeraet:false}); auch reload() lädt dann nicht herunter.
+  var onlyDevice = false;
+  var NO_LOCAL_PATH = "/models/__nur-vom-geraet__/"; // dort liegt nie etwas
+  var HF_FILES = "https://huggingface.co/" + EMBEDDING_MODEL + "/resolve/main/";
+  var SHIPPED = /^(file|capacitor):|^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/; // in der App ausgeliefert
   var generation = 0;         // jedes Verwerfen zählt; alte Läufe fassen nichts an
   var queue = [], busy = false;
   var mainLoad = null;        // {key, promise} — ein laufendes Laden wird nie doppelt gestartet
@@ -219,13 +227,13 @@
     var source = modelSource;
     if (source === "local") {
       // In der App ausgeliefert (APK/Desktop): kein Netz nötig.
-      if (/^(file|capacitor):|^https?:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(absoluteUrl(modelRoot + file))) return true;
+      if (SHIPPED.test(absoluteUrl(modelRoot + file))) return true;
     }
     // Wird der Zwischenspeicher übergangen (kaputte geteilte Kopie), hieße
     // jedes Laden: herunterladen.
     if (skipBrowserCache) return false;
     var urls = source === "local" ? [absoluteUrl(modelRoot + file)]
-      : [absoluteUrl(LOCAL_MODEL_ROOT + file), "https://huggingface.co/" + EMBEDDING_MODEL + "/resolve/main/onnx/model_quantized.onnx"];
+      : [absoluteUrl(LOCAL_MODEL_ROOT + file), HF_FILES + "onnx/model_quantized.onnx"];
     var stored = await storedUrls();
     return urls.some(function (u) { return stored.indexOf(u) !== -1; });
   }
@@ -389,20 +397,75 @@
   async function detectModelSource() {
     modelRoot = LOCAL_MODEL_ROOT;
     if (!global || typeof global.fetch !== "function") return "remote";
-    var roots = [], eigen = configuredModelRoot();
+    var roots = [], eigen = configuredModelRoot(), gen = generation;
     if (eigen) roots.push(eigen);
     if (roots.indexOf(LOCAL_MODEL_ROOT) === -1) roots.push(LOCAL_MODEL_ROOT);
     for (var i = 0; i < roots.length; i++) {
+      if (gen !== generation) return null; // verworfen: nichts mehr anfragen
       // Antwortet der Server nicht (rechtzeitig), geht die eigene Kopie vor:
       // vor jedem Ausweichen im Zwischenspeicher nachsehen.
-      if (await probeInTime(roots[i]) || await completeCopy(roots[i])) { modelRoot = roots[i]; return "local"; }
+      if (await probeInTime(roots[i]) || await completeCopy(roots[i])) {
+        if (gen !== generation) return null;
+        modelRoot = roots[i];
+        return "local";
+      }
     }
     return "remote";
+  }
+
+  // Bei "remote" sieht transformers.js zuerst unter diesem Pfad im Zwischenspeicher
+  // nach. Mit nurVomGeraet soll dort keine (kaputte) eigene Kopie vorgehen.
+  function pathBesideRemote() { return onlyDevice ? NO_LOCAL_PATH : LOCAL_MODEL_ROOT; }
+
+  // Was liegt vollständig hier? Nur Zwischenspeicher ansehen, keine Anfrage.
+  // Zuletzt die mit der App ausgelieferten Dateien.
+  async function deviceCopies() {
+    var roots = [], eigen = configuredModelRoot();
+    if (eigen) roots.push(eigen);
+    if (roots.indexOf(LOCAL_MODEL_ROOT) === -1) roots.push(LOCAL_MODEL_ROOT);
+    var stored = await storedUrls();
+    function complete(base) {
+      return MODEL_FILES.every(function (name) { return stored.indexOf(base + name) !== -1; });
+    }
+    var out = [], shipped = [];
+    for (var i = 0; i < roots.length; i++) {
+      var base = absoluteUrl(roots[i] + EMBEDDING_MODEL + "/");
+      if (complete(base)) out.push({ source: "local", root: roots[i] });
+      // In der Hülle zählt nur, was wirklich mitgeliefert ist: config.json ansehen
+      // (bleibt auf dem Gerät), eine HTML-Seite statt der Datei zählt nicht.
+      else if (SHIPPED.test(base) && await probeInTime(roots[i])) shipped.push({ source: "local", root: roots[i] });
+    }
+    if (complete(HF_FILES)) out.push({ source: "remote", root: LOCAL_MODEL_ROOT });
+    return out.concat(shipped);
+  }
+
+  // Jede Kopie der Reihe nach; startet keine, bleibt alles liegen.
+  async function loadFromDevice() {
+    var mine = generation;
+    var copies = await deviceCopies();
+    if (mine !== generation) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
+    if (!copies.length) throw notOnDevice();
+    var last = null;
+    for (var i = 0; i < copies.length; i++) {
+      modelSource = copies[i].source;
+      modelRoot = copies[i].root;
+      mine = generation;
+      try {
+        await loadModel();
+        return;
+      } catch (err) {
+        if (mine !== generation || (err && err.code === "zeitueberschreitung")) throw err;
+        last = err;
+        resetLoaders();
+      }
+    }
+    throw last;
   }
 
   function configureModelSource(env, source) {
     if (!env) return;
     if (skipBrowserCache) env.useBrowserCache = false;
+    if (onlyDevice) env.useBrowserCache = true;
     if (source === "local") {
       // Modell liegt im Repo (models/…): nur lokal laden, echtes Offline.
       env.allowLocalModels = true;
@@ -417,7 +480,7 @@
       // Nach einem Rückfall zeigte der lokale Pfad sonst weiter auf den
       // eigenen Server — und transformers.js fragt den Zwischenspeicher
       // zuerst unter diesem Pfad (siehe MODEL_CACHE_NAME).
-      env.localModelPath = LOCAL_MODEL_ROOT;
+      env.localModelPath = pathBesideRemote();
     }
   }
 
@@ -452,8 +515,8 @@
       model: EMBEDDING_MODEL,
       source: modelSource, // "local" | "remote"
       localRoot: modelRoot,
-      defaultRoot: LOCAL_MODEL_ROOT,
-      skipCache: skipBrowserCache,
+      defaultRoot: pathBesideRemote(),
+      skipCache: skipBrowserCache && !onlyDevice,
     };
   }
 
@@ -690,12 +753,18 @@
 
   // Ein nach Fristablauf noch laufendes Laden wird wiederverwendet, nie verdoppelt.
   function rawMainLoad(bump) {
-    var key = String(modelSource) + "|" + modelRoot;
+    var key = String(onlyDevice) + "|" + String(modelSource) + "|" + modelRoot;
     if (mainLoad && mainLoad.key === key) { mainLoad.bump = bump; return mainLoad.promise; }
     var entry = { key: key, bump: bump, promise: null };
+    var mayDownload = !onlyDevice;
+    function stillAllowed() {
+      if (mayDownload && onlyDevice) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
+    }
     entry.promise = (async function () {
       var transformers = await loadTransformers();
+      stillAllowed(); // inzwischen nurVomGeraet: nichts mehr herunterladen
       if (modelSource === null) await determineSource();
+      stillAllowed();
       configureModelSource(transformers.env, modelSource);
       return transformers.pipeline("feature-extraction", EMBEDDING_MODEL, {
         progress_callback: function (data) { entry.bump(); emitProgress(data); },
@@ -709,7 +778,9 @@
   // Die Quelle wird EINMAL je Laden bestimmt. Antwortet die Probe nie, gibt es
   // einen Fehler, keinen Wechsel der Quelle.
   async function determineSource() {
-    modelSource = await detectModelSource();
+    var gen = generation;
+    var source = await detectModelSource();
+    if (gen === generation) modelSource = source;
     return modelSource;
   }
 
@@ -757,6 +828,19 @@
   function init(opts) {
     if (opts && opts.worker === false) USE_WORKER = false;
     if (outages >= MAX_OUTAGES) outages = 0;
+    var lifted = false;
+    if (opts && typeof opts.nurVomGeraet === "boolean") {
+      // Ein noch laufendes Laden durfte herunterladen: verwerfen.
+      if (opts.nurVomGeraet && !onlyDevice && pipePromise && !isReady()) {
+        var err = codedError("rechenteil_ausgefallen", "Neu geladen.");
+        resetLoaders();
+        pipePromise = null;
+        flushQueue(err);
+        rejectPending(err);
+      }
+      lifted = onlyDevice && !opts.nurVomGeraet;
+      onlyDevice = opts.nurVomGeraet;
+    }
     if (opts) {
       timeoutMs = positive(opts.timeoutMs, timeoutMs);
       minTimeoutMs = positive(opts.minTimeoutMs, minTimeoutMs);
@@ -764,6 +848,8 @@
       probeTimeoutMs = positive(opts.probeTimeoutMs, probeTimeoutMs);
       pingMs = positive(opts.pingMs, pingMs);
     }
+    // Läuft noch ein Laden „nur vom Gerät“, gilt dessen Fehler hier nicht.
+    if (lifted && pipePromise && !isReady()) return pipePromise.then(noop, function () { return ensureLoaded(); });
     return ensureLoaded();
   }
 
@@ -771,43 +857,48 @@
     if (pipePromise) return pipePromise.then(noop);
     var mine = generation;
     var run = (async function () {
-      await determineSource();
-      if (mustBeLocal && !(await modelOnDevice())) throw notOnDevice();
-      mine = generation;
-      try {
-        await loadModel();
-      } catch (err) {
-        if (mine !== generation) throw err;
-        // Zeitablauf löscht nichts und wechselt nie die Quelle.
-        if (err && err.code === "zeitueberschreitung") throw err;
-        // Nach einem Ausfall wird nicht auf das Netz ausgewichen.
-        if (mustBeLocal) throw notOnDevice();
-        // Nur aus "local" gibt es einen zweiten Weg; HuggingFace selbst
-        // scheitert weiter wie bisher (ModelLoadError unten).
-        if (modelSource !== "local") throw err;
-        var from = modelRoot;
-        var own = isOwnRoot(from);
-        var dropped = own ? await dropCachedModel(from) : 0;
-        // Der zweite Weg sucht zuerst unter LOCAL_MODEL_ROOT im Zwischenspeicher.
-        skipBrowserCache = !own && absoluteUrl(from) === absoluteUrl(LOCAL_MODEL_ROOT);
-        modelFallback = {
-          from: from,
-          reason: String((err && err.message) || err),
-          droppedCacheEntries: dropped,
-          sharedKept: !own,
-        };
-        if (typeof console !== "undefined" && console.warn) {
-          console.warn(
-            "MODUL 03 EMBEDDING: Modell aus " + from + " nicht startbar (" +
-            modelFallback.reason + ") — " + dropped +
-            " Zwischenspeicher-Eintrag/Einträge entfernt, Rückfall auf HuggingFace.",
-          );
-        }
-        modelSource = "remote";
-        modelRoot = LOCAL_MODEL_ROOT;
-        resetLoaders();
+      if (onlyDevice) {
+        await loadFromDevice();
+      } else {
+        await determineSource();
+        if (mine !== generation) throw codedError("rechenteil_ausgefallen", "Während des Ladens verworfen.");
+        if (mustBeLocal && !(await modelOnDevice())) throw notOnDevice();
         mine = generation;
-        await loadModel();
+        try {
+          await loadModel();
+        } catch (err) {
+          if (mine !== generation) throw err;
+          // Zeitablauf löscht nichts und wechselt nie die Quelle.
+          if (err && err.code === "zeitueberschreitung") throw err;
+          // Nach einem Ausfall wird nicht auf das Netz ausgewichen.
+          if (mustBeLocal) throw notOnDevice();
+          // Nur aus "local" gibt es einen zweiten Weg; HuggingFace selbst
+          // scheitert weiter wie bisher (ModelLoadError unten).
+          if (modelSource !== "local") throw err;
+          var from = modelRoot;
+          var own = isOwnRoot(from);
+          var dropped = own ? await dropCachedModel(from) : 0;
+          // Der zweite Weg sucht zuerst unter LOCAL_MODEL_ROOT im Zwischenspeicher.
+          skipBrowserCache = !own && absoluteUrl(from) === absoluteUrl(LOCAL_MODEL_ROOT);
+          modelFallback = {
+            from: from,
+            reason: String((err && err.message) || err),
+            droppedCacheEntries: dropped,
+            sharedKept: !own,
+          };
+          if (typeof console !== "undefined" && console.warn) {
+            console.warn(
+              "MODUL 03 EMBEDDING: Modell aus " + from + " nicht startbar (" +
+              modelFallback.reason + ") — " + dropped +
+              " Zwischenspeicher-Eintrag/Einträge entfernt, Rückfall auf HuggingFace.",
+            );
+          }
+          modelSource = "remote";
+          modelRoot = LOCAL_MODEL_ROOT;
+          resetLoaders();
+          mine = generation;
+          await loadModel();
+        }
       }
       emitSelfCheckOnce();
     })().catch(function (err) {
@@ -859,6 +950,8 @@
       } catch (e) {
         if (e && e.code) throw e; // Ausfall: ehrlich weitergeben, kein stiller Umweg
         failWorker(e); // Rechenfehler: ab jetzt Haupt-Faden; dieser Aufruf fällt durch
+        // Vor dem zweiten Laden erneut prüfen, ob es ohne Download geht.
+        if ((onlyDevice || mustBeLocal) && !pipe) { pipePromise = null; await ensureLoaded(); }
       }
     }
     await loadMainPipe();
