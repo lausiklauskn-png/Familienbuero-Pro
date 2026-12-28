@@ -697,9 +697,10 @@ PowerPoint – auf dieselbe Art wie bei den anderen Apps.“
 
 - **Impressum, Datenschutz, Haftung, Lizenz (Klaus 23.12.2026): erledigt für 0.1.21.** Nur noch in den Einstellungen, letzte zwei Zeilen der Liste (`lib/recht.ts`), keine Fußzeile; von der Startseite zwei Tipps (Zahnrad, Zeile).
   „Zurück“ auf der Impressum-Seite geht dahin, woher man kam (`patchImpressum`). Probe `recht` 29 in `pdf-proben.mjs`. Die Seite beschreibt weiter nur den PDF-Teil und heißt „Workfloh PDF“: der Rechtstext fürs ganze Familienbüro ist Klaus' Entscheidung.
-- **Maske, vier Punkte (HS-WPP 23.12.2026): behoben für 0.1.21.** Regeln: Text-Tabellen mit „ – “ oder „ / “ enden an der Leerzeile, außer es steht wieder eine Nummer unter „Telefon“ oder
-  „Geburtsdatum“. Ein Ort aus einer Beschriftung ist kein Name (`orte` im Profil, ⟦ORT-n⟧): verdeckt nur genau so geschrieben und nicht hinter einem Artikel; neue Stellen, die Werte prüfen, nehmen
-  `ortLesbar`, nie den kleingeschriebenen Vergleich. Hinter „von/vom/zu“ zählt kein gewöhnliches Wort als Name (`nieName` aus dem Baustein, WPP 1.0.35). Nummern in einem Durchgang, Namensketten in
+- **Maske, vier Punkte (HS-WPP 23.12.2026): behoben für 0.1.21.** Regeln: Text-Tabellen mit „ – “ oder „ / “ gehen nach einer Leerzeile weiter, wenn die Zeile
+  wie eine Zeile der Tabelle aussieht (`wieEineZeile`), im Zweifel ja: der erste Stand ließ dort Namen lesbar, die 0.1.20 verdeckte (HS-WPP 28.12.2026, vor der Ausgabe gefunden). Eine einzelne Zeile
+  dazwischen beendet sie nicht (außer bei Kommas). Wer daran ändert, vergleicht mit Zufallstabellen gegen die veröffentlichte Fassung; das Netz 0.1.18 enthält keine solchen Tabellen. Ein Ort aus einer Beschriftung ist kein Name (`orte` im Profil, ⟦ORT-n⟧): verdeckt nur genau so geschrieben und nicht hinter einem Artikel; neue Stellen, die Werte prüfen, nehmen
+  `ortLesbar`, nie den kleingeschriebenen Vergleich. „vom Haus“, „vom Garten“ hinter „Frau Kira“: offen, nur notiert. Hinter „von/vom/zu“ zählt kein gewöhnliches Wort als Name (`nieName` aus dem Baustein, WPP 1.0.35). Nummern in einem Durchgang, Namensketten in
   Stücken. Rest liegt im eingefrorenen Netz 0.1.18 und bleibt: 1.000 Mitglieder rund 6 s, eine Kette mit 52.000 Zeichen rund 11 s, „Herr Osterloh zu Protokoll“ und „Frau Koch von Tisch 5“ zu weit verdeckt.
 - **0.1.20, aus Workflow PDF Pro prüfen:** `native-fenster.js` (Lesestelle beim Drehen; nimmt der Leiste beim Öffnen den Platz vorab, sonst kann ein sehr früher Tipp in ein Feld danebengehen). Zeilen zu Absätzen: `absaetzeAus` (reine Funktion in `modell.ts`), HS-WPP übernimmt sie später.
 - **Hüllen am Gerät ungeprüft:** weder das Windows-Programm noch die APK wurden je gestartet.

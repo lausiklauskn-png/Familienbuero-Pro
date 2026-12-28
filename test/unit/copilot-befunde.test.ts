@@ -315,10 +315,123 @@ describe('„Meine Angaben“ nicht lesbar (Punkt 8)', () => {
 });
 
 describe('Nicht zu viel verdecken, zweiter Teil (HS-WPP, 23.12.2026, für 0.1.21)', () => {
-  it('1 · Tabellen mit „ – “ und „ / “ enden an der Leerzeile; geht es mit Nummern weiter, gilt sie weiter', () => {
+  // Blocker vom 28.12.2026: 0.1.21 ließ hier zuerst Namen lesbar, die 0.1.20 verdeckte. Im Zweifel wird verdeckt.
+  it('1 · Tabellen mit „ – “, „ - “ und „ / “: nach einer Leerzeile bleiben Namen verdeckt', () => {
+    for (const s of [' – ', ' - ', ' / ']) {
+      const t = (...z: string[][]) => z.map((x) => x.join(s)).join('\n');
+      const faelle: Array<[string, RegExp]> = [
+        [
+          t(['Name', 'Klasse'], ['Mara Testfeld', '3a'], [], ['Ida Osterloh', '3b'], ['Jan Kruthoff', '3b']),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Ort'], ['Mara Testfeld', 'Husum'], [], ['Ida Osterloh', 'Kiel'], ['Jan Kruthoff', 'Kiel']),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Beitrag'], ['Testfeld', '12,00'], [], ['Sandmoor', '15,00'], ['Kruthoff', '15,00']),
+          /Testfeld|Sandmoor|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Klasse'], ['Mara Testfeld', '0431 987654', '3a'], [], ['Ida Osterloh', 'kein', '3b']),
+          /Mara|Testfeld|0431|Ida|Osterloh/,
+        ],
+        // Eine Zeile ohne Namen dazwischen beendet die Tabelle nicht; zwei Leerzeilen auch nicht; eine Zelle zu wenig oder zu viel.
+        [
+          t(
+            ['Name', 'Klasse'],
+            ['Mara Testfeld', '3a'],
+            [],
+            ['offen', '3b'],
+            ['Ida Osterloh', '3b'],
+            [],
+            [],
+            ['Jan Kruthoff', '3c'],
+          ),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Klasse'], ['Mara Testfeld', '0431 987654', '3a'], [], ['Ida Osterloh', '3b']),
+          /Mara|Testfeld|0431|Ida|Osterloh/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Wohnort'], ['Mara Testfeld', '0431 987654', 'Husum'], [], ['-', '-', 'Tönning']),
+          /Mara|Testfeld|0431|Husum|Tönning/,
+        ],
+      ];
+      for (const [klar, nie] of faelle) expect(hinaus(klar), klar).not.toMatch(nie);
+    }
+  });
+  it('1 · Orte in Tabellen: „kein“ am Ende der Zeile davor ist kein Artikel; klein geschriebene Namen', () => {
+    expect(
+      hinaus(
+        'Wohnort · Name · Telefon\nKiel · Jorin Mooskamp · kein\nHusum · Tammo Sandmoor · 0171 2345678\nHusum · Mara Kruthoff · -',
+      ),
+    ).not.toMatch(/Kiel|Husum/);
+    expect(hinaus('Name - Wohnort\nMara Testfeld - Kiel\n\nole von Beispiel - Am Markt')).not.toMatch(/Kiel|Am Markt/);
+    // Eine einzelne Zeile dazwischen beendet die Tabelle nicht.
+    for (const q of ['  ', ' – ', '; ', '\t', ' | '])
+      expect(
+        hinaus(`Name${q}Klasse\nMara Testfeld${q}3a\nStand im Mai\nIda Osterloh${q}3b\nJan Kruthoff${q}3b`),
+      ).not.toMatch(/Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/);
+  });
+  it('1 · Zufallsreihe: in Tabellen mit Leerzeilen bleibt kein Name und keine Nummer lesbar', () => {
+    let x = Number(process.env.SAAT || 7);
+    const z = (n: number) => {
+        x = (x + 0x6d2b79f5) | 0;
+        let t = Math.imul(x ^ (x >>> 15), 1 | x);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) % n;
+      },
+      aus = <T>(l: T[]): T => l[z(l.length)];
+    const vor = ['Mara', 'Jorin', 'Ida', 'Tammo', 'Wiebke', 'Levke'],
+      nach = ['Testfeld', 'Osterloh', 'Sandmoor', 'Kruthoff', 'Mooskamp', 'Beispielmann'];
+    const spalten: Array<[string, () => string]> = [
+      ['Telefon', () => aus(['0431 987654', '0171 2345678', 'kein', '-', ''])],
+      ['Klasse', () => aus(['3a', '4b', '-'])],
+      ['Beitrag', () => aus(['12,00', '15,50 €'])],
+      ['Wohnort', () => aus(['Musterhausen', 'Beispielhausen', '-'])],
+      ['Status', () => aus(['bezahlt', 'offen'])],
+    ];
+    const lesbar: string[] = [];
+    for (let k = 0; k < Number(process.env.ZAHL || 600); k++) {
+      const s = aus([' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ']),
+        dabei = [spalten[z(5)], spalten[z(5)]].filter((q, n, l) => l.indexOf(q) === n).slice(0, 1 + z(2)),
+        ort = z(dabei.length + 1),
+        reihe = (name: string, rest: string[]) => [...rest.slice(0, ort), name, ...rest.slice(ort)].join(s);
+      const zeilen = [
+        reihe(
+          aus(['Name', 'Mitglied', 'Schüler']),
+          dabei.map((q) => q[0]),
+        ),
+      ];
+      for (let n = 2 + z(5); n; n--) {
+        if (z(3) === 0) zeilen.push('');
+        if (z(8) === 0)
+          zeilen.push(
+            reihe(
+              'offen',
+              dabei.map((q) => q[1]()),
+            ),
+          );
+        zeilen.push(
+          reihe(
+            z(4) ? `${aus(vor)} ${aus(nach)}` : aus(nach),
+            dabei.map((q) => q[1]()),
+          ),
+        );
+      }
+      // Leere Zellen am Ende: mit und ohne Leerzeichen dahinter, je nachdem, woher der Text kommt.
+      const klar = zeilen.map((q) => (z(2) ? q : q.trimEnd())).join('\n'),
+        r = hinaus(klar);
+      if (new RegExp([...vor, ...nach, '0431', '0171'].join('|')).test(r)) lesbar.push(klar + '\n→\n' + r);
+    }
+    expect(lesbar.slice(0, 2), `${lesbar.length} mit Lesbarem`).toEqual([]);
+  }, 120000);
+  it('1 · ein Satz mit „ – “ oder „ / “ nach der Tabelle bleibt lesbar, wenn nichts darin wie ein Name aussieht', () => {
     for (const s of [' – ', ' / ']) {
       const kopf = ['Name', 'Telefon', 'Wohnort'].join(s),
-        satz = `Bitte beachten${s}Vielen Dank${s}Alles Gute\nSommerfest${s}Kuchenspende${s}Turnhalle`;
+        satz = `Bitte beachten${s}Vielen Dank${s}Alles Gute\nWir feiern im Mai${s}mit viel Kuchen${s}am Samstag`;
       const r = hinaus(`${kopf}\n${['Mara Testfeld', '0171 2345678', 'Husum'].join(s)}\n\n${satz}`);
       expect(r).toContain(satz);
       expect(r).not.toMatch(/Mara|Testfeld|0171|Husum/);

@@ -138,6 +138,21 @@ function ausAbsaetzen(teile: Teil[], sammeln?: Orte): string[] {
   return aus;
 }
 
+/** Floskeln, die in einem Satz mit Gedankenstrichen stehen, nie ein Name. */
+const FLOSKEL =
+  /^(?:bitte|danke|vielen dank|besten dank|herzlich|liebe grüße|viele grüße|beste grüße|alles gute|mit |achtung|hinweis)/iu;
+/** Sieht die Zeile nach einer Leerzeile noch wie eine Zeile dieser Tabelle aus? Ein Name unter „Name“, eine Nummer unter „Telefon“, oder ein Ort,
+ *  wenn unter „Name“ kein Satz steht. Hat sie mehr oder weniger Zellen als der Kopf, sagt niemand, wohin sie gehören: dann gilt jede für jede Spalte. */
+function wieEineZeile(zellen: string[], koepfe: Array<Sorte | null>): boolean {
+  const gleich = zellen.length === koepfe.length,
+    unter = (sorte: Sorte) =>
+      gleich ? zellen.filter((_, c) => koepfe[c] === sorte) : koepfe.includes(sorte) ? zellen : [],
+    da = (sorte: Sorte) => unter(sorte).some((x) => passt(sorte, x) && !FLOSKEL.test(putzen(x)));
+  if (da('name') || da('zahl')) return true;
+  // „ole von Beispiel – Am Markt“: kein sicherer Name, aber auch kein Satz.
+  return da('ort') && unter('name').every((x) => !gleich || NICHTS.test(putzen(x)) || x.split(/\s+/).length <= 3);
+}
+
 export const ANGABEN_MAX = 2000;
 /** So viele Zellen einer Zeile zählen: jede wird mit jeder verglichen, 20 000 in einer Zeile hielten die App über eine Minute an. */
 const ZELLEN_MAX = 300;
@@ -150,6 +165,8 @@ export function angabenAusTabelle(teile: Teil[], orte?: Orte): string[] {
   return [...new Set(zellen.length ? ausZellen(zellen, orte) : ausAbsaetzen(teile, orte))].slice(0, ANGABEN_MAX);
 }
 
+/** „Mara Testfeld –“: ein Trennzeichen am Zeilenende trennt noch eine leere Zelle ab. */
+const mitEnde = (z: string) => (/ [·•∙–—/-]$/.test(z) ? `${z} ` : z);
 /** Trennzeichen einer Tabelle, die als Text dasteht. Komma und Leerzeichen kommen auch in Sätzen vor: dort muss eine Zeile aus
  *  mindestens zwei Köpfen den Anfang machen. */
 const TRENNER: Array<{
@@ -160,11 +177,21 @@ const TRENNER: Array<{
 }> = [
   { da: /\t/, teilen: (z) => z.split('\t'), streng: false },
   { da: /;/, teilen: (z) => z.split(';'), streng: false },
-  { da: /\|/, teilen: (z) => z.replace(/^\s*\||\|\s*$/g, '').split('|'), streng: false },
-  // „Name · Geburtsdatum · Ort“, „Name – …“, „Name / …“ (Fund der Privaten Akte, 23.12.2026): nur mit Leerzeichen daneben.
-  { da: / [·•∙] /, teilen: (z) => z.split(/ [·•∙] /), streng: true },
-  { da: / [–—-] /, teilen: (z) => z.split(/ [–—-] /), streng: true, satz: true },
-  { da: / \/ /, teilen: (z) => z.split(/ \/ /), streng: true, satz: true },
+  {
+    da: /\|/,
+    streng: false,
+    // Striche am Rand gehören zu Markdown. In „Mara Testfeld | “ ist die letzte Zelle aber nur leer: es zählt, was zum Kopf passt.
+    teilen: (z, n) => {
+      const innen = z.replace(/^\s*\||\|\s*$/g, '').split('|');
+      const arten = [innen, z.replace(/^\s*\|/, '').split('|'), z.replace(/\|\s*$/, '').split('|'), z.split('|')];
+      return arten.find((l) => l.length === n) ?? innen;
+    },
+  },
+  // „Name · Geburtsdatum · Ort“, „Name – …“, „Name / …“ (Fund der Privaten Akte, 23.12.2026): nur mit Leerzeichen daneben. Am Zeilenende ist
+  // die letzte Zelle leer („Mara Testfeld –“).
+  { da: / [·•∙](?: |$)/, teilen: (z) => mitEnde(z).split(/ [·•∙] /), streng: true },
+  { da: / [–—-](?: |$)/, teilen: (z) => mitEnde(z).split(/ [–—-] /), streng: true, satz: true },
+  { da: / \/(?: |$)/, teilen: (z) => mitEnde(z).split(/ \/ /), streng: true, satz: true },
   { da: /\S {2,}\S/, teilen: (z) => z.trim().split(/ {2,}/), streng: true },
   {
     da: /,/,
@@ -333,7 +360,9 @@ export function angabenAusTextTabelle(text: string, orte?: Orte): string[] {
       /** Zeile der Köpfe; steht gleich hinter ihnen eine Leerzeile, dann wohl hinter jeder Zeile (`luftig`). */
       kopfzeile = -1,
       luftig = false,
-      leer = false;
+      leer = false,
+      /** Eine einzelne Zeile ohne Zellen stand dazwischen („Stand Mai“). */
+      pause = false;
     const schluss = () => {
       if (block.length) for (const w of ausZellen(block, orte)) aus.add(w);
       block = [];
@@ -343,6 +372,7 @@ export function angabenAusTextTabelle(text: string, orte?: Orte): string[] {
       kopfzeile = -1;
       luftig = false;
       leer = false;
+      pause = false;
     };
     zeilen.forEach((zeile, r) => {
       // Trennzeile einer Markdown-Tabelle oder eine Leerzeile mitten darin.
@@ -363,18 +393,23 @@ export function angabenAusTextTabelle(text: string, orte?: Orte): string[] {
                 .trim(),
             )
         : [];
-      if (zellen.length < 2) return schluss();
-      // „ – “ und „ / “ stehen auch in gewöhnlichen Sätzen: dort endet die Tabelle an der Leerzeile, sonst würde der Text danach verdeckt
-      // (HS-WPP, 23.12.2026). Weiter geht sie nur, wenn unter „Telefon“ oder „Geburtsdatum“ wieder eine Nummer oder ein Datum steht.
-      if (
-        leer &&
-        satz &&
-        !(zellen.length === spalten && zellen.some((x, c) => koepfe[c] === 'zahl' && passt('zahl', x)))
-      )
-        schluss();
-      leer = false;
+      if (zellen.length < 2) {
+        // Kommas stehen in jedem Satz: dort ist die Tabelle zu Ende.
+        if (!spalten || pause || da.source === ',') return schluss();
+        pause = true;
+        return;
+      }
       if (streng && zellen.filter(istKopf).length >= 2 && zellen.some(sorteVon)) schluss();
       else if (streng && !spalten) return;
+      // „ – “ und „ / “ stehen auch in gewöhnlichen Sätzen. Nach einer Leerzeile zählt eine Zeile deshalb nur, wenn sie wie eine Zeile der
+      // Tabelle aussieht, im Zweifel ja: sonst gingen Namen im Klartext hinaus (HS-WPP, 28.12.2026). Eine Zeile, die nicht so aussieht, beendet
+      // die Tabelle nicht, dahinter kann sie weitergehen.
+      else if (((leer && satz) || pause) && !wieEineZeile(zellen, koepfe)) {
+        if (!pause) return;
+        schluss();
+        if (streng) return;
+      }
+      leer = pause = false;
       const neu = zellen.map(sorteVon).filter((x): x is Sorte => Boolean(x));
       if (neu.length) sorten = [...new Set([...sorten, ...neu])];
       // Eine Zelle fehlt oder ist zu viel: welche, sagt die Zeile nicht. Dann gilt jede Zelle, die zu irgendeinem Kopf passt.

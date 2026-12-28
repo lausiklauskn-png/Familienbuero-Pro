@@ -62,9 +62,10 @@ export type Begriff = {
 };
 /** Das Profil der Maske, dazu Orte, die der Text durch eine Beschriftung verrät („Wohnort: Essen“). */
 export type ProfilMitOrten = MaskeProfil & { orte?: string[] };
-/** Ein einzelnes Wort hinter einem Artikel ist kein Ort: „das Essen“, „die Halle“, „beim Essen“. */
+/** Ein einzelnes Wort hinter einem Artikel ist kein Ort: „das Essen“, „die Halle“, „beim Essen“. Nur in derselben Zeile: in einer Tabelle endet
+ *  die Zeile davor mit „kein“, und „Husum“ bliebe lesbar. */
 const ARTIKEL_DAVOR =
-  /(?:^|[^\p{L}])(?:der|die|das|dem|den|des|ein(?:e[rmns]?)?|kein(?:e[rmns]?)?|(?:mein|dein|sein|ihr|unser|euer|eur)(?:e[rmns]?)?|jede[rmns]?|diese[rmns]?|alle[rmns]?|beim|vom|zum|zur|am|im|ans|ins)[ \n]$/iu;
+  /(?:^|[^\p{L}])(?:der|die|das|dem|den|des|ein(?:e[rmns]?)?|kein(?:e[rmns]?)?|(?:mein|dein|sein|ihr|unser|euer|eur)(?:e[rmns]?)?|jede[rmns]?|diese[rmns]?|alle[rmns]?|beim|vom|zum|zur|am|im|ans|ins) $/iu;
 const ortHier = (text: string, ab: number, wert: string) =>
   /\s/.test(wert.trim()) || !ARTIKEL_DAVOR.test(text.slice(Math.max(0, ab - 12), ab));
 /** Steht dieser Ort lesbar im Text? Nur so geschrieben, als ganzes Wort und nicht hinter einem Artikel. */
