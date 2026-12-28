@@ -98,12 +98,48 @@
     return out;
   }
 
+  /* Womit wurde eingeordnet? Vektoren verschiedener Modelle sind nicht vergleichbar. Die Kennung steht hinten im Fingerabdruck. Das Modell von vor 1.2.21 trägt
+     keine: so gelten alle schon gespeicherten Vektoren weiter, und nichts wird dafür neu gerechnet. */
+  const MODELL_ALT = 'Xenova/multilingual-e5-small@761b726dd34f#f80102d3f2a1229f|dim384|q8|praefix-e5-1|transformers-2.17.2';
+  /* Aufbau wie im Küchen-Kern (Bauregel § 4). Modul 03 kennt Revision und Prüfsumme heute nicht (null): dann gelten die des heutigen Modells. Nennt es sie, zählen
+     sie. ⚠ Grenze: ändert jemand beim Anbieter die Datei unter demselben Namen, merkt die Kennung das erst, wenn Modul 03 eine Prüfsumme nennt. */
+  const info = modul => { try { return modul && modul.getModelInfo ? modul.getModelInfo() : null; } catch (_) { return null; } };
+  const laenge = modul => { const i = info(modul); return i && i.dim || 0; };
+  function kennung(modul) {
+    const i = info(modul); if (!i || !i.id) return MODELL_ALT;
+    const lib = /transformers@([\d.]+)/.exec((modul._meta && modul._meta.transformersCdn) || ''), p = i.queryPrefix === 'query: ' && i.passagePrefix === 'passage: ' ? 'praefix-e5-1' : 'praefix-' + i.queryPrefix + i.passagePrefix;
+    return i.id + '@' + String(i.revision || '761b726dd34f').slice(0, 12) + '#' + String(i.checksum || 'f80102d3f2a1229f').slice(0, 16) + '|dim' + i.dim + '|' + i.dtype + '|' + p + '|transformers-' + (lib ? lib[1] : '?');
+  }
+  // Ein gespeicherter Abschnitt zählt nur mit einem heilen Vektor der richtigen Länge (dim 0 = unbekannt)
+  function vektorGut(x, dim) { const v = x && x.v; if (!v || typeof v !== 'object' || !(v.length > 0) || (dim && v.length !== dim)) return false; let s = 0; for (let i = 0; i < v.length; i++) s += v[i]; return typeof s === 'number' && Number.isFinite(s); }
+  const modellVon = sig => { const i = String(sig || '').indexOf('@'); return i < 0 ? MODELL_ALT : String(sig).slice(i + 1); };
   // Kurzer, stabiler Fingerabdruck der Texte (FNV-1a) — kein Schutz, nur „hat sich etwas geändert?"
-  function signatur(st) {
+  function signatur(st, modell) {
     let h = 0x811c9dc5;
     const s = ZERLEGUNG + '\n' + st.map(x => (x.page == null ? '-' : x.page) + ':' + x.text).join('\n');
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    return st.length + '-' + h.toString(36);
+    return st.length + '-' + h.toString(36) + (modell && modell !== MODELL_ALT ? '@' + modell : '');
+  }
+
+  /* Fristen (1.2.21, Bauregel § 10), Wachzeit in Millisekunden. Der Rechenteil des Modells kann verstummen, etwa nach dem Standby: dann käme nie eine Antwort.
+     eintrag  höchstens je Abschnitt · mindest  so lange wartet jeder Aufruf mindestens · nachfrage  dann fragt Modul 03 noch einmal nach · frage  je Suche
+     laden    so lange darf beim Laden gar nichts vorangehen (jede Meldung zählt neu). Für das Einordnen insgesamt gibt es keine Grenze. */
+  const FRIST = { eintrag: 20000, mindest: 20000, nachfrage: 5000, frage: 30000, laden: 180000 };
+  const jeAbschnitt = msStueck => Math.max(1, Math.min(FRIST.eintrag, msStueck ? 10 * msStueck : Infinity));
+  // Ein Block von n Abschnitten: das Zehnfache dessen, was dieses Gerät zuletzt je Abschnitt brauchte, in diesen Grenzen (Modul 03 rechnet genauso)
+  const blockFrist = (n, msStueck) => Math.max(FRIST.mindest, jeAbschnitt(msStueck) * n);
+  /* Wartet höchstens ms, in denen die Seite wach ist: im Standby stehen Seite und Rechenteil still, diese Zeit zählt nicht. Ergebnis { v, ms } (ms = wach gebrauchte
+     Zeit). Kommt nichts: Fehler mit stumm = true. opt.lebt() === true setzt die Zeit zurück. */
+  function wachFrist(p, ms, opt) {
+    const o = opt || {}, takt = Math.max(20, Math.min(1000, ms / 10)), start = performance.now(); let alt = start, wach = 0, verloren = 0, uhr;
+    const ab = new Promise((_, nein) => {
+      uhr = setInterval(() => {
+        const t = performance.now(), d = t - alt, z = Math.min(d, takt * 3); alt = t; wach += z; verloren += d - z;
+        if (o.lebt && o.lebt()) wach = 0;
+        if (wach >= ms) nein(Object.assign(new Error('keine Antwort'), { stumm: true }));
+      }, takt);
+    });
+    return Promise.race([Promise.resolve(p).then(v => ({ v, ms: performance.now() - start - verloren })), ab]).finally(() => clearInterval(uhr));
   }
 
   /* Fortschritt: transformers.js meldet JE DATEI {status, file, progress, loaded, total}.
@@ -153,7 +189,7 @@
     return { gezeigt, schwach, alle, unter: alle.length - gezeigt.length, min, abstand, max, grenze };
   }
 
-  const API = { STUECK_ZIEL, STUECK_MAX, ZERLEGUNG, NAEHE_MIN, ABSTAND, MAX_ZEIGEN, SCHWACH_ZEIGEN, WORT_BONUS, stuecke, signatur, ladeStand, rangliste };
+  const API = { STUECK_ZIEL, STUECK_MAX, ZERLEGUNG, NAEHE_MIN, ABSTAND, MAX_ZEIGEN, SCHWACH_ZEIGEN, WORT_BONUS, MODELL_ALT, kennung, laenge, vektorGut, modellVon, FRIST, jeAbschnitt, blockFrist, wachFrist, stuecke, signatur, ladeStand, rangliste };
   if (typeof window !== 'undefined') { window.WFP = window.WFP || {}; window.WFP.Bedeutung = API; }
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (typeof globalThis !== 'undefined') globalThis.__WFP_BEDEUTUNG = API;

@@ -90,6 +90,9 @@
      gesetzt statt durch „?" ersetzt. opt.unicodeFelder: auch LEERE Textfelder
      bekommen sie (Formular zum Ausfüllen auf Russisch) — dann ganz eingebettet,
      sonst fehlten beim Tippen Zeichen. Ohne opt: unverändert Helvetica. */
+  /* Einträge, deren Seite es nicht gibt, kann keine Ausgabe zeigen: sie fehlen nie still, sondern werden als Hinweis gezählt */
+  const ohneSeite = (doc, n) => (doc.fields || []).filter(f => !(f.page >= 0 && f.page < n) && (f.type === 'check' ? !!f.value : String(f.value == null ? '' : f.value).trim())).length;
+  const fehltSatz = n => (n ? ' ⚠️ ' + n + (n === 1 ? ' Eintrag fehlt' : ' Einträge fehlen') + ' in der Ausgabe: die Seite dazu gibt es in der PDF nicht.' : '');
   async function exportieren(doc, bytes, modus, opt) {
     const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
     opt = opt || {};
@@ -105,6 +108,7 @@
     const pages = pdf.getPages();
     const hinweise = [];
     let ersetztGesamt = 0;
+    if (modus !== 'vorlage') { const s = fehltSatz(ohneSeite(doc, Math.min(pages.length, (doc.pages || []).length))); if (s) hinweise.push(s.trim()); }
 
     // Vorhandene Formularfelder des Originals entfernen: sie stehen (übernommen)
     // im eigenen Feldmodell und würden sonst doppelt erscheinen.
@@ -256,5 +260,5 @@
   }
 
   window.WFP = window.WFP || {};
-  window.WFP.Export = { exportieren, deckenMalen, bilderZuPdf, datumText, invert };
+  window.WFP.Export = { exportieren, ohneSeite, fehltSatz, deckenMalen, bilderZuPdf, datumText, invert };
 })();

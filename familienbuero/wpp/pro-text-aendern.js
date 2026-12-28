@@ -308,5 +308,7 @@
   let zuletzt = null; function wechsel() { const ed = $('sc-ed'), s = S(), j = s && s.doc && ed && ed.classList.contains('on') ? s.doc.id : null; if (j === zuletzt) return false; zuletzt = j; if (!an) return false; if (akt) schliessen(); an && setzen(false); return true; }
   function wache() { if ($('sc-ed')) setInterval(wechsel, 200); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wache, { once: true }); else wache();
+  // Das aufgehobene Original wurde in den Einstellungen entfernt (native-aufheben.js): „Original zurück“ geht aus der Leiste
+  document.addEventListener('wpp:original-weg', () => { if (leiste) leisteBauen(); });
   window.WPPText = { doppelTipp, get schriftErkannt() { return !!akt && !!akt.fertigErkannt; }, get direkt() { return direkt; }, get lesend() { return lesend || oeffnend; }, get an() { wechsel(); return an; }, setzen, umschalten: () => { wechsel(); setzen(!an || direkt); }, zeilen: zeilenVon, probieren, ersetzen, rueckgaengig, originalZurueck, get schritte() { return schritte.length; }, get offen() { return !!akt; }, get laeuft() { return laeuft; }, get letzterScan() { return TA().diag.letzterScan; }, get letztePruefung() { return TA().diag.letztePruefung; }, get neigung() { return TA().diag.neigung; }, get grund() { return TA().diag.grund; }, VOR };
 })();

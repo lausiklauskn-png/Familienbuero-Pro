@@ -41,7 +41,7 @@ import { GERAET, PROFIL, PROFIL_KOPIE, PROFIL_ZU, ProfilZu, kopienLesen, oeffnen
 import { netzAngaben, neuesGedaechtnis, type Gedaechtnis, type Netz } from './netz';
 import type { Teil } from './textsuche';
 import { angabenAusTabelle, angabenAusText } from './tabellen-angaben';
-import { begriffeVon, glaetten } from './tor-dicht';
+import { begriffeVon, glaetten, istOrtsangabe, ortLesbar } from './tor-dicht';
 
 // ── Was die Maske der Familienakte hereinbringt (lib/copilot/maske-anschluss.ts steckt sie ein) ───────────────────────────
 export type MaskeProfilSicht = {
@@ -50,6 +50,8 @@ export type MaskeProfilSicht = {
   nieVerdecken?: string[];
   zusatz?: string[];
   feste?: Array<{ token: string; werte: string[] }>;
+  /** Orte, die das Dokument durch eine Beschriftung verrät: verdeckt wird nur genau diese Wendung (tor-dicht.ts). */
+  orte?: string[];
 };
 export type ProfilArt = 'ich' | 'familie' | 'kontakt' | 'stelle';
 export type ProfilZeile = { id: string; art: ProfilArt; anzeige: string; schreibweisen: string[]; token: string };
@@ -529,15 +531,17 @@ export function bruecke(u: Umgebung) {
     if (!m) return null;
     const sicht = m.profil.maske(await profilHolen(m));
     const { teile, ganz } = dokumentText();
+    const gefunden = new Set<string>();
     const neu = [
-      ...namenImDokument(teile, m.tor(sicht, []).verdecken, true),
+      ...namenImDokument(teile, m.tor(sicht, []).verdecken, true, gefunden),
       ...sicher(() => [
-        ...angabenAusTabelle(teile),
-        ...angabenAusText(ganz),
+        ...angabenAusTabelle(teile, gefunden),
+        ...angabenAusText(ganz, gefunden),
         ...fremdeAngaben(ganz).map((f) => f.wert),
       ]),
     ];
-    const personen = [...new Set([...sicht.personen, ...neu])];
+    const personen = [...new Set([...sicht.personen, ...neu])],
+      orte = [...gefunden].filter((w) => !personen.includes(w));
     // Das Netz lernt aus dem Dokument nur, was 0.1.18 daraus gelernt hätte.
     const lernt = m.netz?.(sicht, [], neuesGedaechtnis());
     const netzPersonen = lernt
@@ -548,9 +552,9 @@ export function bruecke(u: Umgebung) {
       gedaechtnis,
     };
     return {
-      tor: m.tor({ ...sicht, personen }, mitFrei ? freiLesen() : [], netz),
+      tor: m.tor({ ...sicht, personen, orte }, mitFrei ? freiLesen() : [], netz),
       teile: m,
-      sicht: { ...sicht, personen },
+      sicht: { ...sicht, personen, orte },
     };
   }
   /** Namen, die erst das offene Dokument verrät („Frau …“, Empfängerzeile): sie gelten auch für die Frage, den Dokumentnamen
@@ -561,6 +565,7 @@ export function bruecke(u: Umgebung) {
     /** Auch Anschriften und Geburtstage: beim Vorlesen steht „[Absatz 3]“ zwischen Straße und Ort, ein Suchtreffer kommt ganz ohne seine
      *  Nachbarzeilen (Fund der Privaten Akte, 23.12.2026). Nicht für das Netz, das lernte nur Namen. */
     alles = false,
+    orte?: Set<string>,
   ): string[] {
     return sicher(() => {
       // In Stücken: die Rechenzeit der Maske wächst sonst mit dem Quadrat der Länge (330.000 Zeichen: 7 s am Stück).
@@ -583,7 +588,8 @@ export function bruecke(u: Umgebung) {
         .filter(
           ([token, wert]) =>
             (alles ? /^⟦(?:NAME|PERSON|ADRESSE|ORT|GEBURTSDATUM)-\d+⟧$/ : /^⟦(?:NAME|PERSON)-\d+⟧$/).test(token) &&
-            !wert.includes('⟦'),
+            !wert.includes('⟦') &&
+            !(orte && istOrtsangabe(token, wert) && orte.add(wert)),
         )
         .map(([, wert]) => wert);
     });
@@ -624,7 +630,17 @@ export function bruecke(u: Umgebung) {
         );
       const altText = glaetten(texteAus(verlauf).join('\n')),
         alt = altText.toLocaleLowerCase('de');
-      const geheim = [...sicht.personen, ...(sicht.feste || []).flatMap((x) => x.werte), ...Object.values(bekannt)];
+      const geheim = [
+        ...sicht.personen,
+        ...(sicht.feste || []).flatMap((x) => x.werte),
+        ...Object.entries(bekannt).flatMap(([k, w]) => (istOrtsangabe(k, w) ? [] : [w])),
+      ];
+      const orte = [
+        ...(sicht.orte || []),
+        ...Object.entries(bekannt).flatMap(([k, w]) => (istOrtsangabe(k, w) ? [w] : [])),
+      ];
+      if (orte.some((w) => !lesbar.some((x) => x.includes(w.toLocaleLowerCase('de'))) && ortLesbar(altText, w)))
+        return true;
       // Auch Teile eines Namens: stand vorher nur „Sandmoor“ da und die Frage nennt jetzt „Kira Sandmoor“, ist derselbe Mensch gemeint.
       const teile = begriffeVon(
         { personen: geheim, stellen: [...sicht.stellen, ...(sicht.nieVerdecken || [])] },

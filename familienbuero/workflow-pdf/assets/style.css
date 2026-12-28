@@ -95,6 +95,7 @@ button{cursor:pointer}
 .seiten{display:flex;flex-direction:column;align-items:center;gap:18px}
 .seite{position:relative;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25);touch-action:pan-x pan-y}
 .seite canvas{display:block;width:100%;height:100%}
+.seite canvas.blatt-neu{position:absolute;inset:0;visibility:hidden}
 .seite-nr{position:absolute;right:-2px;top:-20px;font-size:.75rem;color:#4b5160}
 .lage{position:absolute;inset:0}
 .seite.platzieren .lage{cursor:crosshair;background:rgba(29,78,216,.04)}

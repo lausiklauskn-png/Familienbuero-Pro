@@ -1,13 +1,16 @@
 /* Workfloh PDF — „Im Netz antworten“ (Klaus 2026-10-31, Punkt 5 seiner Antworten: die PWA antwortet im SBKIM-Netz wie Workflow PDF Pro).
    Vorlage: Workflow-PDF-Pro native/native-netz.js (Pro-Umbau 14 A3); Regeln wie BookLedgerPro src/sbkim/netz.js + src/domain/ueberall.js.
-   Andere Arbeitsplätze im Mycel (Modul 23, byte-1:1 aus Sage) dürfen fragen; Workfloh PDF antwortet — ab Werk AUS — mit:
-     • öffentlich: nur dem Dateinamen. Verglichen wird auch nur mit ihm — die Trefferauswahl verrät nichts über den Inhalt.
-     • im eigenen Netz (Netz-Box im Mycel-Fenster, Modul 23 _meta.network === 'eigen') und nur mit dem Schalter „Mit Ausschnitt“:
-       verglichen wird der Seitentext in Abschnitten (Anfang und immer die letzten drei = Briefende, ≤ 60 je Dokument), eine Zeile
-       je Dokument, dazu ein Ausschnitt um die Suchwörter (≤ 200 Zeichen). Die Vektoren stammen aus der Suche nach Bedeutung
-       (Fach „vektoren“, dasselbe Modell wie Modul 03); nichts wird neu gerechnet.
-   Der Korpus ist eine Funktion (Modul 04 setLocalCorpus(function)), gesetzt NACH enableAnswering: jede Frage liest den aktuellen Stand.
-   Der Antwort-Filter prüft bei JEDER Frage neu, ob ein eigenes Netz steht; sonst antwortet er mit Ausschnitt-Korpus gar nicht.
+   ⚠ Bauregel (Sage docs/BAUREGEL_NETZ_UND_INHALTE.md, 2026-12-28): Öffentlich steht nur die Beschreibung der App (siegel-inhalt.js). Inhalte, auch
+   Dateinamen, gehen NIE ins öffentliche Netz. Geantwortet wird — ab Werk AUS — nur im eigenen Netz (Netz-Box im Mycel-Fenster, Modul 23
+   _meta.network === 'eigen'); geprüft beim Einschalten, bei jeder Frage und direkt vor dem Senden (darfAntworten):
+     • mit dem Dateinamen; verglichen wird auch nur mit ihm.
+     • auf Wunsch „Mit Ausschnitt“: verglichen wird der Seitentext in Abschnitten (Anfang und immer die letzten drei = Briefende, ≤ 60 je
+       Dokument), eine Zeile je Dokument, dazu ein Ausschnitt um die Suchwörter (≤ 200 Zeichen). Die Vektoren stammen aus der Suche nach
+       Bedeutung (Fach „vektoren“, dasselbe Modell wie Modul 03) und verlassen das Gerät nicht; nichts wird neu gerechnet.
+   Bis 1.2.21 ging öffentlich der Dateiname hinaus.
+   ⚠ Der Bestand wird NIE allgemein in Modul 04 angemeldet (setLocalCorpus): Dort fände ihn jedes andere Modul, auch Modul 05, das unverschlüsselt antwortet.
+   Er geht nur je Frage mit (options.corpus), gebaut aus dem aktuellen Stand; neue Dokumente sind ohne Aus/An dabei. Bei jeder Frage wird vorher und nachher
+   geprüft, ob ein eigenes Netz steht.
    Gelesen wird über die Datenbank der App (WFP.DB, db.js); fehlt sie, nur lesend und OHNE Versionsangabe (Lehre V3 #34). */
 (() => {
   'use strict';
@@ -75,8 +78,8 @@
     }
     return { eintraege: aus, texte };
   }
-  /** Öffentlicher Korpus: nur Dateinamen (Vektor aus Modul 03, nur aus dem Namen; gemerkt je Name). */
-  async function korpusOeffentlich(docs, embed, cache) {
+  /** Korpus ohne Ausschnitt: nur Dateinamen (Vektor aus Modul 03, nur aus dem Namen; gemerkt je Name). */
+  async function korpusNamen(docs, embed, cache) {
     const aus = [];
     const sortiert = (docs || []).filter(d => d && d.id).slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).slice(0, DOKS_MAX);
     for (const d of sortiert) {
@@ -87,13 +90,14 @@
     }
     return aus;
   }
-  /** Antwort-Filter für Modul 23 (configure({match})): außerhalb eines eigenen Netzes nichts, sonst je Dokument ein Treffer mit Ausschnitt. */
-  function antwortFilter(echt, { istEigen, texte }) {
+  /** Antwort-Filter für Modul 23 (configure({match})): außerhalb eines eigenen Netzes nichts, sonst je Dokument ein Treffer, mit Ausschnitt nur, wenn `texte` welche hat. */
+  function antwortFilter(echt, { istEigen, texte, bestand }) {
     const f = Object.create(echt || null);
     f.queryLocal = async (frage, k, opts) => {
       if (typeof istEigen !== 'function' || !istEigen()) return [];
       const kk = Number.isInteger(k) && k > 0 ? k : 5;
-      const hits = await echt.queryLocal(frage, kk * 4, opts);
+      const hits = await echt.queryLocal(frage, kk * 4, { ...opts, corpus: await bestand() });
+      if (!istEigen()) return [];   // während der Suche gewechselt
       const gesehen = new Set();
       return (Array.isArray(hits) ? hits : []).filter(h => {
         const a = txt(h && h.anchorId); if (!a) return true;
@@ -116,9 +120,11 @@
       if (i < 0) koepfe.set(r.id, r);
       else { const id = r.id.slice(0, i); if (!bloecke.has(id)) bloecke.set(id, new Map()); bloecke.get(id).set(+r.id.slice(i + 1), r.st || []); }
     }
+    const BD = W.WFP && W.WFP.Bedeutung;
     const stuecke = new Map();
     for (const [id, k] of koepfe) {
       if (!k.sig || !k.n) continue;
+      if (BD && BD.modellVon && BD.modellVon(k.sig) !== BD.kennung(W.SbkimEmbedding)) continue;   // mit einem anderen Modell eingeordnet: nicht vergleichbar
       const st = [], bs = bloecke.get(id) || new Map();
       for (let b = 0; bs.has(b); b++) st.push(...bs.get(b));   // nur lückenlos, wie der Kern
       if (st.length) stuecke.set(id, st.slice(0, k.n));
@@ -160,7 +166,7 @@
   const namenCache = new Map();
   const embed = () => W.SbkimEmbedding;
 
-  /** Baut den Korpus für die aktuelle Lage; Modul 04 ruft ihn bei jeder Frage neu (setLocalCorpus(function)). */
+  /** Der Bestand für die aktuelle Lage, bei jeder Frage neu; ihn bekommt nur der Antwort-Filter. */
   async function korpus() {
     const { docs, stuecke } = await lesen();
     if (lauf.mitAusschnitt) {
@@ -169,17 +175,26 @@
       return k.eintraege;
     }
     const e = embed();
-    const k = await korpusOeffentlich(docs, t => e.embedPassage(t), namenCache);
+    const k = await korpusNamen(docs, t => e.embedPassage(t), namenCache);
     lauf.anzahl = k.length;
     return k;
   }
 
   /* Riegel an Modul 23 (configure({ canAnswer }), Sage #1221): gefragt vor dem Suchen UND noch einmal kurz vor dem Absenden. Ohne „Im Netz antworten“ geht
      nichts hinaus, auch nicht über den Knopf im Mycel-Fenster. Modul 23 kennt nur EINE Angabe, die letzte gewinnt. Damit eine Hülle, die ihre Sperre dort
-     meldet, und dieser Riegel sich nicht überschreiben, merkt sich configure hier die fremde Angabe: Sagt einer Nein, bleibt es Nein. */
+     meldet, und dieser Riegel sich nicht überschreiben, merkt sich configure hier die fremde Angabe: Sagt einer Nein, bleibt es Nein.
+     ⚠ Modul 05 (Fragen über das Relais) bekommt absichtlich KEINE Erlaubnis und schweigt damit immer: Es verschickt Antworten unverschlüsselt und mit
+     öffentlicher Marke, auch wenn Modul 23 in einem eigenen Netz steht. */
   let fremderRiegel = null;
+  /* Modul 23 beendet das Antworten selbst, wenn das Netz gewechselt wird; auch der Knopf im Mycel-Fenster kann es beenden. Dann gilt es auch hier als aus. */
+  const nachsehen = () => {
+    if (!lauf.an) return false;
+    let hoert = true; try { hoert = rdv()._meta.answering !== false; } catch { hoert = false; }
+    if (!eigen() || !hoert) aus();
+    return lauf.an;
+  };
   async function darfAntworten() {
-    const wir = () => lauf.an || lauf.beginnt;
+    const wir = () => (lauf.beginnt || nachsehen()) && eigen();
     if (!wir()) return false;
     if (fremderRiegel === null) return true;
     if (typeof fremderRiegel !== 'function') return false;
@@ -199,40 +214,38 @@
     return true;
   }
 
+  const NUR_EIGEN = 'Antworten geht nur im eigenen Netz (Netz-Box im Mycel-Fenster).';
   async function an({ mitAusschnitt = false } = {}) {
     const r = rdv(), m = W.SbkimMatch, e = embed();
     if (!r || typeof r.enableAnswering !== 'function') return { ok: false, grund: 'Das Mycel ist noch nicht geladen.' };
-    if (!m || typeof m.setLocalCorpus !== 'function' || typeof m.queryLocal !== 'function') return { ok: false, grund: 'Modul 04 (Treffer) ist nicht geladen.' };
+    if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }
+    if (!m || typeof m.queryLocal !== 'function') return { ok: false, grund: 'Modul 04 (Treffer) ist nicht geladen.' };
     if (!e || typeof e.embedPassage !== 'function' || typeof e.embedQuery !== 'function')
       return { ok: false, grund: 'Erst in der Bibliothek die Suche nach Bedeutung einschalten (Sprachmodell laden). Ohne Modell kann diese App keine Fragen vergleichen.' };
-    if (mitAusschnitt && !eigen()) return { ok: false, grund: 'Mit Ausschnitt nur im eigenen Netz (Netz-Box im Mycel-Fenster).' };
     if (lauf.an) aus();
     const dieser = lauf = { an: false, beginnt: true, mitAusschnitt: !!mitAusschnitt, anzahl: 0 };
     try {
       riegeln();
-      if (typeof e.init === 'function') await e.init();
+      if (W.WFP && typeof W.WFP.modellBereit === 'function') await W.WFP.modellBereit(); else if (typeof e.init === 'function') await e.init();   // lädt nur vom Gerät
       await korpus();   // einmal vorab: Fehler früh melden, Namen eingebettet
-      r.configure({ prepareCorpus: korpus, match: mitAusschnitt ? antwortFilter(m, { istEigen: eigen, texte: () => texteLive }) : null });
+      if (!eigen()) { aus(); return { ok: false, grund: NUR_EIGEN }; }   // das Modell zu laden dauert: vor dem Anmelden noch einmal
+      r.configure({ match: antwortFilter(m, { istEigen: eigen, texte: () => texteLive, bestand: korpus }) });
       const ann = typeof r.connectAndAnnounce === 'function' ? await r.connectAndAnnounce({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) })) : { ok: true };
       if (ann && ann.ok === false) { aus(); return { ok: false, grund: ann.reason || 'Anmelden im Netz fehlgeschlagen.' }; }
       const res = await r.enableAnswering({}).catch(x => ({ ok: false, reason: String((x && x.message) || x) }));
-      dieser.an = !!(res && res.ok) && lauf === dieser && dieser.beginnt; dieser.beginnt = false;   // währenddessen ausgeschaltet: aus bleibt aus
+      dieser.an = !!(res && res.ok) && lauf === dieser && dieser.beginnt && eigen(); dieser.beginnt = false;   // währenddessen ausgeschaltet oder das Netz gewechselt: aus bleibt aus
       if (!dieser.an) { aus(); return { ok: false, grund: (res && res.reason) || 'Antworten ließ sich nicht einschalten.' }; }
-      // Erst NACH enableAnswering: Modul 23 legt dort einmal eine feste Liste aus prepareCorpus ab (ensureAnswerCorpus). Die Funktion
-      // ersetzt sie, damit jede Frage den aktuellen Stand liest (neue Dokumente ohne Aus/An).
-      m.setLocalCorpus(korpus);
       return { ok: true, anzahl: lauf.anzahl, mitAusschnitt: lauf.mitAusschnitt };
     } catch (x) { aus(); return { ok: false, grund: String((x && x.message) || x) }; }
   }
   function aus() {
-    const r = rdv(), m = W.SbkimMatch;
+    const r = rdv();
     lauf.an = false; lauf.beginnt = false; lauf.mitAusschnitt = false; texteLive = new Map();
     try { if (r && typeof r.disableAnswering === 'function') r.disableAnswering(); } catch { /* fail-soft */ }
-    try { if (r && typeof r.configure === 'function') r.configure({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
-    try { if (m && typeof m.setLocalCorpus === 'function') m.setLocalCorpus(null); } catch { /* fail-soft */ }
+    try { if (r && typeof r.configure === 'function') r.configure({ match: null }); } catch { /* fail-soft */ }
     return { ok: true };
   }
-  const stand = () => ({ an: lauf.an, mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
+  const stand = () => ({ an: nachsehen(), mitAusschnitt: lauf.mitAusschnitt, anzahl: lauf.anzahl, eigen: eigen() });
 
   // ---------- Abschnitt in ⚙️ Einstellungen (app.js ruft abschnittHtml() und binden(dialog)) ----------
   const merken = v => { try { localStorage.setItem(SPEICHER, JSON.stringify(v)); } catch { /* fail-soft */ } };
@@ -241,11 +254,11 @@
   function abschnittHtml() {
     return '<section data-netz-antworten>'
       + '<h3 style="margin:14px 0 0;font-size:1rem">Im Netz antworten</h3>'
-      + '<p class="hinweis">Andere Arbeitsplätze im Mycel dürfen fragen. Öffentlich antwortet Workfloh PDF nur mit dem Dateinamen und vergleicht auch nur mit ihm. Im eigenen Netz kann es auf Wunsch den Seitentext mitvergleichen und einen kurzen Ausschnitt zeigen. Die Dateien selbst gehen nie hinaus.</p>'
+      + '<p class="hinweis">Andere Arbeitsplätze in deinem eigenen Netz dürfen fragen. Workfloh PDF antwortet mit dem Dateinamen, auf Wunsch mit einem kurzen Ausschnitt aus dem Seitentext. Die Dateien selbst gehen nie hinaus. Im öffentlichen Netz antwortet Workfloh PDF nicht; dort steht nur die Beschreibung der App.</p>'
       + '<p class="hinweis" data-netz-stand></p>'
       + '<p class="hinweis" data-netz-lage></p>'
-      + '<label style="font-weight:400"><input type="checkbox" data-netz-an> Anderen antworten</label>'
-      + '<label style="font-weight:400"><input type="checkbox" data-netz-ausschnitt> Mit Ausschnitt antworten (nur im eigenen Netz)</label>'
+      + '<label style="font-weight:400"><input type="checkbox" data-netz-an> Anderen antworten (nur im eigenen Netz)</label>'
+      + '<label style="font-weight:400"><input type="checkbox" data-netz-ausschnitt> Mit Ausschnitt antworten</label>'
       + '<p class="hinweis" data-netz-meldung role="status"></p>'
       + '</section>';
   }
@@ -280,11 +293,12 @@
   const wieder = () => {
     const g = gemerkt();
     if (!g.an || lauf.an || versuche++ > 40) return;
-    if (rdv() && W.SbkimMatch && modellDa()) { an({ mitAusschnitt: !!g.mitAusschnitt }); return; }
+    // Ohne eigenes Netz wird hier auch nicht verbunden
+    if (rdv() && eigen() && W.SbkimMatch && modellDa()) { an({ mitAusschnitt: !!g.mitAusschnitt }); return; }
     setTimeout(wieder, 3000);
   };
   addEventListener('load', () => setTimeout(wieder, 2000));
 
-  W.WFPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusOeffentlich, antwortFilter, stueckeAus, lesen, an, aus, stand, riegeln,
+  W.WFPNetz = Object.freeze({ abschnitteWaehlen, ausschnittLabel, korpusMitAusschnitt, korpusNamen, antwortFilter, stueckeAus, lesen, an, aus, stand, riegeln,
     abschnittHtml, binden, JE_DOK, GESAMT, ENDE, LABEL_MAX });
 })();

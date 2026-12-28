@@ -313,8 +313,9 @@
   /** Karten: „aufgeteilt · Zurückholen“ und erkannte Termine. */
   function karten(g) {
     if (!N) return;
-    g.querySelectorAll('.dok').forEach(el => {
-      const d = N.S.docs.find(x => x.id === el.dataset.id); if (!d || el.querySelector('[data-stapel-karte]')) return;
+    const els = [...g.querySelectorAll('.dok')], ids = new Set(els.map(el => el.dataset.id)), docs = new Map(); for (const x of N.S.docs) if (ids.has(x.id)) docs.set(x.id, x);   // die Liste einmal, nicht je Karte
+    els.forEach(el => {
+      const d = docs.get(el.dataset.id); if (!d || el.querySelector('[data-stapel-karte]')) return;
       let html = '';
       if (d.stapel && d.stapel.teile) html += `<div class="stapel-karte-zeile" data-stapel-karte="aufgeteilt">✂️ In ${d.stapel.teile.length} ${d.stapel.teile.length === 1 ? 'Brief' : 'Briefe'} aufgeteilt · <button class="knopf klein" type="button" data-stapel-zurueck>↩ Zurückholen</button></div>`;
       if (d.termine && d.termine.length) html += `<div class="stapel-karte-zeile" data-stapel-karte="termine">📅 ${d.termine.map(t => h(t.titel) + ' ' + deutsch(t.datum)).join(' · ')}</div>`;
@@ -346,7 +347,7 @@
     return ziel.save();
   }
   const KOPIE_KEY = 'wfpdf_lesbare_kopie_v1';
-  const KOPIE_HINWEIS = 'Diese Kopien sind nicht verschlüsselt – Ordner nur auf eigenem Speicher wählen (z. B. SD-Karte, SSD, USB-Stick), nicht in einer fremden Cloud.';
+  const KOPIE_HINWEIS = 'Diese Kopien sind gewöhnliche PDF-Dateien. Jeder mit Zugriff auf den Ordner kann sie lesen. Wähle nur eigenen Speicher (z. B. SD-Karte, SSD, USB-Stick), keine fremde Cloud.';
   function kopieWahl() { try { return Object.assign({ an: false, uhrzeit: false, ordner: null }, JSON.parse(localStorage.getItem(KOPIE_KEY) || '{}')); } catch (_) { return { an: false, uhrzeit: false, ordner: null }; } }
   function kopieWahlSetzen(w) { try { localStorage.setItem(KOPIE_KEY, JSON.stringify(w)); } catch (_) {} }
   let _ordnerHandle = null;

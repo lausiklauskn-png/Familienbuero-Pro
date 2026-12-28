@@ -18,6 +18,7 @@ import {
   ebnen,
   geklebteNamen,
   nummernFinden,
+  nieName,
   nurTitel,
   titelWort,
   werteVerdecken,
@@ -26,7 +27,7 @@ import type { Tor } from '../kikern/lauf';
 import { fremdeAngaben } from './fremd';
 import { strassenVerdecken } from './strassen';
 import { netzBauen, type Gedaechtnis, type Netz } from './netz';
-import { angabenAusText } from './tabellen-angaben';
+import { angabenAusText, type Orte } from './tabellen-angaben';
 import { telefoneVerdecken } from './telefon';
 
 const BESONDERES_LEER = /([\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000])/;
@@ -56,7 +57,25 @@ export type Begriff = {
   token?: string;
   /** Teil eines Namens: wird nicht noch einmal zusammengeschrieben gesucht (`false`: ein Nachname, der schon). */
   teil?: boolean;
+  /** Ein Ort: verdeckt wird nur genau diese Wendung, so geschrieben („Essen“, nicht „essen“ und nicht „das Essen“). */
+  ort?: boolean;
 };
+/** Das Profil der Maske, dazu Orte, die der Text durch eine Beschriftung verrät („Wohnort: Essen“). */
+export type ProfilMitOrten = MaskeProfil & { orte?: string[] };
+/** Ein einzelnes Wort hinter einem Artikel ist kein Ort: „das Essen“, „die Halle“, „beim Essen“. Nur in derselben Zeile: in einer Tabelle endet
+ *  die Zeile davor mit „kein“, und „Husum“ bliebe lesbar. */
+const ARTIKEL_DAVOR =
+  /(?:^|[^\p{L}])(?:der|die|das|dem|den|des|ein(?:e[rmns]?)?|kein(?:e[rmns]?)?|(?:mein|dein|sein|ihr|unser|euer|eur)(?:e[rmns]?)?|jede[rmns]?|diese[rmns]?|alle[rmns]?|beim|vom|zum|zur|am|im|ans|ins) $/iu;
+const ortHier = (text: string, ab: number, wert: string) =>
+  /\s/.test(wert.trim()) || !ARTIKEL_DAVOR.test(text.slice(Math.max(0, ab - 12), ab));
+/** Steht dieser Ort lesbar im Text? Nur so geschrieben, als ganzes Wort und nicht hinter einem Artikel. */
+export function ortLesbar(text: string, wert: string): boolean {
+  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${formel(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, 'gu')))
+    if (ortHier(text, m.index!, m[0])) return true;
+  return false;
+}
+/** Ein Platzhalter für einen Ort ohne Zahl. */
+export const istOrtsangabe = (token: string, wert: string) => token.startsWith('⟦ORT-') && !/\d/.test(wert);
 /** Eine Anrede ist kein Teil des Namens. Gälte „Herr“ aus „Herr Levke Osterloh“ als einer, wäre ab da jeder Text mit „Herr“ gesperrt. */
 const ANREDE = /^(?:(?:Sehr geehrter? |Lieber? )?(?:Herrn?|Frau|Familie|Eheleute|Mr\.?|Mrs\.?|Ms\.?)\s+)+(?=\S)/i;
 const NUR_ANREDE = /^(?:Herrn?|Frau|Familie|Eheleute|Mr\.?|Mrs\.?|Ms\.?)$/i;
@@ -75,7 +94,7 @@ function artVon(wert: string, sonst: string) {
 /** Länger als eine Anschrift samt Name; ab hier wird eine Angabe zerlegt. */
 const LANGE_ANGABE = 300;
 /** Alles, was aus Profil und Dokument bekannt ist, als einzelne Begriffe. Freigegebenes fehlt. */
-export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
+export function begriffeVon(profil: ProfilMitOrten, frei: string[]): Begriff[] {
   const satz = freigabeSatz(frei.map(glaetten).flatMap((f) => [f, f.replace(/-/g, ' ')])),
     nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((x) => x.trim().toLocaleLowerCase('de')));
   const aus = new Map<string, Begriff>();
@@ -126,6 +145,8 @@ export function begriffeVon(profil: MaskeProfil, frei: string[]): Begriff[] {
     nachname(w);
     teile(w);
   }
+  // Zuletzt: ist derselbe Wert auch ein Name, gilt der Name.
+  for (const wert of profil.orte || []) dazu({ wert, art: 'ORT', ort: true });
   return [...aus.values()];
 }
 
@@ -180,7 +201,26 @@ const ALNUM = /[\p{L}\p{N}]/u;
  *  Dokument mit hundert Rufnummern stand die App. Gleiche Regel, verglichen in copilot-befunde.test.ts. */
 export function nummernEinsetzen(text: string, werte: Begriff[], merke: (wert: string, art: string) => string): string {
   let t = text,
-    f = engeForm(t);
+    f: ReturnType<typeof engeForm> | null = null,
+    /** Schon gefundene Stellen in `t`; eingesetzt werden sie alle auf einmal. Für jede Nummer den ganzen Text neu einzulesen, dauerte bei
+     *  einer Mitgliederliste mit tausend Zeilen Sekunden. */
+    funde: Array<{ ab: number; bis: number; neu: string }> = [],
+    belegt = new Uint8Array(0);
+  const einsetzen = () => {
+    if (funde.length) {
+      let aus = '',
+        ab = 0;
+      for (const s of funde.sort((x, y) => x.ab - y.ab)) {
+        aus += t.slice(ab, s.ab) + s.neu;
+        ab = s.bis;
+      }
+      t = aus + t.slice(ab);
+      funde = [];
+    }
+    f = null;
+  };
+  /** Ein Buchstabe oder eine Ziffer, die noch im Text steht; an einer gefundenen Stelle steht ein Platzhalter. */
+  const alnum = (i: number) => !belegt[i] && ALNUM.test(t[i] ?? '');
   for (const b of [...werte].sort((x, y) => y.wert.length - x.wert.length)) {
     const w = b.wert.trim(),
       eng = engeForm(w).eng;
@@ -194,34 +234,36 @@ export function nummernEinsetzen(text: string, werte: Begriff[], merke: (wert: s
       w.length > 60 ||
       ziffern(w) < 5
     ) {
-      const neu = werteVerdecken(t, [b], merke);
-      if (neu !== t) f = engeForm((t = neu));
+      einsetzen();
+      t = werteVerdecken(t, [b], merke);
       continue;
+    }
+    if (!f) {
+      f = engeForm(t);
+      belegt = new Uint8Array(t.length + 1);
     }
     const stellen: Array<{ ab: number; bis: number }> = [];
     for (let i = f.eng.indexOf(eng); i >= 0; i = f.eng.indexOf(eng, i + 1)) {
       const wo = f.wo.slice(i, i + eng.length);
       let ab = wo[0];
       const bis = wo.at(-1)! + 1;
-      if (ab < (stellen.at(-1)?.bis ?? 0)) continue;
+      if (ab < (stellen.at(-1)?.bis ?? 0) || wo.some((x) => belegt[x])) continue;
       if (!wo.every((x, k) => !k || LUECKE.test(t.slice(wo[k - 1] + 1, x)))) continue;
       if (w.startsWith('+')) {
-        const plus = t.slice(Math.max(0, ab - 4), ab).lastIndexOf('+');
-        if (plus >= 0 && LUECKE.test(t.slice(Math.max(0, ab - 4) + plus + 1, ab))) ab = Math.max(0, ab - 4) + plus;
+        const plus = t.slice(Math.max(0, ab - 4), ab).lastIndexOf('+'),
+          vorn = Math.max(0, ab - 4) + plus;
+        if (plus >= 0 && !belegt.subarray(vorn, ab).some(Boolean) && LUECKE.test(t.slice(vorn + 1, ab))) ab = vorn;
       }
-      if (ALNUM.test(t[ab - 1] ?? '') || ALNUM.test(t[bis] ?? '')) continue;
+      if (alnum(ab - 1) || alnum(bis)) continue;
       if (b.art === 'TELEFON' && BETRAG_DAHINTER.test(t.slice(bis, bis + 12)) && !/^[+0(]/.test(w)) continue;
       stellen.push({ ab, bis });
     }
-    if (!stellen.length) continue;
-    let aus = '',
-      ab = 0;
     for (const s of stellen) {
-      aus += t.slice(ab, s.ab) + merke(t.slice(s.ab, s.bis), b.art);
-      ab = s.bis;
+      funde.push({ ...s, neu: merke(t.slice(s.ab, s.bis), b.art) });
+      belegt.fill(1, s.ab, s.bis);
     }
-    f = engeForm((t = aus + t.slice(ab)));
   }
+  einsetzen();
   return t;
 }
 const BETRAG_DAHINTER = /^(?:,\d{2})?[ ]?(?:€|EUR|Euro)(?!\p{L})/u;
@@ -229,16 +271,42 @@ const IBAN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ -]?\d{4}){4}(?:[ -]?\d{1,2})?(?
 /** „Stellplatz 20,00 EUR“, „Catering 12.10.2026“: Wörter mit der Endung einer Straße, dahinter Betrag oder Datum statt Hausnummer. */
 const KEINE_HAUSNUMMER =
   /(?<=\p{L}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s?)(?:\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d)|\d{1,2}\. ?\d{1,2}\. ?\d{2,4}(?!\d)|\d{1,4} ?(?:€|EUR\b|Euro\b|%))/gu;
+/** Der Platzhalter einer Sorte zu einem Wert: der schon vergebene, sonst der nächste freie. Mit Verzeichnis: bei tausend Angaben die ganze
+ *  Zuordnung für jede Stelle durchzusehen, dauerte Sekunden. Ändert jemand anders die Werte in `map`, braucht es ein neues Verzeichnis. */
+function zuordnung(map: Record<string, string>) {
+  const da = new Map<string, string>(),
+    zahl = new Map<string, number>();
+  const merken = (token: string, wert: string) => {
+    const k = `${token.slice(1, token.lastIndexOf('-'))}\n${wert}`;
+    if (!da.has(k)) da.set(k, token);
+  };
+  for (const [token, wert] of Object.entries(map)) merken(token, wert);
+  const finde = (art: string, wert: string): string => {
+    let token = da.get(`${art}\n${wert}`);
+    if (token && map[token] === wert) return token;
+    let n = zahl.get(art) ?? 1;
+    while (`⟦${art}-${n}⟧` in map) n++;
+    zahl.set(art, n + 1);
+    map[(token = `⟦${art}-${n}⟧`)] = wert;
+    da.set(`${art}\n${wert}`, token);
+    return token;
+  };
+  finde.setzen = (token: string, wert: string) => {
+    map[token] = wert;
+    merken(token, wert);
+  };
+  return finde;
+}
 /** Ersetzt, was bekannt ist und was die gepinnte Maske nicht erkennt, schon vorher durch Platzhalter. Im Text stehen dafür nur Zeichen
  *  ⟦m1⟧: an drei fertigen Platzhaltern hielte die Maske ihn für „schon verdeckt“. */
 function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begriff[]) {
   const map = { ...map0 },
     eigene: string[] = [];
+  const finde = zuordnung(map);
   const merke = (wert: string, art: string, fest?: string) => {
     let token = fest && /^⟦[^⟦⟧\n]+⟧$/.test(fest) && (map[fest] ?? wert) === wert ? fest : undefined;
-    if (token) map[token] = wert;
-    token ??= Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === wert);
-    for (let n = 1; !token; n++) if (!(`⟦${art}-${n}⟧` in map)) map[(token = `⟦${art}-${n}⟧`)] = wert;
+    if (token) finde.setzen(token, wert);
+    token ??= finde(art, wert);
     eigene.push(token);
     return `⟦m${eigene.length}⟧`;
   };
@@ -282,9 +350,10 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
     for (const muster of oder(liste))
       x = x.replace(
         new RegExp(`${vorn}(${muster})((?:['’]?s|es|n)?)${hinten}(?![^⟦⟧]*⟧)`, 'giu'),
-        (m: string, wert: string, endung: string) => {
+        (m: string, wert: string, endung: string, ab: number, ganz: string) => {
           const b = je.get(schluessel(wert)),
             klein = /^\p{Ll}/u.test(wert);
+          if (b?.ort && (endung || wert.replace(/\s+/g, ' ') !== b.wert || !ortHier(ganz, ab, wert))) return m;
           if (b && b.wert.length < 3 && wert !== b.wert) return m;
           if (!b || (klein && (endung || AUCH_EIN_WORT.has(schluessel(wert)))) || (endung && !/\p{L}$/u.test(wert)))
             return m;
@@ -302,6 +371,7 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
     .filter(
       (b) =>
         !b.teil &&
+        !b.ort &&
         !/\d|@/.test(b.wert) &&
         klein.includes(
           b.wert
@@ -319,6 +389,19 @@ function vorbereiten(text: string, map0: Record<string, string>, begriffe: Begri
   const zurueck = (x: string, wie: (token: string) => string) =>
     x.replace(/⟦m(\d+)⟧/g, (m, n) => (eigene[Number(n) - 1] ? wie(eigene[Number(n) - 1]) : m));
   return { text: t, map, zurueck };
+}
+
+/** Hunderte großgeschriebene Wörter hintereinander (eine Namensliste ohne Komma): das Straßen-Muster der gepinnten Maske fängt bei jedem Wort
+ *  von vorn an, die Zeit wächst mit dem Quadrat. Alle 40 Wörter steht darum ein Tab statt des Leerzeichens: Namen gehen darüber hinweg,
+ *  Straßen nicht. Danach stehen wieder Leerzeichen da. Nur in Texten ohne eigene Tabs. */
+const KETTE = /(?:\p{Lu}[\p{L}.'’-]*[ ]){41,}/gu;
+function kettenTeilen(text: string): { text: string; zurueck: (t: string) => string } {
+  if (text.includes('\t')) return { text, zurueck: (t) => t };
+  const neu = text.replace(KETTE, (m) => {
+    let n = 0;
+    return m.replace(/ /g, (l) => (++n % 40 ? l : '\t'));
+  });
+  return neu === text ? { text, zurueck: (t) => t } : { text: neu, zurueck: (t) => t.replace(/\t/g, ' ') };
 }
 
 /** Eine leicht veränderte Form eines Platzhalters. In unseren Klammern ⟦…⟧ gilt jede Schreibweise (fremde gehen als ‹…› hinaus).
@@ -445,6 +528,12 @@ const NAME_WEITER =
 const KEIN_ADEL =
   / (?:Stadt|Gemeinde|Bank|Firma|Kasse|Schule|Kita|Behörde|Polizei|Post|Praxis|Klinik|Arbeit|Seite|Hause|Beginn|Anfang|Ende|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Ostern|Weihnachten|Pfingsten|\p{L}*(?:kasse|versicherung|verwaltung|gesellschaft|werke?|amt|verein|ung|heit|keit|tion|GmbH|AG))$/u;
 
+/** „Koch vom Verein“, „Osterloh zu Protokoll“, „Mara von Tisch 5“ (HS-WPP, 23.12.2026): das Wort dahinter ist ein gewöhnliches, oder es ist gezählt. */
+const keinAdel = (rest: string, danach: string) =>
+  KEIN_ADEL.test(rest) ||
+  nieName(rest.split(' ').at(-1)!) ||
+  /^[ ]?(?:Nr\.?[ ])?\d{1,3}(?![\d.]*\d{2}|\p{L})/u.test(danach);
+
 export function dicht(
   tor: Tor,
   vorher: (text: string) => string = entschaerfen,
@@ -456,7 +545,21 @@ export function dicht(
   /** Ein Blick der Maske auf den Text, mit dem, was vorher schon bekannt ist. */
   function blick(t: string, map0: Record<string, string>, bekannt: Begriff[]) {
     const vor = vorbereiten(t, map0, bekannt);
-    const r = tor.verdecken(vor.text, vor.map);
+    // Die gepinnte Maske sucht jeden schon bekannten Wert mehrmals im ganzen Text, bei tausend Zeilen sekundenlang. Was darin gar nicht (mehr)
+    // vorkommt, kann sie nicht finden: sie bekommt nur den Platzhalter, damit er vergeben bleibt, und der Wert kommt danach zurück. Ebenso ein
+    // Ort: sie verdeckte sonst auch „das Essen“.
+    const knapp = Object.fromEntries(
+      Object.entries(vor.map).map(([k, w]) => [k, vor.text.includes(w.trim()) && !istOrtsangabe(k, w) ? w : '']),
+    );
+    const kette = kettenTeilen(vor.text);
+    const roh = tor.verdecken(kette.text, knapp);
+    const r = {
+      ...roh,
+      text: kette.zurueck(roh.text),
+      map: Object.fromEntries(
+        Object.entries(roh.map).map(([k, w]) => [k, w === '' ? (vor.map[k] ?? w) : kette.zurueck(w)]),
+      ),
+    };
     // Die Maske schreibt hinter eine Diagnose ihre Gruppe („[Psyche]“). Das verrät Gesundheitliches und stünde am Ende im Dokument.
     const ohneGruppe = r.text.replace(/(⟦ICD-\d+⟧) \[([^\]\n]*)\]/g, (m, token: string, gruppe: string) => {
       const code = r.map[token] ?? '';
@@ -464,11 +567,8 @@ export function dicht(
     });
     // Straßen, die sie nicht kennt („Lange Straße 7“). Erst hier: eine Marke davor nähme ihr den Halt für „PLZ Ort“ dahinter.
     const karte = { ...r.map };
-    const neu = (art: string, wert: string) => {
-      let token = Object.keys(karte).find((k) => k.startsWith(`⟦${art}-`) && karte[k] === wert);
-      for (let n = 1; !token; n++) if (!(`⟦${art}-${n}⟧` in karte)) karte[(token = `⟦${art}-${n}⟧`)] = wert;
-      return token;
-    };
+    let finde = zuordnung(karte);
+    const neu = (art: string, wert: string) => finde(art, wert);
     const mitStrassen = strassenVerdecken(
       ohneGruppe,
       (wert) =>
@@ -482,9 +582,12 @@ export function dicht(
     );
     // Glatte Werte aller Platzhalter. Ein Wert der Maske kann ein eigenes Zeichen enthalten („Straße ⟦m1⟧“): dort steht wieder die Angabe.
     for (const [k, w] of Object.entries(karte)) karte[k] = vor.zurueck(w, (token) => vor.map[token] ?? token);
+    finde = zuordnung(karte);
     const text = vor
       .zurueck(mitStrassen, (token) => token)
-      .replace(NAME_WEITER, (m, davor: string, rest: string) => (KEIN_ADEL.test(rest) ? m : davor + neu('NAME', rest)));
+      .replace(NAME_WEITER, (m, davor: string, rest: string, ab: number, ganz: string) =>
+        keinAdel(rest, ganz.slice(ab + m.length)) ? m : davor + neu('NAME', rest),
+      );
     return { r, karte, neu, text };
   }
   return {
@@ -495,7 +598,11 @@ export function dicht(
       // Zweite Sicherung: was die Maske auch dann noch für „schon verdeckt“ hält, geht nicht hinaus.
       if (istPseudonymisiert(t)) return { text: '', map, leck: 'Ein Teil des Textes' };
       const map0 = Object.fromEntries(Object.entries(map).map(([k, w]) => [k, glaetten(w)]));
-      const b = blick(t, map0, [...begriffe, ...(ausText?.(t) ?? [])]);
+      // Ein Ort aus einer früheren Nachricht gilt weiter, mit seinen eigenen Regeln.
+      const orte = Object.entries(map0).flatMap(([k, w]): Begriff[] =>
+        istOrtsangabe(k, w) ? [{ wert: w, art: 'ORT', ort: true }] : [],
+      );
+      const b = blick(t, map0, [...begriffe, ...(ausText?.(t) ?? []), ...orte]);
       if (b.r.leck) return { ...b.r, map };
       let verdeckt = b.text;
       if (netz) {
@@ -534,7 +641,7 @@ export function dicht(
  *  die Maske findet, was der Text sonst verrät. */
 export function dichtesTor(
   p: Pseudonymisierer,
-  profil: MaskeProfil,
+  profil: ProfilMitOrten,
   frei: string[],
   /** Was 0.1.18 gewusst hätte, und sein Gedächtnis in diesem Gespräch. Ohne Angabe: dasselbe Profil, leeres Gedächtnis. */
   netz?: { profil: MaskeProfil; gedaechtnis: Gedaechtnis },
@@ -567,7 +674,7 @@ function stumm<T>(tun: () => T): T {
 
 function dichtBauen(
   p: Pseudonymisierer,
-  profil: MaskeProfil,
+  profil: ProfilMitOrten,
   frei: string[],
   netz?: { profil: MaskeProfil; gedaechtnis: Gedaechtnis },
 ): Tor {
@@ -575,13 +682,15 @@ function dichtBauen(
     nie = new Set((profil.nieVerdecken || []).map((x) => glaetten(x).trim().toLocaleLowerCase('de')));
   const bekannt = begriffeVon(profil, frei);
   return dicht(
-    claudeTor(p, { ...profil, feste: [], personen: [] }, frei),
+    claudeTor(p, { ...profil, feste: [], personen: [] } as MaskeProfil, frei),
     entschaerfen,
     bekannt,
     (text) => {
       // Eine Tabelle als Text (Semikolon, Tab, Striche …): was ihre Köpfe als persönlich ausweisen.
-      const personen = angabenAusText(text);
-      const aus = personen.length ? begriffeVon({ ...profil, feste: [], personen }, frei) : [];
+      const orte: Orte = new Set(),
+        personen = angabenAusText(text, orte);
+      const aus =
+        personen.length || orte.size ? begriffeVon({ ...profil, feste: [], personen, orte: [...orte] }, frei) : [];
       const fremde = fremdeAngaben(
         text,
         bekannt.filter((b) => !b.teil && (b.art === 'NAME' || b.art === 'TELEFON')),

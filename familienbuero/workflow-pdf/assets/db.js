@@ -85,6 +85,15 @@
     _rueckfall = mitFrist(lauf).catch(() => {}).finally(() => { _offen--; });
     return lauf;
   }
+  /* Einen ganzen Datensatz über einen vorhandenen schreiben (Editor, Verschieben). In einer Ablage ohne „aendern“ steht das in derselben Reihe wie dbAendern (1.2.23):
+     Läuft ein Speichern noch (Tresor: Sekunden), läse eine Änderung aus dem Hintergrund sonst den Stand davor und schriebe ihn danach zurück. Gefunden, weil die CI
+     einmal genau dort hineintraf. Läuft nichts, wird sofort geschrieben, ohne Warten: Beim Schließen der Seite zählt jeder Augenblick. */
+  function dbSchreiben(db, store, satz) {
+    if (typeof db.aendern === 'function') return db.put(store, satz);
+    const lauf = _offen ? _rueckfall.then(() => db.put(store, satz)) : db.put(store, satz);
+    _offen++; _rueckfall = mitFrist(lauf).catch(() => {}).finally(() => { _offen--; });
+    return lauf;
+  }
   /* Angaben eines Dokuments setzen, das zugleich im Arbeitsspeicher liegt (1.2.6): in der Liste der Bibliothek (S.docs), im Editor
      (S.doc) und in der Datenbank. Erst im Arbeitsspeicher, sonst überschriebe ein gleichzeitiges Speichern des Editors den Wert;
      danach noch einmal, falls die Liste inzwischen neu geladen wurde. fn läuft deshalb mehrmals und muss jedes Mal dasselbe setzen.
@@ -107,6 +116,8 @@
     aendern,
     all: store => tx(store, 'readonly', st => st.getAll()),
     keys: store => tx(store, 'readonly', st => st.getAllKeys()),
+    // die nächsten n Einträge nach dem Schlüssel (null = von vorn): viele Einträge zügig lesen, ohne alles auf einmal. Eine andere Ablage kennt das vielleicht nicht.
+    teile: (store, nach, n) => tx(store, 'readonly', st => st.getAll(nach == null ? null : IDBKeyRange.lowerBound(nach, true), n)),
     get: (store, id) => tx(store, 'readonly', st => st.get(id)),
     put: (store, obj) => tx(store, 'readwrite', st => st.put(obj)),
     // Der Seitentext hängt an den Bytes: wer sie ersetzt oder löscht, wirft ihn mit weg.
@@ -131,6 +142,7 @@
   window.WFP.zuGross = ZU_GROSS;
   window.WFP.dbAendern = dbAendern;
   window.WFP.dbRuhe = dbRuhe;
+  window.WFP.dbSchreiben = dbSchreiben;
   window.WFP.speicherFrist = 30000;
   window.WFP.mitFrist = mitFrist;
   window.WFP.dokSetzen = dokSetzen;

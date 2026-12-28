@@ -58,6 +58,25 @@
     var e2 = eintrag(); if (r && e2 && e2 !== e && e2 !== S.doc) fn(e2);   // die Liste wurde inzwischen neu geladen
     return r;
   };
+  /* Dokumente ohne Felder oder Seitenangaben gelten seit Kern 1.2.20 als heil. Der Kern trägt die Seiten nach dem Laden der Bibliothek nach, eins nach dem anderen; die Hülle liest
+     Datensätze auch direkt, nach dem Schließen oder ungeöffnet – ohne Seitenangaben bekäme ein Scan keine Textschicht, und beim Anhängen fielen die alten Seiten
+     weg. Darum kommt das Fehlende einmal in den Datensatz selbst: die Seiten aus der PDF, sonst wird nichts geändert, auch das Datum nicht. */
+  var luecke = function (x) { return !!x && !WFP.Stand.schaden(x) && (!x.fields || !x.pages || !x.pages.length); }, lueckeLauf = new Map();
+  window.WPPLuecken = function (id) {
+    if (!id || window.__lueckenBleiben) return Promise.resolve(); if (lueckeLauf.has(id)) return lueckeLauf.get(id);
+    var p = (async function () {
+      var DB = window.WFP.DB, S = window.__wfpdf.S, d = await DB.get('docs', id); if (!luecke(d)) return;
+      var seiten = S.doc && S.doc.id === id ? S.doc.pages : null, pdf = null;
+      if (!(d.pages && d.pages.length) && !(seiten && seiten.length)) try {
+        var b = await DB.getFile(id); if (!b) return; pdf = await window.pdfjsLib.getDocument({ data: b.slice(0) }).promise; seiten = [];
+        for (var n = 1; n <= pdf.numPages; n++) { var s = await pdf.getPage(n), vp = s.getViewport({ scale: 1 }); seiten.push({ w: vp.width, h: vp.height, t: vp.transform.slice(), rot: s.rotate || 0 }); }
+      } finally { if (pdf) try { pdf.destroy(); } catch (_) {} }
+      var fuellen = function (x) { if (!luecke(x)) return false; if (!x.fields) x.fields = []; if (!x.pages || !x.pages.length) x.pages = JSON.parse(JSON.stringify(seiten || [])); };
+      await window.WFP.dbAendern(DB, 'docs', id, fuellen); (S.docs || []).forEach(function (x) { if (x.id === id) fuellen(x); });
+    })().catch(function (e) { console.warn('Seitenangaben ergänzen', e); }).finally(function () { lueckeLauf.delete(id); });
+    lueckeLauf.set(id, p); return p;
+  };
+  // Für die ganze Bibliothek macht das der Kern selbst (seitenNachtragen nach dem Laden); hier nur für das eine Dokument, mit dem die Hülle gerade arbeitet.
   function feldEl(fid) { return Array.from(document.querySelectorAll('#seiten .feld')).filter(function (el) { return el.dataset.id === String(fid); }).map(function (el) { return el.querySelector('input,textarea'); })[0] || null; }
   /* Brücke beim Weitertippen (dritte Abnahme HS-WPP, 22.12.2026: „Mara Testfeld“ → „Mara Testfd“). Entstehen die Seiten neu, verschwindet das
      Eingabefeld für 60–230 ms, und echte Tasten gingen ins Leere. Darum übernimmt VOR dem Umbau ein unsichtbares Feld an derselben Stelle Wert,
@@ -352,6 +371,7 @@
   async function textschichtSchreiben(id, ecken) {
     var DB = window.WFP && window.WFP.DB, Lib = window.PDFLib;
     if (!DB || !Lib || !id) return null;
+    await window.WPPLuecken(id);
     var rec = await DB.get('texte', id).catch(function () { return null; });
     var d = await DB.get('docs', id).catch(function () { return null; });
     var bytes = await DB.getFile(id).catch(function () { return null; });
@@ -495,7 +515,7 @@
         items.push([t, r2(q.x0 / c.width * 100), r2(q.y0 / c.height * 100), r2((q.x1 - q.x0) / c.width * 100), r2((q.y1 - q.y0) / c.height * 100)]); }); }); }); });
       c.width = c.height = 0; zeileZeigen(L('Textschicht wird eingefügt', 'Adding text layer'));
       var da = await window.WPPDateiFolge(id, async function () {
-        var d = await DB.get('docs', id), rec = await DB.get('texte', id).catch(function () { return null; }); if (!d || d.pages.length !== n) return false; // gelöscht oder Seiten geändert
+        await window.WPPLuecken(id); var d = await DB.get('docs', id), rec = await DB.get('texte', id).catch(function () { return null; }); if (!d || d.pages.length !== n) return false; // gelöscht oder Seiten geändert
         if (!rec || !Array.isArray(rec.seiten) || rec.seiten.length !== n) { rec = { id: id, v: 1, seiten: [] }; for (var k = 0; k < n; k++) rec.seiten.push(await window.WPPDokument.seitenStuecke(pdf, k)); }
         var erk = new Set((rec.ocr && rec.ocr.erkannt) || []); if (erk.has(i)) return true; erk.add(i); var seiten = rec.seiten.slice(); seiten[i] = items;
         await DB.put('texte', Object.assign({}, rec, { seiten: seiten, ocr: Object.assign({}, rec.ocr, { erkannt: Array.from(erk), am: new Date().toISOString() }) }));

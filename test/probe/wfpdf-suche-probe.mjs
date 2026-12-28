@@ -42,7 +42,7 @@ const browser = await chromium.launch({
 
 /** Gestelltes Modell: jeder Begriff ist eine Richtung. Prüft den Weg durch die App, nicht die Güte des echten Modells. */
 function modellStellen() {
-  const zahl = (window.__emb = { init: 0, batches: 0 });
+  const zahl = (window.__emb = { init: 0, texte: [] });
   const BEGRIFFE = [
     /krank|arbeitsunf|attest/gi,
     /gehalt|lohn|brutto/gi,
@@ -72,7 +72,7 @@ function modellStellen() {
     embedQueryBatch: async (a) => a.map(vek),
     embedPassage: async (s) => vek(s),
     embedPassageBatch: async (a) => {
-      zahl.batches++;
+      zahl.texte.push(...a);
       return a.map(vek);
     },
   };
@@ -180,18 +180,21 @@ for (const [w, h] of [
   // Neuladen: bleibt an (das Modell liegt im Vorrat), Neues wird still eingeordnet
   await pg.evaluate(async () => {
     const v = await caches.open('transformers-cache');
-    await v.put(
-      'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx',
-      new Response('x'),
-    );
+    // alle vier Dateien: seit 1.2.21 gilt ein halb gespeichertes Modell als „nicht auf dem Gerät“
+    for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+      await v.put(`https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/${d}`, new Response('x'));
   });
   await pg.reload();
   await bereit(pg);
   await einlesen(pg, [['Neuer Brief', ['Rundschreiben zum Aufzug.']]]);
   await eingeordnet(pg);
+  // Texte, nicht Blöcke: seit 1.2.21 rechnet der Klon den ersten Abschnitt allein, um das Gerät zu messen
   soll(
     await pg.evaluate(
-      () => window.__wfpdf.EINST.bedeutung && window.__wfpdf.S.docs.length === 7 && window.__emb.batches === 1,
+      () =>
+        window.__wfpdf.EINST.bedeutung &&
+        window.__wfpdf.S.docs.length === 7 &&
+        window.__emb.texte.sort().join('|') === 'Neuer Brief|Rundschreiben zum Aufzug.',
     ),
     `${w}: nach dem Neuladen an, nur das Neue eingeordnet`,
   );
@@ -286,10 +289,9 @@ soll(ohne.tippen === null, 'Gegenprobe: ohne Anschluss fragt niemand');
     window.__wfpdf.EINST.bedeutung = true;
     window.__wfpdf.einstSpeichern();
     const v = await caches.open('transformers-cache');
-    await v.put(
-      'https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/onnx/model_quantized.onnx',
-      new Response('x'),
-    );
+    // alle vier Dateien: seit 1.2.21 gilt ein halb gespeichertes Modell als „nicht auf dem Gerät“
+    for (const d of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'])
+      await v.put(`https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/${d}`, new Response('x'));
   });
   await einlesen(pg);
   await pg.addInitScript(() => {

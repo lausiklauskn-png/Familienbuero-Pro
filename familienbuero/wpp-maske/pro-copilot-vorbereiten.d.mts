@@ -9,6 +9,7 @@ export function istFirma(name: string, personen?: string[]): boolean;
 export function namenAusBeschriftung(text: string, merke: Merke): string;
 export function nameUnterFeld(text: string, merke: Merke): string;
 export function nurTitel(x: string): boolean;
+export function nieName(x: string): boolean;
 export function titelWort(x: string): boolean;
 export function nachSchnitt(text: string, o?: { max?: number; vorne?: boolean; hinten?: boolean }): string;
 export function istPersoenlich(label: string, typ?: string, wert?: string, heute?: Date): boolean;

@@ -171,7 +171,7 @@ describe('Nicht zu viel verdecken', () => {
   it('ein Wert endet vor dem Satz, dem Betrag und dem Datum', () => {
     for (const [klar, soll] of [
       ['Adresse: Siedlung 12 bitte zahlen Sie 91 Euro', 'Adresse: ⟦ADRESSE-1⟧ bitte zahlen Sie 91 Euro'],
-      ['Wohnort: Husum, den 3. Mai 2026', 'Wohnort: ⟦NAME-1⟧, den 3. Mai 2026'],
+      ['Wohnort: Husum, den 3. Mai 2026', 'Wohnort: ⟦ORT-1⟧, den 3. Mai 2026'],
       ['Ort: Husum, den 3. Mai 2026', 'Ort: Husum, den 3. Mai 2026'],
       ['Tel.: 11. August 2026', 'Tel.: 11. August 2026'],
       ['Person: Zwei', 'Person: Zwei'],
@@ -311,5 +311,207 @@ describe('„Meine Angaben“ nicht lesbar (Punkt 8)', () => {
     }).verdecken(['Guten Tag']);
     expect(r).toMatchObject({ texte: [], sperre: SPERRE.profil });
     expect(torSpion).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nicht zu viel verdecken, zweiter Teil (HS-WPP, 23.12.2026, für 0.1.21)', () => {
+  // Blocker vom 28.12.2026: 0.1.21 ließ hier zuerst Namen lesbar, die 0.1.20 verdeckte. Im Zweifel wird verdeckt.
+  it('1 · Tabellen mit „ – “, „ - “ und „ / “: nach einer Leerzeile bleiben Namen verdeckt', () => {
+    for (const s of [' – ', ' - ', ' / ']) {
+      const t = (...z: string[][]) => z.map((x) => x.join(s)).join('\n');
+      const faelle: Array<[string, RegExp]> = [
+        [
+          t(['Name', 'Klasse'], ['Mara Testfeld', '3a'], [], ['Ida Osterloh', '3b'], ['Jan Kruthoff', '3b']),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Ort'], ['Mara Testfeld', 'Husum'], [], ['Ida Osterloh', 'Kiel'], ['Jan Kruthoff', 'Kiel']),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Beitrag'], ['Testfeld', '12,00'], [], ['Sandmoor', '15,00'], ['Kruthoff', '15,00']),
+          /Testfeld|Sandmoor|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Klasse'], ['Mara Testfeld', '0431 987654', '3a'], [], ['Ida Osterloh', 'kein', '3b']),
+          /Mara|Testfeld|0431|Ida|Osterloh/,
+        ],
+        // Eine Zeile ohne Namen dazwischen beendet die Tabelle nicht; zwei Leerzeilen auch nicht; eine Zelle zu wenig oder zu viel.
+        [
+          t(
+            ['Name', 'Klasse'],
+            ['Mara Testfeld', '3a'],
+            [],
+            ['offen', '3b'],
+            ['Ida Osterloh', '3b'],
+            [],
+            [],
+            ['Jan Kruthoff', '3c'],
+          ),
+          /Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Klasse'], ['Mara Testfeld', '0431 987654', '3a'], [], ['Ida Osterloh', '3b']),
+          /Mara|Testfeld|0431|Ida|Osterloh/,
+        ],
+        [
+          t(['Name', 'Telefon', 'Wohnort'], ['Mara Testfeld', '0431 987654', 'Husum'], [], ['-', '-', 'Tönning']),
+          /Mara|Testfeld|0431|Husum|Tönning/,
+        ],
+      ];
+      for (const [klar, nie] of faelle) expect(hinaus(klar), klar).not.toMatch(nie);
+    }
+  });
+  it('1 · Nachnamen, die wie eine Floskel anfangen, bleiben nach einer Leerzeile verdeckt (Bitter, Danker)', () => {
+    const namen = 'Bitter,Bitterling,Danker,Dankert,Herzlich,Herzlicher,Mitter,Mittag,Achtunger,Hinweiser,Danke'.split(
+      ',',
+    );
+    for (const s of [' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ', '\t'])
+      for (const n of namen)
+        for (const klar of [
+          `Name${s}Klasse\nMara Testfeld${s}3b\n\n${n}${s}3b`,
+          `Klasse${s}Name\n3b${s}Mara Testfeld\n\n3b${s}${n}`,
+          `Name${s}Telefon${s}Klasse\nMara Testfeld${s}0431 987654${s}3b\n\n${n}${s}-${s}3b`,
+          // Zwei Wörter, und eine Zelle zu wenig: hier hilft nur die Wortgrenze.
+          ...(/^(?:Danke|Herzlich)$/.test(n)
+            ? []
+            : [
+                `Name${s}Klasse\nMara Testfeld${s}3b\n\n${n}, Mara${s}3b`,
+                `Name${s}Telefon${s}Klasse\nMara Testfeld${s}0431 987654${s}3b\n\n${n}${s}3b`,
+              ]),
+        ])
+          expect(hinaus(klar), klar).not.toMatch(new RegExp(`Mara|Testfeld|0431|${n}`));
+    // Eine Floskel aus mehreren Wörtern bleibt lesbar.
+    const satz = 'Vielen Dank – Ihr Team\nLiebe Grüße – bis Montag';
+    expect(hinaus(`Name – Klasse\nMara Testfeld – 3b\n\n${satz}`)).toContain(satz);
+  });
+  it('1 · Orte in Tabellen: „kein“ am Ende der Zeile davor ist kein Artikel; klein geschriebene Namen', () => {
+    expect(
+      hinaus(
+        'Wohnort · Name · Telefon\nKiel · Jorin Mooskamp · kein\nHusum · Tammo Sandmoor · 0171 2345678\nHusum · Mara Kruthoff · -',
+      ),
+    ).not.toMatch(/Kiel|Husum/);
+    expect(hinaus('Name - Wohnort\nMara Testfeld - Kiel\n\nole von Beispiel - Am Markt')).not.toMatch(/Kiel|Am Markt/);
+    // Eine einzelne Zeile dazwischen beendet die Tabelle nicht.
+    for (const q of ['  ', ' – ', '; ', '\t', ' | '])
+      expect(
+        hinaus(`Name${q}Klasse\nMara Testfeld${q}3a\nStand im Mai\nIda Osterloh${q}3b\nJan Kruthoff${q}3b`),
+      ).not.toMatch(/Mara|Testfeld|Ida|Osterloh|Jan|Kruthoff/);
+  });
+  it('1 · Zufallsreihe: in Tabellen mit Leerzeilen bleibt kein Name und keine Nummer lesbar', () => {
+    let x = Number(process.env.SAAT || 7);
+    const z = (n: number) => {
+        x = (x + 0x6d2b79f5) | 0;
+        let t = Math.imul(x ^ (x >>> 15), 1 | x);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) % n;
+      },
+      aus = <T>(l: T[]): T => l[z(l.length)];
+    const vor = ['Mara', 'Jorin', 'Ida', 'Tammo', 'Wiebke', 'Levke'],
+      nach = ['Testfeld', 'Osterloh', 'Sandmoor', 'Kruthoff', 'Mooskamp', 'Beispielmann'];
+    const spalten: Array<[string, () => string]> = [
+      ['Telefon', () => aus(['0431 987654', '0171 2345678', 'kein', '-', ''])],
+      ['Klasse', () => aus(['3a', '4b', '-'])],
+      ['Beitrag', () => aus(['12,00', '15,50 €'])],
+      ['Wohnort', () => aus(['Musterhausen', 'Beispielhausen', '-'])],
+      ['Status', () => aus(['bezahlt', 'offen'])],
+    ];
+    const lesbar: string[] = [];
+    for (let k = 0; k < Number(process.env.ZAHL || 600); k++) {
+      const s = aus([' – ', ' - ', ' / ', ' — ', ' · ', ' | ', '; ']),
+        dabei = [spalten[z(5)], spalten[z(5)]].filter((q, n, l) => l.indexOf(q) === n).slice(0, 1 + z(2)),
+        ort = z(dabei.length + 1),
+        reihe = (name: string, rest: string[]) => [...rest.slice(0, ort), name, ...rest.slice(ort)].join(s);
+      const zeilen = [
+        reihe(
+          aus(['Name', 'Mitglied', 'Schüler']),
+          dabei.map((q) => q[0]),
+        ),
+      ];
+      for (let n = 2 + z(5); n; n--) {
+        if (z(3) === 0) zeilen.push('');
+        if (z(8) === 0)
+          zeilen.push(
+            reihe(
+              'offen',
+              dabei.map((q) => q[1]()),
+            ),
+          );
+        zeilen.push(
+          reihe(
+            z(4) ? `${aus(vor)} ${aus(nach)}` : aus(nach),
+            dabei.map((q) => q[1]()),
+          ),
+        );
+      }
+      // Leere Zellen am Ende: mit und ohne Leerzeichen dahinter, je nachdem, woher der Text kommt.
+      const klar = zeilen.map((q) => (z(2) ? q : q.trimEnd())).join('\n'),
+        r = hinaus(klar);
+      if (new RegExp([...vor, ...nach, '0431', '0171'].join('|')).test(r)) lesbar.push(klar + '\n→\n' + r);
+    }
+    expect(lesbar.slice(0, 2), `${lesbar.length} mit Lesbarem`).toEqual([]);
+  }, 120000);
+  it('1 · ein Satz mit „ – “ oder „ / “ nach der Tabelle bleibt lesbar, wenn nichts darin wie ein Name aussieht', () => {
+    for (const s of [' – ', ' / ']) {
+      const kopf = ['Name', 'Telefon', 'Wohnort'].join(s),
+        satz = `Bitte beachten${s}Vielen Dank${s}Alles Gute\nWir feiern im Mai${s}mit viel Kuchen${s}am Samstag`;
+      const r = hinaus(`${kopf}\n${['Mara Testfeld', '0171 2345678', 'Husum'].join(s)}\n\n${satz}`);
+      expect(r).toContain(satz);
+      expect(r).not.toMatch(/Mara|Testfeld|0171|Husum/);
+      // Eine Lücke mitten in der Liste, und eine Leerzeile hinter jeder Zeile.
+      for (const luecke of [
+        [kopf, ['Mara Testfeld', '0171 2345678', 'Husum'].join(s), '', ['Ole Sandmoor', '0431 987654', 'Kiel'].join(s)],
+        [kopf, '', ['Mara Testfeld', '-', 'Husum'].join(s), '', ['Ole Sandmoor', '-', 'Kiel'].join(s)],
+      ])
+        expect(hinaus(luecke.join('\n')), luecke.join('\n')).not.toMatch(/Mara|Testfeld|Sandmoor|Husum|Kiel/);
+    }
+  });
+  it('2 · ein Ort gilt nur genau so geschrieben und nicht hinter einem Artikel', () => {
+    const r = hinaus(
+      'Name: Mara Testfeld\nWohnort: Essen\n\nDas Essen beginnt um 12 Uhr. Wir essen gemeinsam. Nach dem Essen fährt sie nach Essen zurück.',
+    );
+    expect(r).toContain(
+      'Das Essen beginnt um 12 Uhr. Wir essen gemeinsam. Nach dem Essen fährt sie nach ⟦ORT-1⟧ zurück.',
+    );
+    const m = hinaus(
+      'Name: Mara Testfeld\nAnschrift: Am Markt\n\nDer Markt öffnet um acht. Der Stand Am Markt bleibt.',
+    );
+    expect(m).toContain('Der Markt öffnet um acht.');
+    expect(m).toContain('Anschrift: ⟦ORT-1⟧');
+    expect(m).not.toContain('Am Markt');
+    // Hinter „Anschrift“ kann zuerst der Name stehen: er bleibt ein Name, auch allein.
+    expect(hinaus('Anschrift: Mara Testfeld, Husum\nFrau Testfeld kommt.')).not.toMatch(/Mara|Testfeld/);
+    // Heißt jemand wie der Ort, gilt der Name.
+    expect(hinaus('Name: Ida Halle\nWohnort: Halle\nDie Halle zahlt.')).not.toMatch(/Halle/);
+  });
+  it('2 · auch über zwei Texte: der Ort bleibt verdeckt, „das Essen“ lesbar', () => {
+    const t = tor(),
+      a = t.verdecken('Name: Mara Testfeld, Wohnort: Essen', {}),
+      b = t.verdecken('Sie zieht aus Essen weg. Das Essen war gut.', a.map);
+    expect(b.leck ?? null).toBeNull();
+    expect(b.text).toBe('Sie zieht aus ⟦ORT-1⟧ weg. Das Essen war gut.');
+    expect(t.zurueck(b.text, b.map).text).toBe('Sie zieht aus Essen weg. Das Essen war gut.');
+  });
+  it('3 · „Koch vom Verein“, „von Tisch 5“: kein Name; „von der Heide“ schon', () => {
+    expect(hinaus('Frau Koch vom Verein bringt Suppe.')).toBe('Frau ⟦NAME-1⟧ vom Verein bringt Suppe.');
+    expect(hinaus('Mara zu Protokoll: gut. Mara von Tisch 5 zahlt.', ['Mara'])).toMatch(
+      /^⟦ICH-1⟧ zu Protokoll: gut\. ⟦ICH-1⟧ von Tisch 5 zahlt\.$/,
+    );
+    expect(hinaus('Mara von der Heide kommt.', ['Mara'])).not.toMatch(/Heide|Mara/);
+    expect(hinaus('Mara von Kruthoff kommt.', ['Mara'])).not.toMatch(/Kruthoff|Mara/);
+  });
+  it('4 · Tempo: Zahlen in einem Durchgang, lange Namensketten ohne Quadrat', () => {
+    const zeilen = Array.from({ length: 600 }, (_, i) => `Mara Test${i % 26}feld;0431 ${100000 + i * 37}`);
+    const werte = zeilen.map((z) => ({ wert: z.split(';')[1], art: 'TELEFON' })),
+      text = zeilen.join('\n'),
+      map: string[] = [];
+    const ab = performance.now(),
+      r = nummernEinsetzen(text, werte, (w) => `⟦m${map.push(w)}⟧`);
+    expect(performance.now() - ab).toBeLessThan(1500);
+    expect(map).toHaveLength(600);
+    expect(r).not.toMatch(/0431/);
+    // Der Tab, der eine Kette teilt, bleibt nirgends stehen.
+    const kette = Array.from({ length: 200 }, (_, i) => ['Mara', 'Ole', 'Ida'][i % 3]).join(' ') + ' Ende.';
+    expect(hinaus(`${kette} Frau Testfeld wohnt Lindenweg 12.`)).not.toMatch(/\t|Testfeld|Lindenweg/);
   });
 });
