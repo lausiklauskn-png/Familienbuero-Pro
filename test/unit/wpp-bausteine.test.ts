@@ -94,9 +94,11 @@ describe('Bausteine aus Workflow PDF Pro', () => {
     // Der Anschluss umhüllt PDFDocument.save und bereinigt schon abgelegte Dateien beim Lesen.
     expect(lies(`${ZIEL}/native-pdf-rein.js`)).toContain('window.WFPPdfRein.speichernUmhuellen()');
     // Freigegeben ist Fassung 9 (HS-WPP, 23.12.2026) mit genau diesen Prüfsummen; 1 bis 6 und 8 dürfen nicht hinaus.
+    // Der Anschluss kommt aus dem geprüften Stand von Workflow PDF Pro 1.0.38 (0b7c1270, HS-WPP 28.12.2026): Er kennt jetzt auch
+    // beschädigte Dokumente (S.kaputt) in der Frage vor dem Weitergeben; die Rechnung ist unverändert.
     const pins = JSON.parse(lies('familienbuero/wpp.herkunft.json')).dateien;
     expect(pins['pro-pdf-rein.js']).toBe('e0ad3d257e825dfdfd39a5a0584f6a906fc232a2ce53c5d117acdd98636bc828');
-    expect(pins['native-pdf-rein.js']).toBe('c900796f92bdecd9ef35bebc4b5d220813a5cf3d3c36fd5476fd53c02e3885b0');
+    expect(pins['native-pdf-rein.js']).toBe('abfff93752fa7c527713312d6615e0932d7b9e76cdde33a367cb3963eaa2cb0e');
   });
 
   it('kommen in den Bau', () => {
