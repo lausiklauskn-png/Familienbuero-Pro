@@ -85,18 +85,23 @@ export const WEGE_ZEILE = "<script>window.WFP={wegeAus:['kiErkennen']}</script>"
 const STAND = /Stand: \d{2}\.\d{2}\.\d{4}\./;
 
 /** Wirft wie patchIndex, wenn eine Stelle fehlt. */
+// Die Seite öffnet sich auch aus den Einstellungen des Familienbüros (lib/recht.ts): „zurück“ führt dahin, woher man kam.
+const ZURUECK = '<p><a href="./">← zurück zu Workfloh PDF</a></p>';
+const ZURUECK_ERSATZ = '<p><a href="./" onclick="if(history.length>1){history.back();return false}">← zurück</a></p>';
 export function patchImpressum(html) {
   const s = String(html);
   for (const [name, da] of [
     ['<meta charset>', s.includes(CHARSET)],
     ['Satz zum Klartext', s.split(KLARTEXT).length === 2],
     ['Stand', STAND.test(s)],
+    ['Zurück', s.split(ZURUECK).length === 2],
     ['Abschnitt „kiErkennen“', s.includes('data-weg="kiErkennen"') && s.includes('window.WFP.wegeAus')],
   ])
     if (!da) throw new Error(`impressum.html: ${name} nicht gefunden`);
   return s
     .replace(CHARSET, CHARSET + '\n' + WEGE_ZEILE)
     .replace(KLARTEXT, VERDECKT)
+    .replace(ZURUECK, ZURUECK_ERSATZ)
     .replace(STAND, 'Stand: 28.12.2026.');
 }
 

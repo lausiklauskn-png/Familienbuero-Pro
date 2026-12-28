@@ -31,7 +31,7 @@ export function abschnittOeffnen(id: string, wurzel: ParentNode = document): voi
   } catch {
     /* nur Komfort */
   }
-  for (const s of wurzel.querySelectorAll<HTMLElement>('.es')) {
+  for (const s of wurzel.querySelectorAll<HTMLElement>('.es[data-abschnitt]')) {
     const an = s.dataset.abschnitt === id;
     s.toggleAttribute('data-offen', an);
     s.querySelector('.es-tipp')!.setAttribute('aria-expanded', String(an));

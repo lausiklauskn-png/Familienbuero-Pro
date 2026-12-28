@@ -43,6 +43,7 @@ import {
 import { fuelle } from '../../familienbuero/sprachkern/sprache.mjs';
 import { DENKT_CSS, denktPlatz } from './denkt';
 import { abschnitt, abschnittOeffnen, listeAnbinden } from '../einstellungen-liste';
+import { rechtHtml } from '../recht';
 import { karteAufbauen } from '../arbeitsplatz/seite';
 import {
   APP_NAME,
@@ -754,6 +755,7 @@ if (
   document.getElementById('titel')!.textContent = L('Einstellungen', 'Settings');
   document.getElementById('zurueck')!.setAttribute('aria-label', L('Zurück zur Startseite', 'Back to the start page'));
   listeAnbinden();
+  document.getElementById('recht')!.innerHTML = rechtHtml(L);
   void seiteAufbauen(document.getElementById('seite')!, document.getElementById('meldung')!);
   // Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): Zeile „Arbeitsplatz und Backup“ über der Spracheingabe.
   const ap = document.getElementById('arbeitsplatz');

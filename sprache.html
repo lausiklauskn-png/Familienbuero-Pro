@@ -105,6 +105,16 @@
         text-align: left;
         cursor: pointer;
       }
+      a.es-tipp {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        padding-right: 16px;
+        text-decoration: none;
+      }
+      #recht .es:last-child {
+        border-bottom: 0;
+      }
       .es-tipp:focus-visible {
         outline: 2px solid var(--akzent);
         outline-offset: -2px;
@@ -190,7 +200,8 @@
         background: var(--akzent);
         color: #fff;
       }
-      .info-text {
+      .info-text,
+      .recht-text {
         margin: 0 0 10px;
         font-size: 14px;
         color: var(--muted);
@@ -384,6 +395,7 @@
       <div class="karte liste">
         <div id="arbeitsplatz" hidden></div>
         <div id="seite"></div>
+        <div id="recht"></div>
       </div>
     </main>
     <div class="meldung" id="meldung" role="status" hidden></div>

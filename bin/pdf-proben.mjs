@@ -19,6 +19,7 @@ export const PROBEN = [
   'wfpdf-bedeutung',
   'wfpdf-ausfuellbar',
   'ki-maske',
+  'recht',
 ];
 const TYP = {
   '.html': 'text/html; charset=utf-8',
