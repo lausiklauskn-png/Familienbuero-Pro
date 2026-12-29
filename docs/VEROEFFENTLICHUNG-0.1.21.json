@@ -1,0 +1,78 @@
+{
+  "version": "0.1.21",
+  "build": 121,
+  "source": {
+    "android": "e0f86fd881fd80fba32d2b30466c6711a0755e62",
+    "windows": "e0f86fd881fd80fba32d2b30466c6711a0755e62",
+    "pwa": "e0f86fd881fd80fba32d2b30466c6711a0755e62"
+  },
+  "pullRequest": [72],
+  "recordedUtc": "2026-12-29T10:45:00Z",
+  "freigabe": "Freigabe von Klaus vom 26.12.2026; zusammengeführt und ausgelöst von der Leitsitzung HS-WPP.",
+  "inhalt": "Android, Windows und Web-App. Impressum, Datenschutz, Haftung und Lizenz in den Einstellungen; Maske des Co-Piloten genauer (Tabellen mit „ – “ und „ / “, Nachnamen wie Bitter und Danker). PDF-Teil mit Kern Workflow PDF 1.2.23.",
+  "releases": [
+    {
+      "tag": "android-v0.1.21",
+      "run": 52418874315,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-0.1.21.apk",
+          "bytes": 258058256,
+          "sha256": "11bc576e11bf18ba7b1fb4ef5579334ef32134b68720acec495837b7bcf0f93d",
+          "versionCode": 121,
+          "certificateSha256": "f3c5b518bc788d191a7e4a97e710ba855c52ada3f1c0c932bb6e56762a38ff0c",
+          "anonymousDownload": true,
+          "matchesSha256File": true,
+          "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien von der Release-Adresse geladen: Größe und Prüfsumme gleich den Angaben des Releases. Dazu .sha256-Datei, Version, Zertifikat und Stand verglichen."
+        }
+      ]
+    },
+    {
+      "tag": "windows-v0.1.21",
+      "run": 52418893585,
+      "attempt": 1,
+      "conclusion": "success",
+      "downloadProof": [
+        {
+          "name": "Familienbuero-Pro-Windows-0.1.21-x64-setup.exe",
+          "bytes": 220599418,
+          "sha256": "cf33718f3ae82e43d71a977fa415b47d0a9500c8e127aa2f1d5dc63a18be6a63",
+          "anonymousDownload": true,
+          "codeSigniert": false,
+          "geprueftVon": "Download ohne Anmeldung: laut Leitsitzung HS-WPP. Hier zusätzlich beide Dateien von der Release-Adresse geladen: Größe und Prüfsumme gleich den Angaben des Releases."
+        }
+      ]
+    },
+    {
+      "tag": "pwa (GitHub Pages)",
+      "run": 52411965932,
+      "conclusion": "success",
+      "note": "Lauf beim Zusammenführen von selbst gestartet, Bau und Auslieferung grün aus e0f86fd. Die ausgelieferte Seite selbst ist aus dieser Sitzung nicht geprüft."
+    }
+  ],
+  "vorabGeprueft": {
+    "ciPullRequest": 52405396813,
+    "ciMain": 52411965966
+  },
+  "notChecked": [
+    "Tablet, Handy, Klapphandy, Windows-Rechner von Klaus",
+    "echtes Mikrofon und Androids Erkennungsdienst",
+    "echte Anfrage an einen KI-Anbieter",
+    "Web-App im Browser unter der veröffentlichten Adresse",
+    "Suche nach Bedeutung mit dem echten Sprachmodell in dieser App (in den Proben gestellt)"
+  ],
+  "bekannteLuecken": [
+    "Suche: die Liste der Alltagswörter kennt nur Deutsch; ein einzelnes Wort findet ohne sie nicht sicher",
+    "Suche nach Bedeutung: beim Öffnen kann der Programmteil des Modells erneut von jsDelivr kommen",
+    "Co-Pilot: Ein Name mitten im Satz ohne Anrede, Beschriftung oder Profil bleibt lesbar",
+    "Co-Pilot: Personenzeilen mit „ · “, „ – “ oder „ / “ ohne Kopfzeile bleiben lesbar",
+    "Co-Pilot: einige seltene Schreibweisen von Telefonnummern bleiben lesbar (Liste in CLAUDE.md)",
+    "Maske verdeckt an einigen Stellen zu viel und ist bei sehr langen Namenslisten langsam (Liste in CLAUDE.md)",
+    "Früher importierte Folien und Fließtexte ohne gemerktes Original müssen neu importiert werden",
+    "Schon geteilte PDFs und alte Sicherungen ändern sich nicht",
+    "Co-Pilot: Ein Grußwort als Nachname mit Vornamen nach einer Leerzeile („Danke Mara“), eine reine Namensliste ohne Trenner mit Leerzeilen und Tabellen, denen der letzte Tabulator fehlt, bleiben lesbar"
+  ],
+  "naechsteFreieFassung": "0.1.22"
+}
